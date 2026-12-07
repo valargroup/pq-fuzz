@@ -1,0 +1,296 @@
+{
+  "actual_splice": {
+    "bottom_layer_splice_verified": true,
+    "bottom_public_path_bridge_verified": true,
+    "cache_negative_controls_rejected": 7,
+    "cross_session_cache_replays_verified": 2,
+    "fault_pool_apdu_covering_transcripts": 5,
+    "fault_pool_apdu_forgery_verified": true,
+    "fault_pool_apdu_invalid_transcripts": 1,
+    "fault_pool_apdu_minimum_digit_sum": 37,
+    "fault_pool_apdu_pool_position_probes": 3254,
+    "fault_pool_apdu_prefix_bytes": 6428,
+    "fault_pool_apdu_public_middle_reconstruction_verified": true,
+    "fault_pool_apdu_selected_faulted_transcripts": 5,
+    "fault_pool_apdu_selected_invalid_transcripts": 1,
+    "fault_pool_apdu_target_fault_bit": 2,
+    "fault_pool_apdu_target_fault_kind": 2,
+    "fault_pool_apdu_target_fault_occurrence": 64,
+    "fault_pool_apdu_target_fault_probes": 3,
+    "fault_pool_apdu_target_position_probes": 28,
+    "fault_pool_apdu_transcripts": 11,
+    "fors_splice_verified": true,
+    "middle_layer_splice_verified": true,
+    "middle_public_path_bridge_verified": true,
+    "output_sha256": "b88a2b5f9fb73fc4675fc9941eaeb63918280cf5b3ecf096d3f52867a2ce22bd",
+    "stream_stopped_before_every_target_suffix": true,
+    "top_wots_splice_verified": true,
+    "v03_v04_revision_boundary_verified": true,
+    "wots_apdu_boundaries_verified_per_layer": 5
+  },
+  "apdu_handler": {
+    "ca_02_layer_boundary_splices_verified": 4,
+    "ca_02_wots_chunk_splices_verified": 15,
+    "ca_08_covering_transcripts": 5,
+    "ca_08_fault_pool_forgery_verified": true,
+    "ca_08_invalid_transcripts": 1,
+    "ca_08_minimum_digit_sum": 37,
+    "ca_08_pool_position_probes": 3254,
+    "ca_08_prefix_bytes": 6428,
+    "ca_08_public_middle_reconstruction_verified": true,
+    "ca_08_selected_faulted_transcripts": 5,
+    "ca_08_selected_invalid_transcripts": 1,
+    "ca_08_target_fault": "transient H(1,2) occurrence 64 bit 2",
+    "ca_08_target_fault_probes": 3,
+    "ca_08_target_position_probes": 28,
+    "ca_08_transcripts": 11,
+    "ca_08_two_source_attack_faulted_operations": 2,
+    "ca_08_two_source_modeled_fault_schedules": 3,
+    "ca_08_two_source_handler_forgery_verified": true,
+    "ca_08_two_source_oracle_signature_poisoned": true,
+    "ca_08_two_source_public_path_mutation_verified": true,
+    "ca_08_two_source_source_device_faults": 2,
+    "ca_08_two_source_target_device_faults": 0,
+    "ca_08_two_source_target_stream_honest": true,
+    "ca_08_two_source_target_counter_probes": 225,
+    "ca_08_two_source_target_prefix_bytes": 6428,
+    "ca_08_two_source_target_root_distinct": true,
+    "ca_08_two_source_transcripts": 2,
+    "command_handler_exercised": true,
+    "counter_error_stream_resume_verified": true,
+    "endpoint_screening_apdu_calls_exercised": true,
+    "endpoint_screening_durable_charges_proven": false,
+    "endpoint_screening_modeled_charges": 310308,
+    "endpoint_screening_selector_bytes": 620616,
+    "endpoint_screening_signature_bytes": 0,
+    "physical_fault_injection_exercised": false,
+    "rejected_command_matrix_cases": 11,
+    "rejected_command_stream_resume_verified": true
+  },
+  "context_matrix": {
+    "fixed_target_contexts": 3,
+    "fixed_target_covering_contexts": 1,
+    "fixed_target_output_sha256": "d1f012376df84672df1af128d7cb9ceadac7c1a78c7171f570c12015493b011d",
+    "full_target_contexts": 2,
+    "full_target_output_sha256": "acec47e040f9714fb683ce676afa12993351508796b5057e247eac778eebfbf0",
+    "minimum_device_faults_per_selected_trace": 2,
+    "one_source_targets": 0,
+    "public_target_path_mutations": 2,
+    "three_modeled_schedule_forgeries_verified": 2,
+    "two_source_targets": 2
+  },
+  "custody_semantic": {
+    "adapter_public_leaf_export_used": false,
+    "artifact_sha256": "285a36cd23ae7eb21c717e9b4d64e8386a390b6e01af07c2c6dd67ecd9080da0",
+    "distinct_source_roots": 81760,
+    "forgery_verified": true,
+    "minimum_source_transcripts": 2,
+    "one_source_targets": 0,
+    "public_disclosure_artifact_sha256": "9f763034c739635941795cb93f9e1cf0adc90e11ef6313c7f99c48e1f104ce9d",
+    "public_middle_leaf_pair_classes": 128,
+    "public_tree_matches_private_tree": true,
+    "public_tree_position_prefix_attempts": 846,
+    "public_tree_start_calls": 53491150,
+    "semantic_oracle_only": true,
+    "semantic_oracle_public_tree_bridged": true,
+    "semantic_modeled_path_schedules": 3,
+    "source_device_faults_required_if_transport_matches_model": 2,
+    "source_schedules": 81760,
+    "target_device_faults_required": 0,
+    "two_source_targets": 14,
+    "verifier_compatible_targets": 80320
+  },
+  "copy_share_model": {
+    "high_volume_copies_at_or_below_160_bits": 28,
+    "output_sha256": "e7c7d8508d87420ed2dda8c83ac5fca0653bb498487482749b994ac5e226a1fe",
+    "regular_copies_at_or_below_160_bits": 23
+  },
+  "endpoint_expansion": {
+    "attack_start_calls": 310312,
+    "covering_transcripts": 3,
+    "duplicate_internal_messages": 2,
+    "endpoint_schedules": 640,
+    "exact_minimum_within_enumerated_pool": true,
+    "forgery_verified": true,
+    "output_sha256": "326de1b3ec9bde9529764efe4bbf00389a69fe08a52e7cf7e3a676a45addd346",
+    "position_screening_apdu_calls_exercised": false,
+    "position_screening_computations": 310308,
+    "total_attack_fault_attempts": 644,
+    "unique_changed_messages": 638
+  },
+  "evidence_status": "reproduced_findings",
+  "expanded_midpoint": {
+    "attack_fault_attempts": 325,
+    "attack_start_calls": 146225,
+    "covering_transcripts": 4,
+    "discovery_schedules": 320,
+    "exact_minimum_within_enumerated_pool": true,
+    "forgery_verified": true,
+    "minimum_forgery_composition_faulted_operations": 5,
+    "output_sha256": "8573876c22471d591c199d6d23856ae53be1608c0b8aca42d3f0e9e62688c087",
+    "position_screening_apdu_calls_exercised": false,
+    "position_screening_computations": 146220,
+    "retained_distinct_top_messages": 319
+  },
+  "fault_target_grid": {
+    "combined_novel_target_cardinality_counts": {
+      "greater_than_two_or_uncovered": 40002,
+      "one": 0,
+      "two": 0
+    },
+    "combined_output_sha256": "39187d0f158a88149db0b733fb1b2b2737337631cbaa842301e1bb8f5af9327c",
+    "combined_source_messages": 958,
+    "combined_valid_novel_target_cardinality_counts": {
+      "greater_than_two_or_uncovered": 38723,
+      "one": 0,
+      "two": 0
+    },
+    "combined_valid_same_root_aliases": 797,
+    "demonstrated_same_root_splice_faults": 2,
+    "full_source_composition_faults": 3,
+    "full_source_forgery_verified": true,
+    "full_source_minimum_transcripts": 2,
+    "full_source_output_sha256": "5ebc99f87a7f2e3b790961a552796b259642720325c29d53f45337550ee7ad0f",
+    "full_source_roots": 40960,
+    "full_target_grid_scanned": true,
+    "novel_root_cover_found": false,
+    "novel_target_cardinality_counts": {
+      "greater_than_two_or_uncovered": 40322,
+      "one": 0,
+      "two": 0
+    },
+    "oracle_output_sha256": "43ecebc7a053fcb7f3aa1c425627b372cb6c61c55c7495b7b7575508ca861d55",
+    "output_sha256": "fca5f23dac8191d079fe0c63db560ef0bc18628c8400758dc58d896cb2e6094a",
+    "same_root_aliases": 638,
+    "same_root_splice_forgery_verified": true,
+    "target_fault_oracle_verified": true,
+    "target_grid_schedules": 40960,
+    "valid_novel_target_cardinality_counts": {
+      "greater_than_two_or_uncovered": 39043,
+      "one": 0,
+      "two": 0
+    },
+    "valid_same_root_aliases": 477
+  },
+  "honest_root_counter": {
+    "apdu_artifact_sha256": "20ea059d481510e1a7f122f64c333106a95919ba9cca282b2239162c6f0d6c60",
+    "artifact_sha256": "ab865c2584b6c654f9d7ded3df921f0c03da69a115c2435d76eea2f791b6119b",
+    "exact_apdu_handler": true,
+    "forgery_verified": true,
+    "raw_counter_probes": 8320978,
+    "signature_canonical": false,
+    "source_device_faults": 2,
+    "target_device_faults": 0,
+    "target_path_mutations": 0
+  },
+  "model": {
+    "output_sha256": "cf994f18f907fed266623099df2f22fcda30ed22077812f057333570f0392c9b",
+    "precharged_stops_attack": true,
+    "uncharged_forgery_verified": true
+  },
+  "multi_target_screening": {
+    "exact_position_median_birthday_sessions": 3411,
+    "output_sha256": "c77cd3db0cdde9de71ef9038d8d948b5962b1dacfdfcb4b78b5657ffb9dae5e7",
+    "top_leaf_median_birthday_sessions": 27,
+    "upper_position_median_birthday_sessions": 302
+  },
+  "one_fault_search": {
+    "canonical_grid_matches": 0,
+    "canonical_grid_targets_screened": 40960,
+    "concrete_coverage_artifact_sha256": "546e225773c0cfee40e2774d1ce313c9cb1226df5ca4794de711b54a52edd9be",
+    "concrete_coverage_exact": false,
+    "concrete_coverage_probability_lower_bound": 3.859815141661228e-10,
+    "concrete_coverage_probability_upper_bound": 2.2891265397873966e-9,
+    "model_artifact_sha256": "267f3e54fdddc5489bfdb2b20f236f33dce68cbb00087e295876a5487cb592c7",
+    "model_expected_full_grid_hits": 90.01207569227927,
+    "model_log2_expected_raw_cells_to_first_hit": 40.82988143886092,
+    "search_artifact_sha256": "e1f5dc7dc32b159dfa810d1f4865fd3a325c186d02c4744d44fb2a1bc9c69c75",
+    "strict_one_source_cover_exists": false
+  },
+  "public_target": {
+    "artifact_sha256": "5d489e8d8dce32880c0e81031992ce9dc88df76326b8d747fc190120c0430d21",
+    "attack_faulted_operations": 2,
+    "forgery_verified": true,
+    "public_path_mutations": 1,
+    "source_device_faults": 2,
+    "target_device_faults": 0,
+    "target_stream_honest": true
+  },
+  "revisions": {
+    "bonsai.bf": "7902870e149bb0dd95dd6d8e45e4d61d230ac7ef",
+    "bonsai.port-erase": "78ead4e80e138c38a45c0dac819db38a76ee9c97",
+    "bonsai.tests-ledger": "481cf92ab3647d133a0dc57f43d61142cc2440fb",
+    "keystone3-firmware.bf": "5d275ae3e4c82f3d91b0257ad954ea4a5b381ee6",
+    "wallet-libraries.budget-share": "1fc8dcca9de18490d723bf05f5e9a9a69e8f4a87"
+  },
+  "sources": {
+    "ca_01_unchecked_consumers": "reproduced",
+    "ca_02_uncharged_stream_splice": "reproduced",
+    "ca_03_rewindable_copy_shares": "reproduced",
+    "ca_06_revision_derivation_not_migrated": "reproduced",
+    "ca_07_changed_unfaulted_wots_transcript": true,
+    "ca_07_checker_fault_compositions": {
+      "changed_key_state_release": true,
+      "final_copy_changes_returned_bytes": true,
+      "harmful_wots_releases": 2,
+      "invalid_verifier_release": true
+    },
+    "ca_07_paired_fault_release": "reproduced",
+    "ca_07_paired_fault_site_classes": {
+      "custody": 11,
+      "regular": 13
+    },
+    "ca_07_paired_occurrence_bit_sample": {
+      "custody": {
+        "released": 125,
+        "tested": 165
+      },
+      "regular": {
+        "released": 135,
+        "tested": 175
+      }
+    },
+    "ca_07_persistent_fault_site_classes": {
+      "externally_valid": {
+        "custody": 3,
+        "regular": 5
+      },
+      "released": {
+        "custody": 12,
+        "regular": 14
+      }
+    },
+    "ca_08_fault_pool_stream_forgery": {
+      "canonical": true,
+      "custody": {
+        "counter_probes": 1195,
+        "covering_transcripts": 7,
+        "distinct_pool_position_probes": 1240822,
+        "distinct_target_position_probes": 42216,
+        "minimum_digit_sum": 9,
+        "position_probes": 70385,
+        "qualifying_vector_coverage_percent": 54.434158,
+        "target_fault": "transient T(1,1) occurrence 128/256 bit 1",
+        "transcripts": 21
+      },
+      "prefix_bytes": 6428,
+      "regular": {
+        "counter_probes": 525,
+        "covering_transcripts": 5,
+        "distinct_pool_position_probes": 11046,
+        "distinct_target_position_probes": 494,
+        "minimum_digit_sum": 13,
+        "position_probes": 258,
+        "qualifying_vector_coverage_percent": 42.287157,
+        "target_fault": "transient H(1,2) occurrence 64/128 bit 1",
+        "transcripts": 26
+      },
+      "verified": true
+    },
+    "checked_candidate_release_boundary": "present",
+    "ledger_public_path_cache": "authenticated_and_host_visible",
+    "ledger_whole_candidate_release_boundary": "absent",
+    "remote_rpc_boundary": "complete_stored_transaction_and_persistent_charge",
+    "same_key_batch_boundary": "production_one_request_per_committed_charge"
+  }
+}

@@ -1,0 +1,15 @@
+[package]
+name = "bonsai-crate-internals"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = ["std", "sign"]
+std = ["sign"]
+sign = ["dep:zeroize"]
+trace = []
+
+[dependencies]
+blake2 = { version = "0.10.6", default-features = false }
+zeroize = { version = "1.8", default-features = false, optional = true }

@@ -1,0 +1,20 @@
+{
+  "profile": "regular",
+  "exact_apdu_handler": true,
+  "source_device_faults": 2,
+  "source_complete_signatures": 2,
+  "source_signatures_verify": true,
+  "target_device_faults": 0,
+  "target_stream_honest": true,
+  "target_prefix_bytes": 6428,
+  "public_middle_leaf_bytes": 2560,
+  "public_path_mutations": 1,
+  "public_mutation_matches_faulted_prefix": true,
+  "target_root_distinct_from_sources": true,
+  "minimum_source_transcripts": 2,
+  "target_counter_probes": 225,
+  "attack_faulted_operations": 2,
+  "attack_signing_operations": 3,
+  "forgery_verified": true,
+  "physical_fault_injection_exercised": false
+}

@@ -1,0 +1,80 @@
+{
+  "pq_adversarial_server/crash-04debe2c759db484a2ad8014f6c6e05060fb4934": {
+    "discovered_at": "2026-12-07T04:15:46Z",
+    "reproduced": true,
+    "signature": "9b427011e6cadb27",
+    "summary": "panic@fuzz_targets/pq_adversarial_server.rs:2268:33: settlement-1 VIOLATION: live wallet failed to settle complete linked chain 1013..=2014!"
+  },
+  "pq_adversarial_server/crash-3f27e966187f34834fa110acdbce46db34ad0c69": {
+    "discovered_at": "2026-12-07T09:28:16Z",
+    "reproduced": true,
+    "signature": "00a020f60f623ace",
+    "summary": "panic@fuzz_targets/pq_adversarial_server.rs:2919:34: called `Result::unwrap()` on an `Err` value: SqliteFailure(Error { code: ConstraintViolation, extended_code: 275 }, Some(\"CHECK constraint failed: highest_settl"
+  },
+  "pq_adversarial_server/crash-5fe8c304afd4a0b34253cae4dac8de15c0d03aae": {
+    "discovered_at": "2026-12-07T03:41:16Z",
+    "reproduced": true,
+    "signature": "9b427011e6cadb27",
+    "summary": "panic@fuzz_targets/pq_adversarial_server.rs:2268:33: settlement-1 VIOLATION: live wallet failed to settle complete linked chain 1013..=2014!"
+  },
+  "pq_adversarial_server/crash-8012f1a475318814d0aafcc419b485fd436e08d7": {
+    "discovered_at": "2026-12-07T02:51:47Z",
+    "reproduced": true,
+    "signature": "e85fc3c7aa111759",
+    "summary": "panic@fuzz_targets/pq_adversarial_server.rs:2268:33: settlement-1 VIOLATION: live wallet failed to settle complete linked chain 12..=1012!"
+  },
+  "pq_adversarial_server/crash-8b2e66099037d3581ebc78323f30576087ec787f": {
+    "discovered_at": "2026-12-07T05:10:55Z",
+    "reproduced": true,
+    "signature": "a918cf32788ecbdc",
+    "summary": "panic@fuzz_targets/pq_adversarial_server.rs:2268:33: settlement-1 VIOLATION: live wallet failed to settle complete linked chain 12..=1013!"
+  },
+  "pq_adversarial_server/crash-96c0f2096c97ae1cd2f449d844f38efa7c0995c9": {
+    "discovered_at": "2026-12-07T05:33:19Z",
+    "reproduced": true,
+    "signature": "cebce8d17f295356",
+    "summary": "panic@fuzz_targets/pq_adversarial_server.rs:2268:33: settlement-1 VIOLATION: live wallet failed to settle complete linked chain 14..=1015!"
+  },
+  "pq_adversarial_server/crash-987bae82d8d6e03c71de438eed44c2074d7d3869": {
+    "discovered_at": "2026-12-07T05:36:33Z",
+    "reproduced": true,
+    "signature": "e85fc3c7aa111759",
+    "summary": "panic@fuzz_targets/pq_adversarial_server.rs:2268:33: settlement-1 VIOLATION: live wallet failed to settle complete linked chain 12..=1012!"
+  },
+  "pq_adversarial_server/crash-a2cf3da2678cfa3333e6126b5355c057943c3986": {
+    "discovered_at": "2026-12-07T05:20:30Z",
+    "reproduced": true,
+    "signature": "e85fc3c7aa111759",
+    "summary": "panic@fuzz_targets/pq_adversarial_server.rs:2268:33: settlement-1 VIOLATION: live wallet failed to settle complete linked chain 12..=1012!"
+  },
+  "pq_adversarial_server/crash-a5cd0272934c908de79fdff16302208ca3e25aeb": {
+    "discovered_at": "2026-12-07T02:58:14Z",
+    "reproduced": true,
+    "signature": "0367ba620fad3c14",
+    "summary": "panic@fuzz_targets/pq_adversarial_server.rs:2268:33: settlement-1 VIOLATION: live wallet failed to settle complete linked chain 12..=1014!"
+  },
+  "pq_adversarial_server/crash-ae57fd3ec6f0e65f06b290747abcac0afe53ae84": {
+    "discovered_at": "2026-12-07T05:30:07Z",
+    "reproduced": true,
+    "signature": "e85fc3c7aa111759",
+    "summary": "panic@fuzz_targets/pq_adversarial_server.rs:2268:33: settlement-1 VIOLATION: live wallet failed to settle complete linked chain 12..=1012!"
+  },
+  "pq_adversarial_server/crash-da39a3ee5e6b4b0d3255bfef95601890afd80709": {
+    "discovered_at": "2026-12-07T07:33:54Z",
+    "reproduced": false,
+    "signature": "9f9d10f31e185175",
+    "summary": "crash: unclassified"
+  },
+  "pq_sqlite_state/crash-da39a3ee5e6b4b0d3255bfef95601890afd80709": {
+    "discovered_at": "2026-12-07T06:04:29Z",
+    "reproduced": false,
+    "signature": "471a0fe22891a0a4",
+    "summary": "crash: unclassified"
+  },
+  "pq_tx_diff/crash-54452ec99bfe2bd2a361e6832edcfb60ae8b6627": {
+    "discovered_at": "2026-12-07T13:54:04Z",
+    "reproduced": true,
+    "signature": "ca954d4730375780",
+    "summary": "panic@fuzz_targets/pq_tx_diff.rs:306:17: Differential v7 decode drift: Common accepted canonical 100-byte v7 tx (txid=a08c6fa27ba7c25db650043a0bc5fe12869bee21a9243337c8d42ab7794521b9) that Zakura rejec"
+  }
+}

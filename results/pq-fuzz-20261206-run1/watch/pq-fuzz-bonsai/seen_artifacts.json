@@ -1,0 +1,14 @@
+{
+  "verify_structured/crash-5888201d6c17e49e9fde2af286f9b49122bcf2ca": {
+    "discovered_at": "2026-12-07T06:09:58Z",
+    "reproduced": true,
+    "signature": "b24077cffa7b11ae",
+    "summary": "panic@fuzz_targets/verify_structured.rs:92:18: custody KAT must verify under refimpl: DigitHash { layer: 0 }"
+  },
+  "verify_structured/crash-da39a3ee5e6b4b0d3255bfef95601890afd80709": {
+    "discovered_at": "2026-12-07T06:10:19Z",
+    "reproduced": false,
+    "signature": "e6ac2ce3a2fba22f",
+    "summary": "crash: unclassified"
+  }
+}

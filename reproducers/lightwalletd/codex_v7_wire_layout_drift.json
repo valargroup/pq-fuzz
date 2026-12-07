@@ -1,0 +1,35 @@
+{
+  "cases": [
+    {
+      "file": "single-key-v7.bin",
+      "total_bytes": 7969,
+      "consumed_bytes": 23,
+      "remaining_bytes": 7946,
+      "compact_pq_vin": 0,
+      "compact_pq_vout": 0,
+      "go_lightwalletd_ec48c79_result": "MisparsedTruncated(consumed_only_23_bytes_as_empty_v7_tx_due_to_header_nLockTime_drift)"
+    },
+    {
+      "file": "single-key-v7-testnet.bin",
+      "total_bytes": 7969,
+      "consumed_bytes": 23,
+      "remaining_bytes": 7946,
+      "compact_pq_vin": 0,
+      "compact_pq_vout": 0,
+      "go_lightwalletd_ec48c79_result": "MisparsedTruncated(consumed_only_23_bytes_as_empty_v7_tx_due_to_header_nLockTime_drift)"
+    },
+    {
+      "file": "single-key-v7-regtest.bin",
+      "total_bytes": 7969,
+      "consumed_bytes": 23,
+      "remaining_bytes": 7946,
+      "compact_pq_vin": 0,
+      "compact_pq_vout": 0,
+      "go_lightwalletd_ec48c79_result": "MisparsedTruncated(consumed_only_23_bytes_as_empty_v7_tx_due_to_header_nLockTime_drift)"
+    }
+  ],
+  "fixture_pin": "codex/single-key-v7*.bin (Common@70148e5a / post-PR#765 v7 layout: 1 PQ input + 1 PQ output)",
+  "go_pin": "lightwalletd.pq@ec48c79055",
+  "root_cause": "lightwalletd.pq@ec48c79 implements zip248-pre765 (skips 4-byte nLockTime + 4-byte nExpiryHeight in v7 header); Common@70148e5a moved nLockTime into the transparent bundle, so the parser skips into mValuePoolDeltas and misreads the high zero bytes of delta=10 as 0 deltas, 0 effect bundles, 0 auth bundles (consuming 23/7969 bytes with 0 PQ fields and 7946 trailing bytes)",
+  "target": "FuzzV7TxParse"
+}

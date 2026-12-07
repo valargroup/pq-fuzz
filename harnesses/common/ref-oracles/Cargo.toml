@@ -1,0 +1,14 @@
+[package]
+name = "common-ref-oracles"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Independent from-ZIP reference oracles for Common PQ script evaluation and ZIP 248 v7 digests (tool-10: zero imports from Common or zpq-blake2-160)"
+
+# IMPORTANT (tool-10): This crate MUST NEVER depend on zcash_script, zcash_primitives,
+# zcash_transparent, zcash_address, zcash_protocol, or zpq-blake2-160.
+[dependencies]
+blake2b_simd = "1"
+ripemd = "0.1"
+sha1 = "0.10"
+sha2 = "0.10"

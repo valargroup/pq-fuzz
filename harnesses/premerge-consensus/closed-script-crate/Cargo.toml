@@ -1,0 +1,31 @@
+[package]
+name = "premerge-closed-zcash-script"
+version = "0.0.4-alpha.2"
+edition = "2024"
+publish = false
+
+# Compiles the verbatim source of common#830 (aff3fcb0a) from the read-only
+# detached worktree without colliding with zakura-zcash-script v0.0.4-alpha.2
+# from common#831 in Cargo.lock.
+[lib]
+name = "premerge_closed_zcash_script"
+path = "../../../vendor-pins/common.tf-premerge-script/crates/zcash_script/src/lib.rs"
+
+[dependencies]
+bip32 = { version = "0.6", default-features = false, features = ["alloc", "secp256k1-ffi"], optional = true }
+bitflags = "2.8"
+bounded-vec = "0.9"
+const-hex = { version = "1.19.3", default-features = false, features = ["alloc"] }
+lazy_static = { version = "1.5", optional = true }
+ripemd = { version = "0.1", default-features = false }
+secp256k1 = { version = "0.33", default-features = false, features = ["alloc"], optional = true }
+sha1 = { version = "0.10", default-features = false }
+sha2 = { version = "0.10", default-features = false }
+thiserror = { version = "2", default-features = false }
+
+[features]
+default = ["std", "signature-validation"]
+descriptor = ["dep:bip32", "dep:secp256k1"]
+signature-validation = ["dep:secp256k1"]
+std = []
+test-dependencies = ["dep:lazy_static"]

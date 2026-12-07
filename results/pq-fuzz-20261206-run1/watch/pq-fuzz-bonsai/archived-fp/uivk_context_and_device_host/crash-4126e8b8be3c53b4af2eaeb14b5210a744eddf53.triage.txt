@@ -1,0 +1,11 @@
+
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 2155377440
+INFO: Loaded 1 modules   (221499 inline 8-bit counters): 221499 [0x5ff3d4b5ca90, 0x5ff3d4b92bcb), 
+INFO: Loaded 1 PC tables (221499 PCs): 221499 [0x5ff3d4b92bd0,0x5ff3d4ef3f80), 
+/var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/uivk_context_and_device_host: Running 1 inputs 1 time(s) each.
+Running: /var/lib/pq-fuzz/artifacts/uivk_context_and_device_host/crash-4126e8b8be3c53b4af2eaeb14b5210a744eddf53
+[trace] lane0: sub=252 seed_len=253 acct=2 idx=2 profile=Regular nu8=14 target=15
+[trace] SHIPPING_GAP[KEY5_NO_DUAL_PK_ROOT_CONFIRMATION]: Shipping keygen across wallet-libraries#463 (zakura-pq-keys::bonsai::keygen_internal), bonsai@a0d7ec57 (SigningKey::from_seeds), bonsai/ledger (KeySetup::finish), and keystone3-firmware (app_zcash_bonsai::provision) computes PK.root once without a second independent confirmation or integrity record before export.
+
+[watcher] replay timed out after 20s

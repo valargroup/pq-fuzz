@@ -1,0 +1,16 @@
+[package]
+name = "zips45-ledger-wrap"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+bench = []
+
+[dependencies]
+ledger_device_sdk = { path = "shim-sdk" }
+blake2 = { version = "0.10.6", default-features = false }
+hybrid-array = { version = "0.3", features = ["extra-sizes"] }
+typenum = "1"
+zerocopy = { version = "0.7.34", features = ["derive"] }
+zpq-blake2-160 = { path = "../../../vendor-pins/bonsai.tf-pin", default-features = false, features = ["sign", "std"] }

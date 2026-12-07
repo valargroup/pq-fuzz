@@ -1,0 +1,1114 @@
+[2026-12-06T23:30:45Z] launching v7_tx_roundtrip bin=/var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/v7_tx_roundtrip fork=2 rss=1536MB leaks=1 soak_mode=strict
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 1515589345
+INFO: Loaded 1 modules   (30886 inline 8-bit counters): 30886 [0x5f108562c670, 0x5f1085633f16), 
+INFO: Loaded 1 PC tables (30886 PCs): 30886 [0x5f1085633f18,0x5f10856ac978), 
+INFO: -fork=2: fuzzing in separate process(s)
+INFO: -fork=2: 506 seed inputs, starting to fuzz in /var/lib/pq-fuzz/scratch/v7_tx_roundtrip/libFuzzerTemp.FuzzWithFork14259.dir
+#16335: cov: 3665 ft: 7061 corp: 506 exec/s: 8167 oom/timeout/crash: 0/0/0 time: 3s job: 1 dft_time: 0
+#41321: cov: 3669 ft: 7068 corp: 509 exec/s: 8328 oom/timeout/crash: 0/0/0 time: 4s job: 2 dft_time: 0
+#77455: cov: 3669 ft: 7069 corp: 510 exec/s: 9033 oom/timeout/crash: 0/0/0 time: 7s job: 3 dft_time: 0
+#117568: cov: 3673 ft: 7075 corp: 516 exec/s: 8022 oom/timeout/crash: 0/0/0 time: 9s job: 4 dft_time: 0
+#169355: cov: 3674 ft: 7085 corp: 522 exec/s: 8631 oom/timeout/crash: 0/0/0 time: 13s job: 5 dft_time: 0
+  NEW_FUNC: 0x5f10852e0330 in <zcash_protocol::encoding::Vector>::write_sized::<&mut &mut alloc::vec::Vec<u8>, &zcash_primitives::transaction::components::sprout::JsDescription, <zcash_primitives::transaction::Transaction>::write_v4<&mut alloc::vec::Vec<u8>>::{closure#0}, core::slice::iter::Iter<zcash_primitives::transaction::components::sprout::JsDescription>> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_protocol/src/encoding.rs:200
+  NEW_FUNC: 0x5f10852ee440 in core::ptr::drop_glue::<zcash_primitives::transaction::components::sprout::Bundle> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x5f10853215b0 in <&mut zcash_transparent::util::sha256d::HashReader<&mut &[u8]> as std::io::Read>::read_exact /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/io/impls.rs:46
+  NEW_FUNC: 0x5f1085356570 in <&mut alloc::vec::Vec<u8> as core::io::write::Write>::write_all /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/io/impls.rs:44
+#182518: cov: 3723 ft: 7146 corp: 529 exec/s: 1880 oom/timeout/crash: 0/0/0 time: 16s job: 6 dft_time: 0
+#220188: cov: 3724 ft: 7149 corp: 532 exec/s: 4708 oom/timeout/crash: 0/0/0 time: 22s job: 7 dft_time: 0
+#296695: cov: 3724 ft: 7149 corp: 532 exec/s: 8500 oom/timeout/crash: 0/0/0 time: 26s job: 8 dft_time: 0
+#384065: cov: 3736 ft: 7170 corp: 541 exec/s: 8737 oom/timeout/crash: 0/0/0 time: 32s job: 9 dft_time: 0
+#491059: cov: 3739 ft: 7177 corp: 547 exec/s: 9726 oom/timeout/crash: 0/0/0 time: 37s job: 10 dft_time: 0
+#550470: cov: 3747 ft: 7198 corp: 555 exec/s: 4950 oom/timeout/crash: 0/0/0 time: 44s job: 11 dft_time: 0
+#588056: cov: 3747 ft: 7207 corp: 558 exec/s: 2891 oom/timeout/crash: 0/0/0 time: 51s job: 12 dft_time: 0
+#727528: cov: 3747 ft: 7230 corp: 563 exec/s: 9962 oom/timeout/crash: 0/0/0 time: 59s job: 13 dft_time: 0
+#800395: cov: 3762 ft: 7262 corp: 572 exec/s: 4857 oom/timeout/crash: 0/0/0 time: 66s job: 14 dft_time: 0
+#949302: cov: 3766 ft: 7273 corp: 578 exec/s: 9306 oom/timeout/crash: 0/0/0 time: 76s job: 15 dft_time: 0
+  NEW_FUNC: 0x5f1085590230 in <zcash_protocol::value::Zatoshis as core::ops::arith::Add>::add /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_protocol/src/value.rs:429
+#1041104: cov: 3771 ft: 7294 corp: 583 exec/s: 5400 oom/timeout/crash: 0/0/0 time: 84s job: 16 dft_time: 0
+#1095031: cov: 3775 ft: 7306 corp: 588 exec/s: 2995 oom/timeout/crash: 0/0/0 time: 94s job: 17 dft_time: 0
+#1249551: cov: 3777 ft: 7333 corp: 594 exec/s: 8132 oom/timeout/crash: 0/0/0 time: 103s job: 18 dft_time: 0
+#1286253: cov: 3790 ft: 7376 corp: 609 exec/s: 1835 oom/timeout/crash: 0/0/0 time: 114s job: 19 dft_time: 0
+#1326454: cov: 3794 ft: 7388 corp: 614 exec/s: 1914 oom/timeout/crash: 0/0/0 time: 125s job: 20 dft_time: 0
+#1477013: cov: 3795 ft: 7394 corp: 616 exec/s: 6843 oom/timeout/crash: 0/0/0 time: 137s job: 21 dft_time: 0
+#1509820: cov: 3798 ft: 7400 corp: 621 exec/s: 1426 oom/timeout/crash: 0/0/0 time: 148s job: 22 dft_time: 0
+#1770911: cov: 3799 ft: 7427 corp: 627 exec/s: 10878 oom/timeout/crash: 0/0/0 time: 162s job: 23 dft_time: 0
+#2020736: cov: 3807 ft: 7452 corp: 639 exec/s: 9993 oom/timeout/crash: 0/0/0 time: 174s job: 24 dft_time: 0
+#2296111: cov: 3807 ft: 7464 corp: 645 exec/s: 10591 oom/timeout/crash: 0/0/0 time: 188s job: 25 dft_time: 0
+#2409375: cov: 3809 ft: 7469 corp: 648 exec/s: 4194 oom/timeout/crash: 0/0/0 time: 201s job: 26 dft_time: 0
+#2465913: cov: 3814 ft: 7477 corp: 651 exec/s: 2019 oom/timeout/crash: 0/0/0 time: 216s job: 27 dft_time: 0
+#2517180: cov: 3814 ft: 7480 corp: 654 exec/s: 1767 oom/timeout/crash: 0/0/0 time: 231s job: 28 dft_time: 0
+#2566017: cov: 3814 ft: 7534 corp: 658 exec/s: 1627 oom/timeout/crash: 0/0/0 time: 247s job: 29 dft_time: 0
+#2771381: cov: 3814 ft: 7534 corp: 658 exec/s: 6624 oom/timeout/crash: 0/0/0 time: 262s job: 30 dft_time: 0
+#2927993: cov: 3815 ft: 7541 corp: 663 exec/s: 4894 oom/timeout/crash: 0/0/0 time: 279s job: 31 dft_time: 0
+#3016739: cov: 3817 ft: 7619 corp: 667 exec/s: 2689 oom/timeout/crash: 0/0/0 time: 296s job: 32 dft_time: 0
+#3115346: cov: 3818 ft: 7620 corp: 668 exec/s: 2900 oom/timeout/crash: 0/0/0 time: 314s job: 33 dft_time: 0
+#3246179: cov: 3818 ft: 7620 corp: 668 exec/s: 3738 oom/timeout/crash: 0/0/0 time: 331s job: 34 dft_time: 0
+#3327222: cov: 3818 ft: 7620 corp: 668 exec/s: 2251 oom/timeout/crash: 0/0/0 time: 350s job: 35 dft_time: 0
+#3390043: cov: 3821 ft: 7623 corp: 670 exec/s: 1697 oom/timeout/crash: 0/0/0 time: 369s job: 36 dft_time: 0
+#3526985: cov: 3823 ft: 7643 corp: 672 exec/s: 3603 oom/timeout/crash: 0/0/0 time: 389s job: 37 dft_time: 0
+#3597730: cov: 3824 ft: 7646 corp: 674 exec/s: 1813 oom/timeout/crash: 0/0/0 time: 408s job: 38 dft_time: 0
+#3680679: cov: 3825 ft: 7647 corp: 675 exec/s: 2073 oom/timeout/crash: 0/0/0 time: 429s job: 39 dft_time: 0
+#4223708: cov: 3826 ft: 7651 corp: 678 exec/s: 13244 oom/timeout/crash: 0/0/0 time: 450s job: 40 dft_time: 0
+#4343532: cov: 3830 ft: 7691 corp: 688 exec/s: 2852 oom/timeout/crash: 0/0/0 time: 472s job: 41 dft_time: 0
+#4407247: cov: 3831 ft: 7692 corp: 689 exec/s: 1481 oom/timeout/crash: 0/0/0 time: 493s job: 42 dft_time: 0
+#4494022: cov: 3832 ft: 7693 corp: 690 exec/s: 1972 oom/timeout/crash: 0/0/0 time: 516s job: 43 dft_time: 0
+#4607574: cov: 3833 ft: 7703 corp: 694 exec/s: 2523 oom/timeout/crash: 0/0/0 time: 539s job: 44 dft_time: 0
+#4696635: cov: 3833 ft: 7703 corp: 694 exec/s: 1936 oom/timeout/crash: 0/0/0 time: 563s job: 45 dft_time: 0
+#5222877: cov: 3834 ft: 7704 corp: 695 exec/s: 11196 oom/timeout/crash: 0/0/0 time: 586s job: 46 dft_time: 0
+  NEW_FUNC: 0x5f108536a630 in <zcash_primitives::transaction::components::orchard::V7Effects>::read::<&mut &[u8]> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/components/orchard.rs:181
+  NEW_FUNC: 0x5f10853be470 in <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <zcash_protocol::encoding::Array>::read_collected_mut<&mut &mut &mut &[u8], orchard::action::ActionEncoding, zcash_primitives::transaction::components::orchard::read_actions_without_auth<&mut &mut &[u8]>::{closure#0}, alloc::vec::Vec<orchard::action::ActionEncoding>>::{closure#0}>, core::result::Result<core::convert::Infallible, core::io::error::Error>> as core::iter::traits::iterator::Iterator>::next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/iter/adapters/mod.rs:176
+  NEW_FUNC: 0x5f10853e6920 in <pasta_curves::curves::EpAffine>::batch_from_bytes::<core::iter::adapters::flatten::FlatMap<core::slice::iter::Iter<orchard::action::ActionEncoding>, [[u8; 32]; 3], <orchard::action::Action<()>>::batch_from_encodings::{closure#0}>> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/curves.rs:908
+  NEW_FUNC: 0x5f10853f7af0 in core::ptr::drop_glue::<core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<alloc::vec::into_iter::IntoIter<orchard::action::ActionEncoding>, <orchard::action::Action<()>>::batch_from_encodings::{closure#1}>, core::result::Result<core::convert::Infallible, orchard::action::ActionDecodeError>>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x5f10853f7ef0 in core::ptr::drop_glue::<alloc::vec::into_iter::IntoIter<subtle::CtOption<pasta_curves::curves::EpAffine>>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x5f10853fe720 in <orchard::note::nullifier::Nullifier>::from_bytes /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/orchard/src/note/nullifier.rs:50
+  NEW_FUNC: 0x5f10853feda0 in <orchard::action::Action<()>>::batch_from_encodings /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/orchard/src/action.rs:334
+  NEW_FUNC: 0x5f1085402440 in <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<alloc::vec::into_iter::IntoIter<orchard::action::ActionEncoding>, <orchard::action::Action<()>>::batch_from_encodings::{closure#1}>, core::result::Result<core::convert::Infallible, orchard::action::ActionDecodeError>> as core::iter::traits::iterator::Iterator>::next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/iter/adapters/mod.rs:176
+  NEW_FUNC: 0x5f1085406c20 in subtle::black_box::<u8> /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/subtle-2.6.1/src/lib.rs:224
+  NEW_FUNC: 0x5f108540bd90 in subtle::black_box::<u8> /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/subtle-2.6.1/src/lib.rs:224
+  NEW_FUNC: 0x5f108541f010 in <pasta_curves::fields::fp::Fp as ff::PrimeField>::from_repr /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/fp.rs:986
+#5310953: cov: 3917 ft: 7787 corp: 702 exec/s: 1834 oom/timeout/crash: 0/0/0 time: 611s job: 47 dft_time: 0
+#5426719: cov: 3917 ft: 7788 corp: 703 exec/s: 2362 oom/timeout/crash: 0/0/0 time: 636s job: 48 dft_time: 0
+#6011676: cov: 3920 ft: 7842 corp: 707 exec/s: 11699 oom/timeout/crash: 0/0/0 time: 662s job: 49 dft_time: 0
+#6144516: cov: 3926 ft: 7862 corp: 717 exec/s: 2604 oom/timeout/crash: 0/0/0 time: 688s job: 50 dft_time: 0
+#6232600: cov: 3926 ft: 7862 corp: 717 exec/s: 1693 oom/timeout/crash: 0/0/0 time: 714s job: 51 dft_time: 0
+#6531032: cov: 3928 ft: 7870 corp: 720 exec/s: 5630 oom/timeout/crash: 0/0/0 time: 741s job: 52 dft_time: 0
+#6612718: cov: 3930 ft: 7873 corp: 722 exec/s: 1512 oom/timeout/crash: 0/0/0 time: 769s job: 53 dft_time: 0
+#6683664: cov: 3930 ft: 7920 corp: 724 exec/s: 1289 oom/timeout/crash: 0/0/0 time: 796s job: 54 dft_time: 0
+  NEW_FUNC: 0x5f108556d3b0 in <zcash_script::interpreter::Stack<alloc::vec::Vec<u8>>>::rinsert /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/interpreter.rs:413
+  NEW_FUNC: 0x5f1085580090 in <alloc::vec::Vec<u8> as core::clone::Clone>::clone /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/vec/mod.rs:3881
+#6766176: cov: 3943 ft: 7948 corp: 729 exec/s: 1473 oom/timeout/crash: 0/0/0 time: 825s job: 55 dft_time: 0
+#6859565: cov: 3943 ft: 7948 corp: 729 exec/s: 1638 oom/timeout/crash: 0/0/0 time: 854s job: 56 dft_time: 0
+#7153182: cov: 3943 ft: 7953 corp: 730 exec/s: 5062 oom/timeout/crash: 0/0/0 time: 884s job: 57 dft_time: 0
+  NEW_FUNC: 0x5f108555c340 in <zcash_script::interpreter::Stack<alloc::vec::Vec<u8>>>::binfn::<alloc::vec::Vec<u8>, <zcash_script::opcode::Operation>::binbasic_num<alloc::vec::Vec<u8>, <zcash_script::opcode::Operation>::eval::{closure#4}::{closure#0}>::{closure#0}> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/interpreter.rs:428
+  NEW_FUNC: 0x5f10855651c0 in <zcash_script::opcode::Operation>::eval::{closure#6} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:692
+#7386431: cov: 3965 ft: 7975 corp: 734 exec/s: 3953 oom/timeout/crash: 0/0/0 time: 914s job: 58 dft_time: 0
+#7467150: cov: 3965 ft: 7975 corp: 734 exec/s: 1345 oom/timeout/crash: 0/0/0 time: 944s job: 59 dft_time: 0
+#7645016: cov: 3965 ft: 7990 corp: 739 exec/s: 2915 oom/timeout/crash: 0/0/0 time: 975s job: 60 dft_time: 0
+#8006826: cov: 3965 ft: 7992 corp: 740 exec/s: 5835 oom/timeout/crash: 0/0/0 time: 1007s job: 61 dft_time: 0
+#8124881: cov: 3969 ft: 8000 corp: 744 exec/s: 1873 oom/timeout/crash: 0/0/0 time: 1038s job: 62 dft_time: 0
+#8284864: cov: 3969 ft: 8007 corp: 746 exec/s: 2499 oom/timeout/crash: 0/0/0 time: 1072s job: 63 dft_time: 0
+#8476335: cov: 3971 ft: 8010 corp: 749 exec/s: 2945 oom/timeout/crash: 0/0/0 time: 1104s job: 64 dft_time: 0
+#8594107: cov: 3973 ft: 8030 corp: 751 exec/s: 1784 oom/timeout/crash: 0/0/0 time: 1138s job: 65 dft_time: 0
+#8675348: cov: 3973 ft: 8061 corp: 753 exec/s: 1212 oom/timeout/crash: 0/0/0 time: 1171s job: 66 dft_time: 0
+#8797040: cov: 3975 ft: 8063 corp: 754 exec/s: 1789 oom/timeout/crash: 0/0/0 time: 1207s job: 67 dft_time: 0
+#8923364: cov: 3975 ft: 8063 corp: 754 exec/s: 1830 oom/timeout/crash: 0/0/0 time: 1241s job: 68 dft_time: 0
+#9033354: cov: 3975 ft: 8072 corp: 756 exec/s: 1571 oom/timeout/crash: 0/0/0 time: 1277s job: 69 dft_time: 0
+#9292828: cov: 3975 ft: 8078 corp: 759 exec/s: 3654 oom/timeout/crash: 0/0/0 time: 1312s job: 70 dft_time: 0
+#9365632: cov: 3975 ft: 8080 corp: 761 exec/s: 1011 oom/timeout/crash: 0/0/0 time: 1350s job: 71 dft_time: 0
+#9499875: cov: 3989 ft: 8097 corp: 764 exec/s: 1838 oom/timeout/crash: 0/0/0 time: 1386s job: 72 dft_time: 0
+#9685662: cov: 3989 ft: 8103 corp: 765 exec/s: 2510 oom/timeout/crash: 0/0/0 time: 1424s job: 73 dft_time: 0
+#9762195: cov: 3989 ft: 8105 corp: 766 exec/s: 1020 oom/timeout/crash: 0/0/0 time: 1461s job: 74 dft_time: 0
+#9887557: cov: 3989 ft: 8105 corp: 766 exec/s: 1649 oom/timeout/crash: 0/0/0 time: 1501s job: 75 dft_time: 0
+#10037686: cov: 3989 ft: 8105 corp: 766 exec/s: 1949 oom/timeout/crash: 0/0/0 time: 1539s job: 76 dft_time: 0
+#10138852: cov: 3990 ft: 8106 corp: 767 exec/s: 1297 oom/timeout/crash: 0/0/0 time: 1579s job: 77 dft_time: 0
+  NEW_FUNC: 0x5f108554c190 in <zcash_transparent::pq::script::Checker as zcash_script::pq::SignatureChecker>::check_lock_time /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_transparent/src/pq/script.rs:71
+  NEW_FUNC: 0x5f10855637d0 in <zcash_script::opcode::Operation>::eval::{closure#5}::{closure#0} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:689
+  NEW_FUNC: 0x5f1085564ad0 in <zcash_script::opcode::Operation>::eval::{closure#5} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:686
+  NEW_FUNC: 0x5f108556a760 in <zcash_script::opcode::Operation>::eval::{closure#34} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:916
+  NEW_FUNC: 0x5f1085575540 in zcash_script::num::parse /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/num.rs:24
+  NEW_FUNC: 0x5f1085576250 in zcash_script::num::serialize /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/num.rs:85
+  NEW_FUNC: 0x5f1085576ac0 in <zcash_script::pq::BudgetedChecker as zcash_script::interpreter::SignatureChecker>::check_lock_time /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/pq.rs:295
+#10353422: cov: 4029 ft: 8177 corp: 771 exec/s: 2716 oom/timeout/crash: 0/0/0 time: 1618s job: 78 dft_time: 0
+#10452758: cov: 4029 ft: 8180 corp: 774 exec/s: 1241 oom/timeout/crash: 0/0/0 time: 1660s job: 79 dft_time: 0
+#10567459: cov: 4029 ft: 8180 corp: 774 exec/s: 1416 oom/timeout/crash: 0/0/0 time: 1700s job: 80 dft_time: 0
+#10647622: cov: 4031 ft: 8182 corp: 776 exec/s: 977 oom/timeout/crash: 0/0/0 time: 1742s job: 81 dft_time: 0
+#10775838: cov: 4031 ft: 8182 corp: 776 exec/s: 1544 oom/timeout/crash: 0/0/0 time: 1783s job: 82 dft_time: 0
+#10870377: cov: 4031 ft: 8188 corp: 779 exec/s: 1125 oom/timeout/crash: 0/0/0 time: 1826s job: 83 dft_time: 0
+  NEW_FUNC: 0x5f1085576bc0 in <zcash_script::opcode::push_value::LargeValue as core::clone::Clone>::clone /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/push_value.rs:18
+#11001065: cov: 4044 ft: 8201 corp: 781 exec/s: 1537 oom/timeout/crash: 0/0/0 time: 1869s job: 84 dft_time: 0
+#11078027: cov: 4044 ft: 8202 corp: 782 exec/s: 894 oom/timeout/crash: 0/0/0 time: 1913s job: 85 dft_time: 0
+#11200705: cov: 4044 ft: 8204 corp: 784 exec/s: 1410 oom/timeout/crash: 0/0/0 time: 1956s job: 86 dft_time: 0
+#11369088: cov: 4047 ft: 8216 corp: 788 exec/s: 1913 oom/timeout/crash: 0/0/0 time: 2001s job: 87 dft_time: 0
+#11479337: cov: 4048 ft: 8218 corp: 790 exec/s: 1238 oom/timeout/crash: 0/0/0 time: 2046s job: 88 dft_time: 0
+#11628497: cov: 4049 ft: 8222 corp: 792 exec/s: 1657 oom/timeout/crash: 0/0/0 time: 2092s job: 89 dft_time: 0
+#11745005: cov: 4049 ft: 8222 corp: 792 exec/s: 1280 oom/timeout/crash: 0/0/0 time: 2137s job: 90 dft_time: 0
+#11838161: cov: 4049 ft: 8222 corp: 792 exec/s: 1012 oom/timeout/crash: 0/0/0 time: 2184s job: 91 dft_time: 0
+#11950867: cov: 4049 ft: 8222 corp: 792 exec/s: 1211 oom/timeout/crash: 0/0/0 time: 2231s job: 92 dft_time: 0
+#12052296: cov: 4049 ft: 8223 corp: 793 exec/s: 1079 oom/timeout/crash: 0/0/0 time: 2279s job: 93 dft_time: 0
+#12153479: cov: 4049 ft: 8223 corp: 793 exec/s: 1065 oom/timeout/crash: 0/0/0 time: 2326s job: 94 dft_time: 0
+#12357857: cov: 4049 ft: 8244 corp: 794 exec/s: 2128 oom/timeout/crash: 0/0/0 time: 2375s job: 95 dft_time: 0
+#12564568: cov: 4050 ft: 8246 corp: 795 exec/s: 2131 oom/timeout/crash: 0/0/0 time: 2423s job: 96 dft_time: 0
+#12742531: cov: 4050 ft: 8246 corp: 795 exec/s: 1815 oom/timeout/crash: 0/0/0 time: 2473s job: 97 dft_time: 0
+#12864595: cov: 4050 ft: 8246 corp: 795 exec/s: 1232 oom/timeout/crash: 0/0/0 time: 2523s job: 98 dft_time: 0
+#12996876: cov: 4054 ft: 8268 corp: 798 exec/s: 1322 oom/timeout/crash: 0/0/0 time: 2574s job: 99 dft_time: 0
+  NEW_FUNC: 0x5f1085569dd0 in <zcash_script::opcode::Operation>::eval::{closure#24} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:881
+#13106635: cov: 4070 ft: 8287 corp: 801 exec/s: 1086 oom/timeout/crash: 0/0/0 time: 2624s job: 100 dft_time: 0
+#13258539: cov: 4070 ft: 8287 corp: 801 exec/s: 1489 oom/timeout/crash: 0/0/0 time: 2676s job: 101 dft_time: 0
+#13338996: cov: 4073 ft: 8290 corp: 803 exec/s: 781 oom/timeout/crash: 0/0/0 time: 2728s job: 102 dft_time: 0
+#13510323: cov: 4082 ft: 8300 corp: 805 exec/s: 1647 oom/timeout/crash: 0/0/0 time: 2781s job: 103 dft_time: 0
+#13740277: cov: 4085 ft: 8303 corp: 806 exec/s: 2190 oom/timeout/crash: 0/0/0 time: 2833s job: 104 dft_time: 0
+#13857686: cov: 4086 ft: 8304 corp: 807 exec/s: 1107 oom/timeout/crash: 0/0/0 time: 2887s job: 105 dft_time: 0
+#13969511: cov: 4086 ft: 8304 corp: 807 exec/s: 1045 oom/timeout/crash: 0/0/0 time: 2941s job: 106 dft_time: 0
+#14102241: cov: 4086 ft: 8304 corp: 807 exec/s: 1228 oom/timeout/crash: 0/0/0 time: 2996s job: 107 dft_time: 0
+  NEW_FUNC: 0x5f108556f1e0 in <zcash_script::interpreter::Stack<alloc::vec::Vec<u8>>>::repush /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/interpreter.rs:474
+#14254554: cov: 4092 ft: 8310 corp: 808 exec/s: 1397 oom/timeout/crash: 0/0/0 time: 3050s job: 108 dft_time: 0
+#14373998: cov: 4092 ft: 8310 corp: 808 exec/s: 1085 oom/timeout/crash: 0/0/0 time: 3106s job: 109 dft_time: 0
+#14496727: cov: 4092 ft: 8310 corp: 808 exec/s: 1105 oom/timeout/crash: 0/0/0 time: 3162s job: 110 dft_time: 0
+#14647843: cov: 4092 ft: 8310 corp: 808 exec/s: 1349 oom/timeout/crash: 0/0/0 time: 3219s job: 111 dft_time: 0
+#14774211: cov: 4092 ft: 8310 corp: 808 exec/s: 1118 oom/timeout/crash: 0/0/0 time: 3275s job: 112 dft_time: 0
+#14928074: cov: 4094 ft: 8312 corp: 810 exec/s: 1349 oom/timeout/crash: 0/0/0 time: 3333s job: 113 dft_time: 0
+#15078342: cov: 4100 ft: 8323 corp: 812 exec/s: 1306 oom/timeout/crash: 0/0/0 time: 3390s job: 114 dft_time: 0
+#15333031: cov: 4100 ft: 8323 corp: 812 exec/s: 2195 oom/timeout/crash: 0/0/0 time: 3449s job: 115 dft_time: 0
+#15441558: cov: 4100 ft: 8325 corp: 813 exec/s: 927 oom/timeout/crash: 0/0/0 time: 3508s job: 116 dft_time: 0
+  NEW_FUNC: 0x5f108555b6d0 in <zcash_script::interpreter::Stack<alloc::vec::Vec<u8>>>::unop::<<zcash_script::opcode::Operation>::eval::{closure#2}::{closure#0}> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/interpreter.rs:423
+#15549013: cov: 4113 ft: 8338 corp: 814 exec/s: 910 oom/timeout/crash: 0/0/0 time: 3568s job: 117 dft_time: 0
+#15749632: cov: 4114 ft: 8344 corp: 816 exec/s: 1685 oom/timeout/crash: 0/0/0 time: 3627s job: 118 dft_time: 0
+#15859906: cov: 4115 ft: 8345 corp: 817 exec/s: 918 oom/timeout/crash: 0/0/0 time: 3688s job: 119 dft_time: 0
+#15990546: cov: 4115 ft: 8345 corp: 817 exec/s: 1079 oom/timeout/crash: 0/0/0 time: 3748s job: 120 dft_time: 0
+#16152381: cov: 4115 ft: 8345 corp: 817 exec/s: 1326 oom/timeout/crash: 0/0/0 time: 3810s job: 121 dft_time: 0
+#16293939: cov: 4115 ft: 8345 corp: 817 exec/s: 1150 oom/timeout/crash: 0/0/0 time: 3872s job: 122 dft_time: 0
+#16407613: cov: 4115 ft: 8345 corp: 817 exec/s: 916 oom/timeout/crash: 0/0/0 time: 3935s job: 123 dft_time: 0
+#16587130: cov: 4115 ft: 8345 corp: 817 exec/s: 1436 oom/timeout/crash: 0/0/0 time: 3997s job: 124 dft_time: 0
+#16761441: cov: 4115 ft: 8345 corp: 817 exec/s: 1383 oom/timeout/crash: 0/0/0 time: 4061s job: 125 dft_time: 0
+#16990002: cov: 4115 ft: 8345 corp: 817 exec/s: 1799 oom/timeout/crash: 0/0/0 time: 4125s job: 126 dft_time: 0
+#17153804: cov: 4115 ft: 8345 corp: 817 exec/s: 1279 oom/timeout/crash: 0/0/0 time: 4190s job: 127 dft_time: 0
+#17316091: cov: 4116 ft: 8346 corp: 818 exec/s: 1258 oom/timeout/crash: 0/0/0 time: 4254s job: 128 dft_time: 0
+#17499070: cov: 4120 ft: 8350 corp: 821 exec/s: 1407 oom/timeout/crash: 0/0/0 time: 4320s job: 129 dft_time: 0
+#17660341: cov: 4120 ft: 8350 corp: 821 exec/s: 1231 oom/timeout/crash: 0/0/0 time: 4385s job: 130 dft_time: 0
+#17802936: cov: 4123 ft: 8353 corp: 822 exec/s: 1080 oom/timeout/crash: 0/0/0 time: 4452s job: 131 dft_time: 0
+#17938792: cov: 4123 ft: 8353 corp: 822 exec/s: 1021 oom/timeout/crash: 0/0/0 time: 4519s job: 132 dft_time: 0
+#18098430: cov: 4123 ft: 8353 corp: 822 exec/s: 1191 oom/timeout/crash: 0/0/0 time: 4587s job: 133 dft_time: 0
+#18330986: cov: 4123 ft: 8353 corp: 822 exec/s: 1722 oom/timeout/crash: 0/0/0 time: 4654s job: 134 dft_time: 0
+#18521021: cov: 4123 ft: 8353 corp: 822 exec/s: 1397 oom/timeout/crash: 0/0/0 time: 4723s job: 135 dft_time: 0
+#18718938: cov: 4123 ft: 8355 corp: 824 exec/s: 1444 oom/timeout/crash: 0/0/0 time: 4792s job: 136 dft_time: 0
+#18879525: cov: 4123 ft: 8387 corp: 828 exec/s: 1163 oom/timeout/crash: 0/0/0 time: 4861s job: 137 dft_time: 0
+#19138079: cov: 4123 ft: 8387 corp: 828 exec/s: 1860 oom/timeout/crash: 0/0/0 time: 4931s job: 138 dft_time: 0
+#19367587: cov: 4124 ft: 8388 corp: 829 exec/s: 1639 oom/timeout/crash: 0/0/0 time: 5002s job: 139 dft_time: 0
+  NEW_FUNC: 0x5f10855689c0 in <zcash_script::opcode::Operation>::eval::{closure#20} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:840
+  NEW_FUNC: 0x5f10855690e0 in <zcash_script::opcode::Operation>::eval::{closure#22} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:849
+#19544390: cov: 4144 ft: 8408 corp: 833 exec/s: 1253 oom/timeout/crash: 0/0/0 time: 5073s job: 140 dft_time: 0
+#19802408: cov: 4144 ft: 8408 corp: 833 exec/s: 1817 oom/timeout/crash: 0/0/0 time: 5144s job: 141 dft_time: 0
+#20029912: cov: 4144 ft: 8408 corp: 833 exec/s: 1590 oom/timeout/crash: 0/0/0 time: 5216s job: 142 dft_time: 0
+#20224951: cov: 4148 ft: 8412 corp: 834 exec/s: 1354 oom/timeout/crash: 0/0/0 time: 5289s job: 143 dft_time: 0
+#21121945: cov: 4164 ft: 8468 corp: 836 exec/s: 6186 oom/timeout/crash: 0/0/0 time: 5361s job: 144 dft_time: 0
+  NEW_FUNC: 0x5f10852c63b0 in <zcash_primitives::transaction::TxVersion>::write::<&mut &mut &mut alloc::vec::Vec<u8>> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/mod.rs:146
+  NEW_FUNC: 0x5f10852c6a60 in <zcash_protocol::encoding::Array>::write::<&mut &mut &mut alloc::vec::Vec<u8>, &[u8], core::iter::adapters::map::Map<core::slice::iter::Iter<sapling_crypto::bundle::OutputDescription<[u8; 192]>>, zcash_primitives::transaction::components::sapling::write_v5_bundle<&mut &mut alloc::vec::Vec<u8>>::{closure#6}>, zcash_primitives::transaction::components::sapling::write_v5_bundle<&mut &mut alloc::vec::Vec<u8>>::{closure#7}> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_protocol/src/encoding.rs:286
+  NEW_FUNC: 0x5f10852cbfb0 in <zcash_transparent::address::Script>::read::<&mut &mut &mut &mut &mut &[u8]> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_transparent/src/address.rs:63
+  NEW_FUNC: 0x5f10852d23e0 in <zcash_primitives::transaction::Transaction>::read_transparent::<&mut &mut &[u8]> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/mod.rs:1059
+  NEW_FUNC: 0x5f10852ea560 in core::ptr::drop_glue::<alloc::vec::into_iter::IntoIter<[u8; 192]>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x5f10852ead50 in core::ptr::drop_glue::<alloc::vec::into_iter::IntoIter<redjubjub::signature::Signature<redjubjub::SpendAuth>>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x5f10852eb130 in core::ptr::drop_glue::<alloc::vec::into_iter::IntoIter<sapling_crypto::bundle::SpendDescriptionV5>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x5f10852eb9c0 in core::ptr::drop_glue::<core::iter::adapters::zip::Zip<alloc::vec::into_iter::IntoIter<sapling_crypto::bundle::OutputDescriptionV5>, alloc::vec::into_iter::IntoIter<[u8; 192]>>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x5f10852ec030 in core::ptr::drop_glue::<zcash_primitives::transaction::components::sapling::read_v5_bundle<&mut &mut &[u8]>::{closure#5}> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x5f10852f23c0 in zcash_primitives::transaction::components::orchard::read_bundle::<&mut &mut &[u8]> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/components/orchard.rs:91
+  NEW_FUNC: 0x5f10852f65a0 in zcash_primitives::transaction::components::orchard::write_bundle::<&mut &mut alloc::vec::Vec<u8>> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/components/orchard.rs:504
+  NEW_FUNC: 0x5f10852f9620 in zcash_primitives::transaction::components::orchard::write_v6_bundle::<&mut &mut alloc::vec::Vec<u8>> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/components/orchard.rs:552
+  NEW_FUNC: 0x5f10852f9790 in zcash_primitives::transaction::components::sapling::read_v5_bundle::<&mut &mut &[u8]> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/components/sapling.rs:411
+  NEW_FUNC: 0x5f1085300630 in zcash_primitives::transaction::components::sapling::write_v5_bundle::<&mut &mut alloc::vec::Vec<u8>> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/components/sapling.rs:468
+  NEW_FUNC: 0x5f1085308b30 in <sapling_crypto::bundle::Bundle<sapling_crypto::bundle::Authorized, zcash_protocol::value::ZatBalance>>::from_parts /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/sapling-crypto/src/bundle.rs:157
+  NEW_FUNC: 0x5f1085337870 in <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <zcash_protocol::encoding::Array>::read_collected_mut<&mut &mut &mut &mut &[u8], orchard::action::ActionEncoding, zcash_primitives::transaction::components::orchard::read_actions_without_auth<&mut &mut &mut &[u8]>::{closure#0}, alloc::vec::Vec<orchard::action::ActionEncoding>>::{closure#0}>, core::result::Result<core::convert::Infallible, core::io::error::Error>> as core::iter::traits::iterator::Iterator>::next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/iter/adapters/mod.rs:176
+  NEW_FUNC: 0x5f10853394b0 in <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <zcash_protocol::encoding::Array>::read_collected_mut<&mut &mut &mut &[u8], [u8; 192], zcash_primitives::transaction::components::sapling::read_v5_bundle<&mut &mut &[u8]>::{closure#0}, alloc::vec::Vec<[u8; 192]>>::{closure#0}>, core::result::Result<core::convert::Infallible, core::io::error::Error>> as core::iter::traits::iterator::Iterator>::next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/iter/adapters/mod.rs:176
+  NEW_FUNC: 0x5f1085339e80 in <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <zcash_protocol::encoding::Array>::read_collected_mut<&mut &mut &mut &[u8], [u8; 192], zcash_primitives::transaction::components::sapling::read_v5_bundle<&mut &mut &[u8]>::{closure#2}, alloc::vec::Vec<[u8; 192]>>::{closure#0}>, core::result::Result<core::convert::Infallible, core::io::error::Error>> as core::iter::traits::iterator::Iterator>::next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/iter/adapters/mod.rs:176
+  NEW_FUNC: 0x5f108533a850 in <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <zcash_protocol::encoding::Array>::read_collected_mut<&mut &mut &mut &[u8], zcash_transparent::bundle::TxIn<zcash_transparent::bundle::Authorized>, <zcash_transparent::bundle::TxIn<zcash_transparent::bundle::Authorized>>::read<&mut &mut &mut &[u8]>, alloc::vec::Vec<zcash_transparent::bundle::TxIn<zcash_transparent::bundle::Authorized>>>::{closure#0}>, core::result::Result<core::convert::Infallible, core::io::error::Error>> as core::iter::traits::iterator::Iterator>::next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/iter/adapters/mod.rs:176
+  NEW_FUNC: 0x5f108533bb60 in <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <zcash_protocol::encoding::Array>::read_collected_mut<&mut &mut &mut &[u8], redjubjub::signature::Signature<redjubjub::SpendAuth>, zcash_primitives::transaction::components::sapling::read_v5_bundle<&mut &mut &[u8]>::{closure#1}, alloc::vec::Vec<redjubjub::signature::Signature<redjubjub::SpendAuth>>>::{closure#0}>, core::result::Result<core::convert::Infallible, core::io::error::Error>> as core::iter::traits::iterator::Iterator>::next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/iter/adapters/mod.rs:176
+  NEW_FUNC: 0x5f108533e100 in <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <zcash_protocol::encoding::Array>::read_collected_mut<&mut &mut &mut &[u8], zcash_transparent::bundle::TxOut, <zcash_transparent::bundle::TxOut>::read<&mut &mut &mut &[u8]>, alloc::vec::Vec<zcash_transparent::bundle::TxOut>>::{closure#0}>, core::result::Result<core::convert::Infallible, core::io::error::Error>> as core::iter::traits::iterator::Iterator>::next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/iter/adapters/mod.rs:176
+  NEW_FUNC: 0x5f108533eb90 in <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <zcash_protocol::encoding::Array>::read_collected_mut<&mut &mut &mut &[u8], sapling_crypto::bundle::SpendDescriptionV5, zcash_primitives::transaction::components::sapling::read_spend_v5<&mut &mut &mut &[u8]>, alloc::vec::Vec<sapling_crypto::bundle::SpendDescriptionV5>>::{closure#0}>, core::result::Result<core::convert::Infallible, core::io::error::Error>> as core::iter::traits::iterator::Iterator>::next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/iter/adapters/mod.rs:176
+  NEW_FUNC: 0x5f108533fed0 in <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <zcash_protocol::encoding::Array>::read_collected_mut<&mut &mut &mut &[u8], sapling_crypto::bundle::OutputDescriptionV5, zcash_primitives::transaction::components::sapling::read_output_v5<&mut &mut &mut &[u8]>, alloc::vec::Vec<sapling_crypto::bundle::OutputDescriptionV5>>::{closure#0}>, core::result::Result<core::convert::Infallible, core::io::error::Error>> as core::iter::traits::iterator::Iterator>::next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/iter/adapters/mod.rs:176
+  NEW_FUNC: 0x5f108534d6f0 in <[u8; 64] as core::convert::From<reddsa::signature::Signature<reddsa::sapling::Binding>>>::from /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/reddsa/src/signature.rs:49
+  NEW_FUNC: 0x5f1085356450 in <reddsa::signature::Signature<reddsa::sapling::Binding> as core::convert::From<[u8; 64]>>::from /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/reddsa/src/signature.rs:35
+  NEW_FUNC: 0x5f10853567c0 in <&mut &mut alloc::vec::Vec<u8> as core::io::write::Write>::write_all /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/io/impls.rs:44
+  NEW_FUNC: 0x5f1085356a40 in <alloc::vec::Vec<sapling_crypto::bundle::SpendDescription<sapling_crypto::bundle::Authorized>> as alloc::vec::spec_from_iter::SpecFromIter<sapling_crypto::bundle::SpendDescription<sapling_crypto::bundle::Authorized>, core::iter::adapters::map::Map<core::iter::adapters::zip::Zip<alloc::vec::into_iter::IntoIter<sapling_crypto::bundle::SpendDescriptionV5>, core::iter::adapters::zip::Zip<alloc::vec::into_iter::IntoIter<[u8; 192]>, alloc::vec::into_iter::IntoIter<redjubjub::signature::Signature<redjubjub::SpendAuth>>>>, zcash_primitives::transaction::components::sapling::read_v5_bundle<&mut &mut &[u8]>::{closure#3}>>>::from_iter /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/vec/in_place_collect.rs:232
+  NEW_FUNC: 0x5f1085357230 in <alloc::vec::Vec<sapling_crypto::bundle::OutputDescription<[u8; 192]>> as alloc::vec::spec_from_iter::SpecFromIter<sapling_crypto::bundle::OutputDescription<[u8; 192]>, core::iter::adapters::map::Map<core::iter::adapters::zip::Zip<alloc::vec::into_iter::IntoIter<sapling_crypto::bundle::OutputDescriptionV5>, alloc::vec::into_iter::IntoIter<[u8; 192]>>, zcash_primitives::transaction::components::sapling::read_v5_bundle<&mut &mut &[u8]>::{closure#4}>>>::from_iter /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/vec/in_place_collect.rs:232
+  NEW_FUNC: 0x5f10853634b0 in <core::io::error::Error>::new::<orchard::action::ActionDecodeError> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/io/error.rs:42
+  NEW_FUNC: 0x5f1085382de0 in zcash_primitives::transaction::txid::hash_sapling_outputs::<[u8; 192]> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/txid.rs:231
+  NEW_FUNC: 0x5f108539f5f0 in zcash_primitives::transaction::txid::to_hash_v6 /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/txid.rs:541
+  NEW_FUNC: 0x5f10853a0e70 in zcash_primitives::transaction::txid::hash_header_txid_data /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/txid.rs:270
+  NEW_FUNC: 0x5f10853a13f0 in zcash_primitives::transaction::txid::hash_transparent_txid_data /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/txid.rs:289
+  NEW_FUNC: 0x5f10853d6ee0 in <sapling_crypto::tree::Anchor>::to_bytes /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/sapling-crypto/src/tree.rs:91
+  NEW_FUNC: 0x5f10853d6f20 in <sapling_crypto::note::commitment::ExtractedNoteCommitment>::from_bytes /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/sapling-crypto/src/note/commitment.rs:71
+  NEW_FUNC: 0x5f10853d7240 in <pasta_curves::curves::EpAffine>::decode_chunk::<6> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/curves.rs:943
+  NEW_FUNC: 0x5f10853f8cd0 in <pasta_curves::fields::fp::Fp as pasta_curves::arithmetic::fields::SqrtTableHelpers>::sqr_n_lanes::<3> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/fp.rs:1221
+  NEW_FUNC: 0x5f10853fb050 in <pasta_curves::fields::fp::Fp as pasta_curves::arithmetic::fields::SqrtTableHelpers>::sqr_n_lanes::<6> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/fp.rs:1221
+  NEW_FUNC: 0x5f10853fea80 in <orchard::note::commitment::ExtractedNoteCommitment>::from_bytes /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/orchard/src/note/commitment.rs:101
+  NEW_FUNC: 0x5f1085400300 in <pasta_curves::arithmetic::fields::SqrtTables<pasta_curves::fields::fp::Fp>>::sqrt_finish /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/arithmetic/fields.rs:359
+  NEW_FUNC: 0x5f1085400a60 in <pasta_curves::fields::fp::Fp>::mul /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/fp.rs:475
+  NEW_FUNC: 0x5f10854016b0 in orchard::bundle::commitments::hash_bundle_txid_empty /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/orchard/src/bundle/commitments.rs:258
+  NEW_FUNC: 0x5f1085401dd0 in pasta_curves::fields::portable::square /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/portable.rs:18
+  NEW_FUNC: 0x5f10854046b0 in <reddsa::verification_key::VerificationKey<reddsa::orchard::SpendAuth> as core::convert::From<pasta_curves::curves::EpAffine>>::from /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/reddsa/src/verification_key.rs:153
+  NEW_FUNC: 0x5f1085404b50 in <jubjub::ExtendedPoint as reddsa::backend::Point<jubjub::fr::Fr>>::from_bytes /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/reddsa/src/backend.rs:57
+  NEW_FUNC: 0x5f1085404db0 in <bls12_381::scalar::Scalar>::mul /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/bls12_381/src/scalar.rs:554
+  NEW_FUNC: 0x5f1085405520 in <bls12_381::scalar::Scalar>::square /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/bls12_381/src/scalar.rs:341
+  NEW_FUNC: 0x5f1085405ba0 in <jubjub::AffinePoint>::from_bytes_inner /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/jubjub/src/lib.rs:490
+  NEW_FUNC: 0x5f10854065f0 in <jubjub::ExtendedPoint as group::GroupEncoding>::from_bytes /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/jubjub/src/lib.rs:1404
+  NEW_FUNC: 0x5f1085406d70 in <bls12_381::scalar::Scalar>::from_bytes /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/bls12_381/src/scalar.rs:256
+  NEW_FUNC: 0x5f1085407250 in <bls12_381::scalar::Scalar>::mul /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/bls12_381/src/scalar.rs:554
+  NEW_FUNC: 0x5f10854079c0 in <bls12_381::scalar::Scalar>::invert /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/bls12_381/src/scalar.rs:408
+  NEW_FUNC: 0x5f1085409d60 in <bls12_381::scalar::Scalar>::square /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/bls12_381/src/scalar.rs:341
+  NEW_FUNC: 0x5f108540a3e0 in <bls12_381::scalar::Scalar>::to_bytes /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/bls12_381/src/scalar.rs:284
+  NEW_FUNC: 0x5f108540a890 in <bls12_381::scalar::Scalar as subtle::ConstantTimeEq>::ct_eq /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/bls12_381/src/scalar.rs:48
+  NEW_FUNC: 0x5f108540ad20 in <[u8; 32] as core::convert::From<&bls12_381::scalar::Scalar>>::from /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/bls12_381/src/scalar.rs:637
+  NEW_FUNC: 0x5f108540ad60 in <bls12_381::scalar::Scalar as ff::Field>::sqrt /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/bls12_381/src/scalar.rs:668
+  NEW_FUNC: 0x5f108540b8b0 in <bls12_381::scalar::Scalar as ff::PrimeField>::from_repr /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/bls12_381/src/scalar.rs:689
+  NEW_FUNC: 0x5f108540cfa0 in <alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/raw_vec/mod.rs:662
+  NEW_FUNC: 0x5f108540d1b0 in <pasta_curves::curves::Ep>::curve_constant_b /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/curves.rs:170
+  NEW_FUNC: 0x5f108540d340 in <alloc::raw_vec::RawVecInner>::shrink /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/raw_vec/mod.rs:814
+  NEW_FUNC: 0x5f108540daa0 in <alloc::raw_vec::RawVecInner>::finish_grow /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/raw_vec/mod.rs:544
+  NEW_FUNC: 0x5f108540e0b0 in <pasta_curves::arithmetic::fields::SqrtTables<pasta_curves::fields::fp::Fp>>::sqrt_common /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/arithmetic/fields.rs:349
+  NEW_FUNC: 0x5f108540e5d0 in <pasta_curves::arithmetic::fields::SqrtTables<pasta_curves::fields::fp::Fp>>::sqrt_finish /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/arithmetic/fields.rs:359
+  NEW_FUNC: 0x5f108540ed30 in <pasta_curves::arithmetic::fields::SqrtTables<pasta_curves::fields::fp::Fp>>::sqrt_alt /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/arithmetic/fields.rs:287
+  NEW_FUNC: 0x5f108540f380 in <pasta_curves::fields::fp::Fp>::sqr_n_mul_runtime /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/fp.rs:574
+  NEW_FUNC: 0x5f108540fb20 in <pasta_curves::fields::fp::Fp>::mul /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/fp.rs:475
+  NEW_FUNC: 0x5f10854101c0 in <pasta_curves::fields::fp::Fp>::from_raw /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/fp.rs:406
+  NEW_FUNC: 0x5f10854107e0 in pasta_curves::fields::fp::fp_tables /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/fp.rs:1102
+  NEW_FUNC: 0x5f1085412780 in pasta_curves::fields::portable::sqr_n_lazy /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/portable.rs:303
+  NEW_FUNC: 0x5f1085412e40 in pasta_curves::fields::portable::square /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/portable.rs:18
+  NEW_FUNC: 0x5f1085413ef0 in <core::iter::adapters::scan::Scan<core::ops::range::Range<i32>, pasta_curves::fields::fp::Fp, <pasta_curves::arithmetic::fields::SqrtTables<pasta_curves::fields::fp::Fp>>::new::{closure#0}> as core::iter::traits::iterator::Iterator>::next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/iter/adapters/scan.rs:45
+  NEW_FUNC: 0x5f1085414480 in <pasta_curves::fields::fq::Fq as subtle::ConstantTimeEq>::ct_eq /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/fp.rs:60
+  NEW_FUNC: 0x5f10854150e0 in <pasta_curves::curves::IsoEpAffine as group::CurveAffine>::is_identity /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/curves.rs:875
+  NEW_FUNC: 0x5f1085415180 in <pasta_curves::curves::IsoEqAffine as subtle::ConditionallySelectable>::conditional_select /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/curves.rs:1125
+  NEW_FUNC: 0x5f1085415510 in <pasta_curves::curves::IsoEp as core::convert::From<pasta_curves::curves::IsoEpAffine>>::from /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/curves.rs:528
+  NEW_FUNC: 0x5f1085416d60 in <pasta_curves::curves::EpAffine as group::GroupEncoding>::from_bytes /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/curves.rs:1001
+  NEW_FUNC: 0x5f1085417fe0 in <pasta_curves::curves::EpAffine as group::GroupEncoding>::to_bytes /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/curves.rs:1031
+  NEW_FUNC: 0x5f10854182f0 in <pasta_curves::curves::Ep as group::GroupEncoding>::from_bytes /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/curves.rs:507
+  NEW_FUNC: 0x5f10854188f0 in <pasta_curves::curves::Ep as subtle::ConstantTimeEq>::ct_eq /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/curves.rs:540
+  NEW_FUNC: 0x5f108541b340 in <pasta_curves::curves::Ep as core::cmp::PartialEq>::eq /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/curves.rs:562
+  NEW_FUNC: 0x5f108541ea30 in <pasta_curves::fields::fp::Fp as ff::PrimeField>::is_odd /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/fp.rs:1042
+  NEW_FUNC: 0x5f108541ebc0 in <pasta_curves::fields::fp::Fp as ff::PrimeField>::to_repr /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/fp.rs:1012
+  NEW_FUNC: 0x5f108541f9b0 in <pasta_curves::fields::fp::Fp as pasta_curves::arithmetic::fields::SqrtTableHelpers>::pow_by_t_minus1_over2 /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/fp.rs:1183
+#21278344: cov: 5079 ft: 10686 corp: 1024 exec/s: 1071 oom/timeout/crash: 0/0/0 time: 5435s job: 145 dft_time: 0
+#21515293: cov: 5079 ft: 10686 corp: 1024 exec/s: 1611 oom/timeout/crash: 0/0/0 time: 5509s job: 146 dft_time: 0
+#22057376: cov: 5088 ft: 10731 corp: 1036 exec/s: 3662 oom/timeout/crash: 0/0/0 time: 5584s job: 147 dft_time: 0
+  NEW_FUNC: 0x5f10853e2a70 in <pasta_curves::curves::EpAffine>::decode_chunk::<8> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/curves.rs:943
+  NEW_FUNC: 0x5f10853fd2d0 in <pasta_curves::fields::fp::Fp as pasta_curves::arithmetic::fields::SqrtTableHelpers>::sqr_n_lanes::<8> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/fp.rs:1221
+#22256978: cov: 5112 ft: 10805 corp: 1045 exec/s: 1339 oom/timeout/crash: 0/0/0 time: 5659s job: 148 dft_time: 0
+  NEW_FUNC: 0x5f10853f9690 in <pasta_curves::fields::fp::Fp as pasta_curves::arithmetic::fields::SqrtTableHelpers>::sqr_n_lanes::<4> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/fp.rs:1221
+#22473602: cov: 5155 ft: 10920 corp: 1052 exec/s: 1444 oom/timeout/crash: 0/0/0 time: 5734s job: 149 dft_time: 0
+#22733332: cov: 5158 ft: 10946 corp: 1055 exec/s: 1720 oom/timeout/crash: 0/0/0 time: 5810s job: 150 dft_time: 0
+#22960792: cov: 5160 ft: 10985 corp: 1060 exec/s: 1496 oom/timeout/crash: 0/0/0 time: 5887s job: 151 dft_time: 0
+#23193428: cov: 5160 ft: 11011 corp: 1063 exec/s: 1520 oom/timeout/crash: 0/0/0 time: 5964s job: 152 dft_time: 0
+#23410196: cov: 5161 ft: 11019 corp: 1065 exec/s: 1407 oom/timeout/crash: 0/0/0 time: 6041s job: 153 dft_time: 0
+  NEW_FUNC: 0x5f10852ea950 in core::ptr::drop_glue::<alloc::vec::into_iter::IntoIter<orchard::action::Action<()>>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x5f10852f05a0 in core::iter::adapters::try_process::<core::iter::adapters::map::Map<alloc::vec::into_iter::IntoIter<orchard::action::Action<()>>, zcash_primitives::transaction::components::orchard::read_bundle<&mut &mut &[u8]>::{closure#1}>, orchard::action::Action<orchard::primitives::redpallas::Signature<orchard::primitives::redpallas::SpendAuth>>, core::result::Result<core::convert::Infallible, core::io::error::Error>, <core::result::Result<alloc::vec::Vec<orchard::action::Action<orchard::primitives::redpallas::Signature<orchard::primitives::redpallas::SpendAuth>>>, core::io::error::Error> as core::iter::traits::collect::FromIterator<core::result::Result<orchard::action::Action<orchard::primitives::redpallas::Signature<orchard::primitives::redpallas::SpendAuth>>, core::io::error::Error>>>::from_iter<core::iter::adapters::map::Map<alloc::vec::into_iter::IntoIter<orchard::action::Action<()>>, zcash_primitives::transaction::components::orchard::read_bundle<&mut &mut &[u8]>::{closure#1}>>::{closu  NEW_FUNC: 0x5f10852f8fb0 in zcash_primitives::transaction::components::orchard::read_signature::<&mut &mut &mut &[u8], orchard::primitives::redpallas::Binding> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/components/orchard.rs:498
+  NEW_FUNC: 0x5f10853083f0 in <nonempty::NonEmpty<orchard::action::Action<orchard::primitives::redpallas::Signature<orchard::primitives::redpallas::SpendAuth>>>>::from_vec /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/nonempty-0.11.0/src/lib.rs:491
+  NEW_FUNC: 0x5f1085309840 in <orchard::bundle::Bundle<orchard::bundle::Authorized, zcash_protocol::value::ZatBalance>>::try_from_parts /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/orchard/src/bundle.rs:952
+  NEW_FUNC: 0x5f108534b6f0 in <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<alloc::vec::into_iter::IntoIter<orchard::action::Action<()>>, zcash_primitives::transaction::components::orchard::read_bundle<&mut &mut &[u8]>::{closure#1}>, core::result::Result<core::convert::Infallible, core::io::error::Error>> as core::iter::traits::iterator::Iterator>::next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/iter/adapters/mod.rs:176
+  NEW_FUNC: 0x5f1085400040 in <orchard::tree::Anchor>::from_bytes /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/orchard/src/tree.rs:80
+  NEW_FUNC: 0x5f1085401140 in orchard::bundle::validate_flags /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/orchard/src/bundle.rs:516
+#23705413: cov: 5238 ft: 11128 corp: 1075 exec/s: 1904 oom/timeout/crash: 0/0/0 time: 6119s job: 154 dft_time: 0
+  NEW_FUNC: 0x5f10853635a0 in <core::io::error::Error>::new::<orchard::bundle::BundleError> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/io/error.rs:42
+#23932661: cov: 5261 ft: 11152 corp: 1082 exec/s: 1456 oom/timeout/crash: 0/0/0 time: 6198s job: 155 dft_time: 0
+#24185354: cov: 5265 ft: 11196 corp: 1084 exec/s: 1609 oom/timeout/crash: 0/0/0 time: 6277s job: 156 dft_time: 0
+  NEW_FUNC: 0x5f10855636c0 in <zcash_script::opcode::Operation>::eval::{closure#3}::{closure#0} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:676
+  NEW_FUNC: 0x5f108556a540 in <zcash_script::opcode::Operation>::eval::{closure#27} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:907
+#24423664: cov: 5284 ft: 11227 corp: 1087 exec/s: 1508 oom/timeout/crash: 0/0/0 time: 6356s job: 157 dft_time: 0
+#24815950: cov: 5286 ft: 11310 corp: 1095 exec/s: 2467 oom/timeout/crash: 0/0/0 time: 6436s job: 158 dft_time: 0
+#25101946: cov: 5286 ft: 11330 corp: 1101 exec/s: 1787 oom/timeout/crash: 0/0/0 time: 6517s job: 159 dft_time: 0
+  NEW_FUNC: 0x5f10852e2430 in core::ptr::drop_glue::<nonempty::NonEmpty<orchard::action::Action<orchard::primitives::redpallas::Signature<orchard::primitives::redpallas::SpendAuth>>>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x5f10852ea2a0 in core::ptr::drop_glue::<alloc::vec::Vec<u8>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+#25459932: cov: 5310 ft: 11360 corp: 1108 exec/s: 2223 oom/timeout/crash: 0/0/0 time: 6598s job: 160 dft_time: 0
+  NEW_FUNC: 0x5f10853fa260 in <pasta_curves::fields::fp::Fp as pasta_curves::arithmetic::fields::SqrtTableHelpers>::sqr_n_lanes::<5> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/fp.rs:1221
+#25824350: cov: 5345 ft: 11419 corp: 1114 exec/s: 2249 oom/timeout/crash: 0/0/0 time: 6679s job: 161 dft_time: 0
+#25836205: cov: 5347 ft: 11421 corp: 1115 exec/s: 846 oom/timeout/crash: 0/0/0 time: 6694s job: 163 dft_time: 0
+==27706== ERROR: libFuzzer: deadly signal
+#25878978: cov: 5348 ft: 11422 corp: 1116 exec/s: 1944 oom/timeout/crash: 0/0/1 time: 6717s job: 164 dft_time: 0
+==27907== ERROR: libFuzzer: deadly signal
+#26609257: cov: 5350 ft: 11424 corp: 1117 exec/s: 4480 oom/timeout/crash: 0/0/2 time: 6761s job: 162 dft_time: 0
+  NEW_FUNC: 0x5f108536cf30 in <zcash_primitives::transaction::components::sapling::V7Effects>::read::<&mut &[u8]> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/components/sapling.rs:544
+  NEW_FUNC: 0x5f10853c7530 in <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <zcash_protocol::encoding::Array>::read_collected_mut<&mut &mut &[u8], zcash_primitives::transaction::components::sapling::V7Spend, <zcash_primitives::transaction::components::sapling::V7Effects>::read<&mut &[u8]>::{closure#0}, alloc::vec::Vec<zcash_primitives::transaction::components::sapling::V7Spend>>::{closure#0}>, core::result::Result<core::convert::Infallible, core::io::error::Error>> as core::iter::traits::iterator::Iterator>::next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/iter/adapters/mod.rs:176
+  NEW_FUNC: 0x5f108556c9e0 in <zcash_script::interpreter::Stack<alloc::vec::Vec<u8>>>::pop /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/interpreter.rs:373
+#26804230: cov: 5394 ft: 11516 corp: 1130 exec/s: 1174 oom/timeout/crash: 0/0/2 time: 6883s job: 165 dft_time: 0
+#26941804: cov: 5394 ft: 11518 corp: 1132 exec/s: 823 oom/timeout/crash: 0/0/2 time: 6930s job: 166 dft_time: 0
+#26943799: cov: 5394 ft: 11519 corp: 1133 exec/s: 1995 oom/timeout/crash: 0/0/2 time: 6931s job: 168 dft_time: 0
+==31066== ERROR: libFuzzer: deadly signal
+#27361416: cov: 5394 ft: 11570 corp: 1134 exec/s: 2485 oom/timeout/crash: 0/0/3 time: 7052s job: 167 dft_time: 0
+#27960074: cov: 5397 ft: 11578 corp: 1137 exec/s: 3521 oom/timeout/crash: 0/0/3 time: 7102s job: 169 dft_time: 0
+  NEW_FUNC: 0x5f10853dc760 in <pasta_curves::curves::EpAffine>::decode_chunk::<7> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/curves.rs:943
+  NEW_FUNC: 0x5f10853fc080 in <pasta_curves::fields::fp::Fp as pasta_curves::arithmetic::fields::SqrtTableHelpers>::sqr_n_lanes::<7> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/fp.rs:1221
+#28287596: cov: 5425 ft: 11620 corp: 1144 exec/s: 1915 oom/timeout/crash: 0/0/3 time: 7223s job: 170 dft_time: 0
+#28447507: cov: 5426 ft: 11624 corp: 1147 exec/s: 929 oom/timeout/crash: 0/0/3 time: 7275s job: 171 dft_time: 0
+  NEW_FUNC: 0x5f1085565cf0 in <zcash_script::opcode::Operation>::eval::{closure#10} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:795
+==14259== libFuzzer: run interrupted; exiting
+stat::number_of_executed_units: 0
+stat::average_exec_per_sec:     0
+stat::new_units_added:          0
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              393
+#28794532: cov: 5438 ft: 11638 corp: 1151 exec/s: 2991 oom/timeout/crash: 0/0/3 time: 7391s job: 173 dft_time: 0
+[2026-12-07T01:33:57Z] launching v7_tx_roundtrip bin=/var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/v7_tx_roundtrip fork=1 rss=1536MB leaks=1 soak_mode=strict
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 1762249120
+INFO: Loaded 1 modules   (30886 inline 8-bit counters): 30886 [0x613aeeea5670, 0x613aeeeacf16), 
+INFO: Loaded 1 PC tables (30886 PCs): 30886 [0x613aeeeacf18,0x613aeef25978), 
+INFO: -fork=1: fuzzing in separate process(s)
+INFO: -fork=1: 1026 seed inputs, starting to fuzz in /var/lib/pq-fuzz/scratch/v7_tx_roundtrip/libFuzzerTemp.FuzzWithFork31851.dir
+#1881: cov: 5438 ft: 11638 corp: 1026 exec/s: 940 oom/timeout/crash: 0/0/0 time: 6s job: 1 dft_time: 0
+#4994: cov: 5438 ft: 11638 corp: 1026 exec/s: 1037 oom/timeout/crash: 0/0/0 time: 9s job: 2 dft_time: 0
+#7075: cov: 5438 ft: 11638 corp: 1026 exec/s: 520 oom/timeout/crash: 0/0/0 time: 13s job: 3 dft_time: 0
+#22602: cov: 5438 ft: 11638 corp: 1026 exec/s: 3105 oom/timeout/crash: 0/0/0 time: 18s job: 4 dft_time: 0
+#26160: cov: 5438 ft: 11638 corp: 1026 exec/s: 593 oom/timeout/crash: 0/0/0 time: 24s job: 5 dft_time: 0
+#32597: cov: 5438 ft: 11638 corp: 1026 exec/s: 919 oom/timeout/crash: 0/0/0 time: 32s job: 6 dft_time: 0
+#35961: cov: 5438 ft: 11639 corp: 1027 exec/s: 420 oom/timeout/crash: 0/0/0 time: 40s job: 7 dft_time: 0
+#45197: cov: 5438 ft: 11639 corp: 1027 exec/s: 1026 oom/timeout/crash: 0/0/0 time: 49s job: 8 dft_time: 0
+#63797: cov: 5438 ft: 11639 corp: 1027 exec/s: 1860 oom/timeout/crash: 0/0/0 time: 59s job: 9 dft_time: 0
+#71990: cov: 5438 ft: 11639 corp: 1027 exec/s: 744 oom/timeout/crash: 0/0/0 time: 71s job: 10 dft_time: 0
+#79164: cov: 5438 ft: 11639 corp: 1027 exec/s: 597 oom/timeout/crash: 0/0/0 time: 83s job: 11 dft_time: 0
+#90177: cov: 5438 ft: 11639 corp: 1027 exec/s: 847 oom/timeout/crash: 0/0/0 time: 96s job: 12 dft_time: 0
+#100539: cov: 5438 ft: 11639 corp: 1027 exec/s: 740 oom/timeout/crash: 0/0/0 time: 110s job: 13 dft_time: 0
+#125460: cov: 5438 ft: 11639 corp: 1027 exec/s: 1661 oom/timeout/crash: 0/0/0 time: 126s job: 14 dft_time: 0
+#146532: cov: 5438 ft: 11639 corp: 1027 exec/s: 1317 oom/timeout/crash: 0/0/0 time: 142s job: 15 dft_time: 0
+#157626: cov: 5439 ft: 11640 corp: 1028 exec/s: 652 oom/timeout/crash: 0/0/0 time: 159s job: 16 dft_time: 0
+#174396: cov: 5439 ft: 11640 corp: 1028 exec/s: 1048 oom/timeout/crash: 0/0/0 time: 176s job: 17 dft_time: 0
+==32245== ERROR: libFuzzer: deadly signal
+#179051: cov: 5439 ft: 11640 corp: 1028 exec/s: 775 oom/timeout/crash: 0/0/1 time: 182s job: 18 dft_time: 0
+==32269== ERROR: libFuzzer: deadly signal
+#203465: cov: 5439 ft: 11640 corp: 1028 exec/s: 1220 oom/timeout/crash: 0/0/2 time: 202s job: 19 dft_time: 0
+#237682: cov: 5439 ft: 11640 corp: 1028 exec/s: 1629 oom/timeout/crash: 0/0/2 time: 224s job: 20 dft_time: 0
+#292744: cov: 5439 ft: 11641 corp: 1029 exec/s: 2502 oom/timeout/crash: 0/0/2 time: 246s job: 21 dft_time: 0
+#294400: cov: 5439 ft: 11642 corp: 1030 exec/s: 1656 oom/timeout/crash: 0/0/2 time: 248s job: 22 dft_time: 0
+==32423== ERROR: libFuzzer: deadly signal
+#314481: cov: 5439 ft: 11642 corp: 1030 exec/s: 836 oom/timeout/crash: 0/0/3 time: 272s job: 23 dft_time: 0
+  NEW_FUNC: 0x613aeec3d470 in <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <zcash_protocol::encoding::Array>::read_collected_mut<&mut &mut &[u8], sapling_crypto::bundle::OutputDescription<()>, <zcash_primitives::transaction::components::sapling::V7Effects>::read<&mut &[u8]>::{closure#1}, alloc::vec::Vec<sapling_crypto::bundle::OutputDescription<()>>>::{closure#0}>, core::result::Result<core::convert::Infallible, core::io::error::Error>> as core::iter::traits::iterator::Iterator>::next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/iter/adapters/mod.rs:176
+#319849: cov: 5455 ft: 11658 corp: 1031 exec/s: 596 oom/timeout/crash: 0/0/3 time: 282s job: 24 dft_time: 0
+==32475== ERROR: libFuzzer: deadly signal
+#352838: cov: 5455 ft: 11659 corp: 1032 exec/s: 1268 oom/timeout/crash: 0/0/4 time: 308s job: 25 dft_time: 0
+#398840: cov: 5455 ft: 11659 corp: 1032 exec/s: 1703 oom/timeout/crash: 0/0/4 time: 336s job: 26 dft_time: 0
+#430692: cov: 5455 ft: 11659 corp: 1032 exec/s: 1137 oom/timeout/crash: 0/0/4 time: 365s job: 27 dft_time: 0
+#455042: cov: 5455 ft: 11659 corp: 1032 exec/s: 839 oom/timeout/crash: 0/0/4 time: 395s job: 28 dft_time: 0
+#490748: cov: 5455 ft: 11659 corp: 1032 exec/s: 1190 oom/timeout/crash: 0/0/4 time: 425s job: 29 dft_time: 0
+#509731: cov: 5455 ft: 11659 corp: 1032 exec/s: 1355 oom/timeout/crash: 0/0/4 time: 439s job: 30 dft_time: 0
+==32899== ERROR: libFuzzer: deadly signal
+#566177: cov: 5455 ft: 11659 corp: 1032 exec/s: 1763 oom/timeout/crash: 0/0/5 time: 472s job: 31 dft_time: 0
+#609373: cov: 5455 ft: 11659 corp: 1032 exec/s: 1308 oom/timeout/crash: 0/0/5 time: 505s job: 32 dft_time: 0
+#638011: cov: 5455 ft: 11659 corp: 1032 exec/s: 842 oom/timeout/crash: 0/0/5 time: 539s job: 33 dft_time: 0
+#649022: cov: 5455 ft: 11659 corp: 1032 exec/s: 847 oom/timeout/crash: 0/0/5 time: 553s job: 34 dft_time: 0
+==33199== ERROR: libFuzzer: deadly signal
+#682144: cov: 5455 ft: 11659 corp: 1032 exec/s: 920 oom/timeout/crash: 0/0/6 time: 590s job: 35 dft_time: 0
+#742176: cov: 5455 ft: 11659 corp: 1032 exec/s: 1622 oom/timeout/crash: 0/0/6 time: 627s job: 36 dft_time: 0
+#791464: cov: 5455 ft: 11659 corp: 1032 exec/s: 1297 oom/timeout/crash: 0/0/6 time: 666s job: 37 dft_time: 0
+#825015: cov: 5455 ft: 11659 corp: 1032 exec/s: 1342 oom/timeout/crash: 0/0/6 time: 691s job: 38 dft_time: 0
+==33422== ERROR: libFuzzer: deadly signal
+#841792: cov: 5462 ft: 11672 corp: 1033 exec/s: 1048 oom/timeout/crash: 0/0/7 time: 708s job: 39 dft_time: 0
+==33654== ERROR: libFuzzer: deadly signal
+#914403: cov: 5462 ft: 11672 corp: 1033 exec/s: 1771 oom/timeout/crash: 0/0/8 time: 749s job: 40 dft_time: 0
+#919333: cov: 5462 ft: 11684 corp: 1037 exec/s: 986 oom/timeout/crash: 0/0/8 time: 754s job: 41 dft_time: 0
+==33946== ERROR: libFuzzer: deadly signal
+#995826: cov: 5462 ft: 11684 corp: 1037 exec/s: 1778 oom/timeout/crash: 0/0/9 time: 798s job: 42 dft_time: 0
+#1127173: cov: 5462 ft: 11684 corp: 1037 exec/s: 2985 oom/timeout/crash: 0/0/9 time: 842s job: 43 dft_time: 0
+  NEW_FUNC: 0x613aeec00240 in zcash_primitives::transaction::v7::transaction::payload::<zcash_primitives::transaction::v7::transaction::to_envelope::{closure#2}> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/v7/transaction.rs:290
+  NEW_FUNC: 0x613aeec0d850 in <zcash_primitives::transaction::v7::coinbase::CoinbaseBundle>::effects_digest /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/v7/coinbase.rs:305
+#1131053: cov: 5522 ft: 11775 corp: 1038 exec/s: 776 oom/timeout/crash: 0/0/9 time: 847s job: 44 dft_time: 0
+==34194== ERROR: libFuzzer: deadly signal
+#1180967: cov: 5525 ft: 11778 corp: 1040 exec/s: 1085 oom/timeout/crash: 0/0/10 time: 894s job: 45 dft_time: 0
+  NEW_FUNC: 0x613aeedd8350 in <zcash_script::opcode::Operation>::binbasic_num::<(), <zcash_script::opcode::Operation>::eval::{closure#38}> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:545
+#1219906: cov: 5537 ft: 11809 corp: 1041 exec/s: 828 oom/timeout/crash: 0/0/10 time: 941s job: 46 dft_time: 0
+  NEW_FUNC: 0x613aeeddc8f0 in <zcash_script::opcode::Operation>::eval::{closure#6}::{closure#0} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:695
+  NEW_FUNC: 0x613aeede3810 in <zcash_script::opcode::Operation>::eval::{closure#37} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:919
+#1268470: cov: 5550 ft: 11822 corp: 1042 exec/s: 1011 oom/timeout/crash: 0/0/10 time: 990s job: 47 dft_time: 0
+#1303412: cov: 5550 ft: 11822 corp: 1042 exec/s: 3176 oom/timeout/crash: 0/0/10 time: 1001s job: 48 dft_time: 0
+==34396== ERROR: libFuzzer: deadly signal
+#1309347: cov: 5550 ft: 11822 corp: 1042 exec/s: 741 oom/timeout/crash: 0/0/11 time: 1010s job: 49 dft_time: 0
+==34404== ERROR: libFuzzer: deadly signal
+#1350066: cov: 5550 ft: 11822 corp: 1042 exec/s: 798 oom/timeout/crash: 0/0/12 time: 1062s job: 50 dft_time: 0
+#1424137: cov: 5550 ft: 11823 corp: 1043 exec/s: 1424 oom/timeout/crash: 0/0/12 time: 1114s job: 51 dft_time: 0
+#1466012: cov: 5550 ft: 11823 corp: 1043 exec/s: 1131 oom/timeout/crash: 0/0/12 time: 1151s job: 52 dft_time: 0
+==34673== ERROR: libFuzzer: deadly signal
+#1468553: cov: 5550 ft: 11823 corp: 1043 exec/s: 508 oom/timeout/crash: 0/0/13 time: 1157s job: 53 dft_time: 0
+==34792== ERROR: libFuzzer: deadly signal
+#1555304: cov: 5550 ft: 11823 corp: 1043 exec/s: 4337 oom/timeout/crash: 0/0/14 time: 1178s job: 54 dft_time: 0
+==34812== ERROR: libFuzzer: deadly signal
+#1642979: cov: 5550 ft: 11823 corp: 1043 exec/s: 1565 oom/timeout/crash: 0/0/15 time: 1234s job: 55 dft_time: 0
+#1710403: cov: 5551 ft: 11824 corp: 1044 exec/s: 1182 oom/timeout/crash: 0/0/15 time: 1292s job: 56 dft_time: 0
+#1715209: cov: 5551 ft: 11824 corp: 1044 exec/s: 961 oom/timeout/crash: 0/0/15 time: 1297s job: 57 dft_time: 0
+==35118== ERROR: libFuzzer: deadly signal
+#1841515: cov: 5551 ft: 11824 corp: 1044 exec/s: 2140 oom/timeout/crash: 0/0/16 time: 1356s job: 58 dft_time: 0
+#1908833: cov: 5551 ft: 11835 corp: 1046 exec/s: 1121 oom/timeout/crash: 0/0/16 time: 1417s job: 59 dft_time: 0
+#2011733: cov: 5551 ft: 11835 corp: 1046 exec/s: 1686 oom/timeout/crash: 0/0/16 time: 1478s job: 60 dft_time: 0
+#2097244: cov: 5551 ft: 11835 corp: 1046 exec/s: 1379 oom/timeout/crash: 0/0/16 time: 1541s job: 61 dft_time: 0
+#2244257: cov: 5552 ft: 11836 corp: 1047 exec/s: 2333 oom/timeout/crash: 0/0/16 time: 1604s job: 62 dft_time: 0
+#2309760: cov: 5552 ft: 11836 corp: 1047 exec/s: 1023 oom/timeout/crash: 0/0/16 time: 1669s job: 63 dft_time: 0
+#2350560: cov: 5557 ft: 11844 corp: 1048 exec/s: 627 oom/timeout/crash: 0/0/16 time: 1734s job: 64 dft_time: 0
+#2418135: cov: 5557 ft: 11844 corp: 1048 exec/s: 1228 oom/timeout/crash: 0/0/16 time: 1790s job: 65 dft_time: 0
+==35711== ERROR: libFuzzer: deadly signal
+#2458973: cov: 5557 ft: 11844 corp: 1048 exec/s: 1458 oom/timeout/crash: 0/0/17 time: 1818s job: 66 dft_time: 0
+==35773== ERROR: libFuzzer: deadly signal
+#2550593: cov: 5557 ft: 11844 corp: 1048 exec/s: 1347 oom/timeout/crash: 0/0/18 time: 1887s job: 67 dft_time: 0
+#2615288: cov: 5557 ft: 11844 corp: 1048 exec/s: 1797 oom/timeout/crash: 0/0/18 time: 1923s job: 68 dft_time: 0
+==35893== ERROR: libFuzzer: deadly signal
+#2666069: cov: 5557 ft: 11844 corp: 1048 exec/s: 725 oom/timeout/crash: 0/0/19 time: 1994s job: 69 dft_time: 0
+#2678806: cov: 5558 ft: 11845 corp: 1049 exec/s: 1157 oom/timeout/crash: 0/0/19 time: 2005s job: 70 dft_time: 0
+==36167== ERROR: libFuzzer: deadly signal
+#2737244: cov: 5558 ft: 11845 corp: 1049 exec/s: 811 oom/timeout/crash: 0/0/20 time: 2078s job: 71 dft_time: 0
+#2852538: cov: 5558 ft: 11845 corp: 1049 exec/s: 1579 oom/timeout/crash: 0/0/20 time: 2151s job: 72 dft_time: 0
+#2854715: cov: 5558 ft: 11845 corp: 1049 exec/s: 2177 oom/timeout/crash: 0/0/20 time: 2152s job: 73 dft_time: 0
+==36387== ERROR: libFuzzer: deadly signal
+#2928321: cov: 5558 ft: 11845 corp: 1049 exec/s: 981 oom/timeout/crash: 0/0/21 time: 2228s job: 74 dft_time: 0
+#3089871: cov: 5561 ft: 11848 corp: 1050 exec/s: 2125 oom/timeout/crash: 0/0/21 time: 2304s job: 75 dft_time: 0
+#3165370: cov: 5561 ft: 11848 corp: 1050 exec/s: 980 oom/timeout/crash: 0/0/21 time: 2382s job: 76 dft_time: 0
+#3251020: cov: 5561 ft: 11848 corp: 1050 exec/s: 1098 oom/timeout/crash: 0/0/21 time: 2460s job: 77 dft_time: 0
+#3349920: cov: 5563 ft: 11850 corp: 1051 exec/s: 1251 oom/timeout/crash: 0/0/21 time: 2540s job: 78 dft_time: 0
+#3461014: cov: 5563 ft: 11850 corp: 1051 exec/s: 1388 oom/timeout/crash: 0/0/21 time: 2620s job: 79 dft_time: 0
+#3567561: cov: 5563 ft: 11850 corp: 1051 exec/s: 1315 oom/timeout/crash: 0/0/21 time: 2701s job: 80 dft_time: 0
+#3620871: cov: 5564 ft: 11851 corp: 1052 exec/s: 1567 oom/timeout/crash: 0/0/21 time: 2736s job: 81 dft_time: 0
+==37227== ERROR: libFuzzer: deadly signal
+#4066001: cov: 5564 ft: 11890 corp: 1053 exec/s: 5363 oom/timeout/crash: 0/0/22 time: 2820s job: 82 dft_time: 0
+#4161988: cov: 5564 ft: 11891 corp: 1054 exec/s: 1142 oom/timeout/crash: 0/0/22 time: 2904s job: 83 dft_time: 0
+#4262763: cov: 5564 ft: 11891 corp: 1054 exec/s: 1185 oom/timeout/crash: 0/0/22 time: 2990s job: 84 dft_time: 0
+#4263970: cov: 5564 ft: 11891 corp: 1054 exec/s: 603 oom/timeout/crash: 0/0/22 time: 2993s job: 85 dft_time: 0
+==37517== ERROR: libFuzzer: deadly signal
+#4266576: cov: 5564 ft: 11891 corp: 1054 exec/s: 1303 oom/timeout/crash: 0/0/23 time: 2995s job: 86 dft_time: 0
+==37521== ERROR: libFuzzer: deadly signal
+#4363404: cov: 5564 ft: 11891 corp: 1054 exec/s: 1100 oom/timeout/crash: 0/0/24 time: 3083s job: 87 dft_time: 0
+#4497708: cov: 5564 ft: 11891 corp: 1054 exec/s: 1509 oom/timeout/crash: 0/0/24 time: 3173s job: 88 dft_time: 0
+#4615604: cov: 5564 ft: 11893 corp: 1055 exec/s: 1309 oom/timeout/crash: 0/0/24 time: 3263s job: 89 dft_time: 0
+#4708286: cov: 5564 ft: 11893 corp: 1055 exec/s: 1018 oom/timeout/crash: 0/0/24 time: 3355s job: 90 dft_time: 0
+#4854598: cov: 5564 ft: 11893 corp: 1055 exec/s: 1590 oom/timeout/crash: 0/0/24 time: 3447s job: 91 dft_time: 0
+#4940072: cov: 5567 ft: 11898 corp: 1058 exec/s: 919 oom/timeout/crash: 0/0/24 time: 3541s job: 92 dft_time: 0
+#5071742: cov: 5567 ft: 11901 corp: 1060 exec/s: 1400 oom/timeout/crash: 0/0/24 time: 3635s job: 93 dft_time: 0
+#5167164: cov: 5567 ft: 11901 corp: 1060 exec/s: 1004 oom/timeout/crash: 0/0/24 time: 3731s job: 94 dft_time: 0
+#5302430: cov: 5572 ft: 11906 corp: 1064 exec/s: 1409 oom/timeout/crash: 0/0/24 time: 3827s job: 95 dft_time: 0
+  NEW_FUNC: 0x613aeedd73a0 in <zcash_script::interpreter::Stack<alloc::vec::Vec<u8>>>::binop::<<zcash_script::opcode::Operation>::eval::{closure#25}> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/interpreter.rs:438
+#5433478: cov: 5584 ft: 11928 corp: 1066 exec/s: 1351 oom/timeout/crash: 0/0/24 time: 3924s job: 96 dft_time: 0
+#5564725: cov: 5586 ft: 11930 corp: 1067 exec/s: 1339 oom/timeout/crash: 0/0/24 time: 4023s job: 97 dft_time: 0
+#5669943: cov: 5586 ft: 11930 corp: 1067 exec/s: 1062 oom/timeout/crash: 0/0/24 time: 4122s job: 98 dft_time: 0
+#5846272: cov: 5587 ft: 11931 corp: 1068 exec/s: 1763 oom/timeout/crash: 0/0/24 time: 4223s job: 99 dft_time: 0
+  NEW_FUNC: 0x613aeec0d6f0 in <zcash_primitives::transaction::v7::coinbase::CoinbaseBundle>::lockbox_total /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/v7/coinbase.rs:223
+  NEW_FUNC: 0x613aeec35970 in zcash_primitives::transaction::v7::coinbase::nsm_fee_contribution /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/v7/coinbase.rs:18
+#5953042: cov: 5594 ft: 11950 corp: 1071 exec/s: 1057 oom/timeout/crash: 0/0/24 time: 4324s job: 100 dft_time: 0
+#6042278: cov: 5595 ft: 11951 corp: 1072 exec/s: 874 oom/timeout/crash: 0/0/24 time: 4427s job: 101 dft_time: 0
+#6184246: cov: 5599 ft: 11956 corp: 1073 exec/s: 1378 oom/timeout/crash: 0/0/24 time: 4530s job: 102 dft_time: 0
+#6320673: cov: 5599 ft: 11956 corp: 1073 exec/s: 1311 oom/timeout/crash: 0/0/24 time: 4635s job: 103 dft_time: 0
+  NEW_FUNC: 0x613aeeddf150 in <zcash_script::opcode::Operation>::eval::{closure#41} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:931
+#6444703: cov: 5604 ft: 11969 corp: 1077 exec/s: 1181 oom/timeout/crash: 0/0/24 time: 4740s job: 104 dft_time: 0
+#6447197: cov: 5607 ft: 11972 corp: 1078 exec/s: 1247 oom/timeout/crash: 0/0/24 time: 4743s job: 105 dft_time: 0
+==39453== ERROR: libFuzzer: deadly signal
+#6455866: cov: 5607 ft: 11972 corp: 1078 exec/s: 788 oom/timeout/crash: 0/0/25 time: 4755s job: 106 dft_time: 0
+==39462== ERROR: libFuzzer: deadly signal
+#6598333: cov: 5607 ft: 11972 corp: 1078 exec/s: 1319 oom/timeout/crash: 0/0/26 time: 4863s job: 107 dft_time: 0
+#6750936: cov: 5607 ft: 11972 corp: 1078 exec/s: 1400 oom/timeout/crash: 0/0/26 time: 4973s job: 108 dft_time: 0
+  NEW_FUNC: 0x613aeedd9b60 in core::ptr::drop_glue::<alloc::vec::Vec<u8>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x613aeeddaec0 in <digest::core_api::wrapper::CoreWrapper<digest::core_api::ct_variable::CtVariableCoreWrapper<sha2::core_api::Sha256VarCore, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, sha2::OidSha256>> as digest::digest::Digest>::digest::<generic_array::GenericArray<u8, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>>> /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/digest-0.10.7/src/digest.rs:124
+  NEW_FUNC: 0x613aeeddb0f0 in <digest::core_api::wrapper::CoreWrapper<digest::core_api::ct_variable::CtVariableCoreWrapper<sha2::core_api::Sha256VarCore, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, sha2::OidSha256>> as digest::digest::Digest>::digest::<alloc::vec::Vec<u8>> /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/digest-0.10.7/src/digest.rs:124
+  NEW_FUNC: 0x613aeeddc460 in <u8 as <[_]>::to_vec_in::ConvertVec>::to_vec::<alloc::alloc::Global> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/slice.rs:446
+  NEW_FUNC: 0x613aeedf2e80 in <digest::core_api::wrapper::CoreWrapper<digest::core_api::ct_variable::CtVariableCoreWrapper<sha2::core_api::Sha256VarCore, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, sha2::OidSha256>> as digest::Update>::update /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/digest-0.10.7/src/core_api/wrapper.rs:148
+  NEW_FUNC: 0x613aeedf9cc0 in <digest::core_api::wrapper::CoreWrapper<digest::core_api::ct_variable::CtVariableCoreWrapper<sha2::core_api::Sha256VarCore, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, sha2::OidSha256>> as digest::FixedOutput>::finalize_fixed /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/digest-0.10.7/src/lib.rs:99
+#6882622: cov: 5643 ft: 12008 corp: 1079 exec/s: 1197 oom/timeout/crash: 0/0/26 time: 5083s job: 109 dft_time: 0
+#7125973: cov: 5643 ft: 12008 corp: 1079 exec/s: 2192 oom/timeout/crash: 0/0/26 time: 5195s job: 110 dft_time: 0
+#7137835: cov: 5643 ft: 12008 corp: 1079 exec/s: 659 oom/timeout/crash: 0/0/26 time: 5213s job: 111 dft_time: 0
+==39872== ERROR: libFuzzer: deadly signal
+#7297816: cov: 5643 ft: 12011 corp: 1080 exec/s: 1415 oom/timeout/crash: 0/0/27 time: 5326s job: 112 dft_time: 0
+#7299068: cov: 5643 ft: 12011 corp: 1080 exec/s: 1252 oom/timeout/crash: 0/0/27 time: 5327s job: 113 dft_time: 0
+==40009== ERROR: libFuzzer: deadly signal
+#7418032: cov: 5643 ft: 12011 corp: 1080 exec/s: 1034 oom/timeout/crash: 0/0/28 time: 5443s job: 114 dft_time: 0
+#7513517: cov: 5643 ft: 12011 corp: 1080 exec/s: 823 oom/timeout/crash: 0/0/28 time: 5559s job: 115 dft_time: 0
+#7819807: cov: 5646 ft: 12019 corp: 1083 exec/s: 2617 oom/timeout/crash: 0/0/28 time: 5677s job: 116 dft_time: 0
+#8014749: cov: 5646 ft: 12019 corp: 1083 exec/s: 1652 oom/timeout/crash: 0/0/28 time: 5795s job: 117 dft_time: 0
+  NEW_FUNC: 0x613aeeddb5b0 in <digest::core_api::wrapper::CoreWrapper<ripemd::Ripemd160Core> as digest::digest::Digest>::digest::<generic_array::GenericArray<u8, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>>> /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/digest-0.10.7/src/digest.rs:124
+  NEW_FUNC: 0x613aeedf32e0 in <digest::core_api::wrapper::CoreWrapper<ripemd::Ripemd160Core> as digest::Update>::update /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/digest-0.10.7/src/core_api/wrapper.rs:148
+  NEW_FUNC: 0x613aeedfa370 in <digest::core_api::wrapper::CoreWrapper<ripemd::Ripemd160Core> as digest::FixedOutput>::finalize_fixed /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/digest-0.10.7/src/lib.rs:99
+  NEW_FUNC: 0x613aeee194c0 in ripemd::c160::compress /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ripemd-0.1.3/src/c160.rs:114
+#8175878: cov: 5718 ft: 12102 corp: 1087 exec/s: 1354 oom/timeout/crash: 0/0/28 time: 5914s job: 118 dft_time: 0
+#8176826: cov: 5721 ft: 12109 corp: 1090 exec/s: 474 oom/timeout/crash: 0/0/28 time: 5917s job: 119 dft_time: 0
+==40566== ERROR: libFuzzer: deadly signal
+#8329326: cov: 5721 ft: 12109 corp: 1090 exec/s: 1260 oom/timeout/crash: 0/0/29 time: 6038s job: 120 dft_time: 0
+#8451611: cov: 5721 ft: 12109 corp: 1090 exec/s: 1002 oom/timeout/crash: 0/0/29 time: 6160s job: 121 dft_time: 0
+#8580334: cov: 5724 ft: 12119 corp: 1094 exec/s: 1046 oom/timeout/crash: 0/0/29 time: 6284s job: 122 dft_time: 0
+  NEW_FUNC: 0x613aeede3650 in <zcash_script::opcode::Operation>::eval::{closure#30} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:910
+#8584212: cov: 5737 ft: 12164 corp: 1096 exec/s: 484 oom/timeout/crash: 0/0/29 time: 6292s job: 123 dft_time: 0
+==40884== ERROR: libFuzzer: deadly signal
+#8815443: cov: 5737 ft: 12164 corp: 1096 exec/s: 1849 oom/timeout/crash: 0/0/30 time: 6418s job: 124 dft_time: 0
+#8962778: cov: 5737 ft: 12164 corp: 1096 exec/s: 1169 oom/timeout/crash: 0/0/30 time: 6544s job: 125 dft_time: 0
+#9104846: cov: 5738 ft: 12165 corp: 1097 exec/s: 1118 oom/timeout/crash: 0/0/30 time: 6672s job: 126 dft_time: 0
+#9260769: cov: 5738 ft: 12165 corp: 1097 exec/s: 1218 oom/timeout/crash: 0/0/30 time: 6800s job: 127 dft_time: 0
+#9263278: cov: 5738 ft: 12169 corp: 1099 exec/s: 836 oom/timeout/crash: 0/0/30 time: 6804s job: 128 dft_time: 0
+==41311== ERROR: libFuzzer: deadly signal
+#9280273: cov: 5738 ft: 12169 corp: 1099 exec/s: 566 oom/timeout/crash: 0/0/31 time: 6834s job: 129 dft_time: 0
+==41315== ERROR: libFuzzer: deadly signal
+#9411426: cov: 5738 ft: 12169 corp: 1099 exec/s: 1001 oom/timeout/crash: 0/0/32 time: 6966s job: 130 dft_time: 0
+#9647765: cov: 5738 ft: 12171 corp: 1100 exec/s: 1790 oom/timeout/crash: 0/0/32 time: 7098s job: 131 dft_time: 0
+#9806304: cov: 5740 ft: 12173 corp: 1101 exec/s: 1192 oom/timeout/crash: 0/0/32 time: 7232s job: 132 dft_time: 0
+#10018016: cov: 5740 ft: 12173 corp: 1101 exec/s: 1579 oom/timeout/crash: 0/0/32 time: 7366s job: 133 dft_time: 0
+#10165311: cov: 5741 ft: 12177 corp: 1103 exec/s: 1091 oom/timeout/crash: 0/0/32 time: 7502s job: 134 dft_time: 0
+#10175414: cov: 5741 ft: 12177 corp: 1103 exec/s: 777 oom/timeout/crash: 0/0/32 time: 7515s job: 135 dft_time: 0
+==42083== ERROR: libFuzzer: deadly signal
+#10340139: cov: 5741 ft: 12177 corp: 1103 exec/s: 1202 oom/timeout/crash: 0/0/33 time: 7653s job: 136 dft_time: 0
+#10355267: cov: 5742 ft: 12178 corp: 1104 exec/s: 796 oom/timeout/crash: 0/0/33 time: 7673s job: 137 dft_time: 0
+==42214== ERROR: libFuzzer: deadly signal
+#10576359: cov: 5742 ft: 12178 corp: 1104 exec/s: 1590 oom/timeout/crash: 0/0/34 time: 7812s job: 138 dft_time: 0
+#10694663: cov: 5744 ft: 12180 corp: 1105 exec/s: 845 oom/timeout/crash: 0/0/34 time: 7953s job: 139 dft_time: 0
+#10695381: cov: 5744 ft: 12190 corp: 1106 exec/s: 718 oom/timeout/crash: 0/0/34 time: 7955s job: 140 dft_time: 0
+==42598== ERROR: libFuzzer: deadly signal
+#10881529: cov: 5744 ft: 12190 corp: 1106 exec/s: 1310 oom/timeout/crash: 0/0/35 time: 8097s job: 141 dft_time: 0
+#11024400: cov: 5750 ft: 12196 corp: 1107 exec/s: 999 oom/timeout/crash: 0/0/35 time: 8241s job: 142 dft_time: 0
+#11202180: cov: 5750 ft: 12196 corp: 1107 exec/s: 1234 oom/timeout/crash: 0/0/35 time: 8385s job: 143 dft_time: 0
+#11339721: cov: 5752 ft: 12198 corp: 1108 exec/s: 948 oom/timeout/crash: 0/0/35 time: 8531s job: 144 dft_time: 0
+#11496966: cov: 5763 ft: 12264 corp: 1109 exec/s: 1077 oom/timeout/crash: 0/0/35 time: 8677s job: 145 dft_time: 0
+#11550665: cov: 5763 ft: 12264 corp: 1109 exec/s: 813 oom/timeout/crash: 0/0/35 time: 8744s job: 146 dft_time: 0
+  NEW_FUNC: 0x613aeec714f0 in <pasta_curves::fields::fp::Fp as pasta_curves::arithmetic::fields::SqrtTableHelpers>::sqr_n_lanes::<2> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/pasta_curves/src/fields/fp.rs:1221
+==43287== ERROR: libFuzzer: deadly signal
+#11556715: cov: 5801 ft: 12302 corp: 1110 exec/s: 1210 oom/timeout/crash: 0/0/36 time: 8750s job: 147 dft_time: 0
+==43327== ERROR: libFuzzer: deadly signal
+#11612650: cov: 5801 ft: 12302 corp: 1110 exec/s: 1271 oom/timeout/crash: 0/0/37 time: 8794s job: 148 dft_time: 0
+==43333== ERROR: libFuzzer: deadly signal
+#11620365: cov: 5801 ft: 12302 corp: 1110 exec/s: 642 oom/timeout/crash: 0/0/38 time: 8807s job: 149 dft_time: 0
+==43355== ERROR: libFuzzer: deadly signal
+#11835546: cov: 5801 ft: 12302 corp: 1110 exec/s: 1425 oom/timeout/crash: 0/0/39 time: 8958s job: 150 dft_time: 0
+#11980173: cov: 5807 ft: 12308 corp: 1113 exec/s: 951 oom/timeout/crash: 0/0/39 time: 9111s job: 151 dft_time: 0
+#12166867: cov: 5807 ft: 12309 corp: 1114 exec/s: 1220 oom/timeout/crash: 0/0/39 time: 9264s job: 152 dft_time: 0
+#12178924: cov: 5808 ft: 12310 corp: 1115 exec/s: 669 oom/timeout/crash: 0/0/39 time: 9283s job: 153 dft_time: 0
+==43745== ERROR: libFuzzer: deadly signal
+#12351149: cov: 5808 ft: 12310 corp: 1115 exec/s: 1111 oom/timeout/crash: 0/0/40 time: 9439s job: 154 dft_time: 0
+#12421649: cov: 5808 ft: 12310 corp: 1115 exec/s: 992 oom/timeout/crash: 0/0/40 time: 9510s job: 155 dft_time: 0
+==43966== ERROR: libFuzzer: deadly signal
+#12433002: cov: 5808 ft: 12310 corp: 1115 exec/s: 946 oom/timeout/crash: 0/0/41 time: 9522s job: 156 dft_time: 0
+==44026== ERROR: libFuzzer: deadly signal
+#12598501: cov: 5808 ft: 12310 corp: 1115 exec/s: 1047 oom/timeout/crash: 0/0/42 time: 9681s job: 157 dft_time: 0
+#12816273: cov: 5810 ft: 12312 corp: 1116 exec/s: 1369 oom/timeout/crash: 0/0/42 time: 9840s job: 158 dft_time: 0
+#12818032: cov: 5810 ft: 12312 corp: 1116 exec/s: 879 oom/timeout/crash: 0/0/42 time: 9843s job: 159 dft_time: 0
+==44339== ERROR: libFuzzer: deadly signal
+#13119454: cov: 5810 ft: 12312 corp: 1116 exec/s: 1872 oom/timeout/crash: 0/0/43 time: 10004s job: 160 dft_time: 0
+#13380702: cov: 5810 ft: 12314 corp: 1117 exec/s: 1612 oom/timeout/crash: 0/0/43 time: 10166s job: 161 dft_time: 0
+#13578629: cov: 5810 ft: 12314 corp: 1117 exec/s: 1214 oom/timeout/crash: 0/0/43 time: 10330s job: 162 dft_time: 0
+#13790371: cov: 5811 ft: 12344 corp: 1122 exec/s: 1291 oom/timeout/crash: 0/0/43 time: 10494s job: 163 dft_time: 0
+#14003111: cov: 5813 ft: 12346 corp: 1124 exec/s: 1289 oom/timeout/crash: 0/0/43 time: 10660s job: 164 dft_time: 0
+#14053024: cov: 5813 ft: 12346 corp: 1124 exec/s: 978 oom/timeout/crash: 0/0/43 time: 10711s job: 165 dft_time: 0
+==45275== ERROR: libFuzzer: deadly signal
+#14244659: cov: 5813 ft: 12346 corp: 1124 exec/s: 1147 oom/timeout/crash: 0/0/44 time: 10878s job: 166 dft_time: 0
+#14250516: cov: 5813 ft: 12347 corp: 1125 exec/s: 585 oom/timeout/crash: 0/0/44 time: 10888s job: 167 dft_time: 0
+==45617== ERROR: libFuzzer: deadly signal
+#14413337: cov: 5813 ft: 12347 corp: 1125 exec/s: 963 oom/timeout/crash: 0/0/45 time: 11058s job: 168 dft_time: 0
+#14430086: cov: 5813 ft: 12347 corp: 1125 exec/s: 669 oom/timeout/crash: 0/0/45 time: 11084s job: 169 dft_time: 0
+  NEW_FUNC: 0x613aeedd65f0 in <zcash_script::interpreter::Stack<alloc::vec::Vec<u8>>>::binfn::<(), <zcash_script::opcode::Operation>::eval::{closure#26}> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/interpreter.rs:428
+  NEW_FUNC: 0x613aeeddb7d0 in <digest::core_api::wrapper::CoreWrapper<ripemd::Ripemd160Core> as digest::digest::Digest>::digest::<alloc::vec::Vec<u8>> /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/digest-0.10.7/src/digest.rs:124
+==45765== ERROR: libFuzzer: deadly signal
+#14694267: cov: 5849 ft: 12461 corp: 1130 exec/s: 1544 oom/timeout/crash: 0/0/46 time: 11255s job: 170 dft_time: 0
+#14904372: cov: 5854 ft: 12466 corp: 1131 exec/s: 1221 oom/timeout/crash: 0/0/46 time: 11428s job: 171 dft_time: 0
+#15116196: cov: 5854 ft: 12466 corp: 1131 exec/s: 1224 oom/timeout/crash: 0/0/46 time: 11601s job: 172 dft_time: 0
+  NEW_FUNC: 0x613aeede1ea0 in <zcash_script::opcode::Operation>::eval::{closure#21} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:843
+#15395004: cov: 5876 ft: 12517 corp: 1139 exec/s: 1602 oom/timeout/crash: 0/0/46 time: 11776s job: 173 dft_time: 0
+#15579818: cov: 5876 ft: 12517 corp: 1139 exec/s: 1056 oom/timeout/crash: 0/0/46 time: 11951s job: 174 dft_time: 0
+#15769681: cov: 5876 ft: 12519 corp: 1140 exec/s: 1078 oom/timeout/crash: 0/0/46 time: 12128s job: 175 dft_time: 0
+#15833714: cov: 5884 ft: 12530 corp: 1141 exec/s: 1000 oom/timeout/crash: 0/0/46 time: 12193s job: 176 dft_time: 0
+==46675== ERROR: libFuzzer: deadly signal
+#15838297: cov: 5884 ft: 12530 corp: 1141 exec/s: 509 oom/timeout/crash: 0/0/47 time: 12202s job: 177 dft_time: 0
+==46715== ERROR: libFuzzer: deadly signal
+#16101170: cov: 5889 ft: 12536 corp: 1142 exec/s: 1468 oom/timeout/crash: 0/0/48 time: 12382s job: 178 dft_time: 0
+#16111044: cov: 5898 ft: 12550 corp: 1146 exec/s: 759 oom/timeout/crash: 0/0/48 time: 12395s job: 179 dft_time: 0
+==46862== ERROR: libFuzzer: deadly signal
+#16312253: cov: 5900 ft: 12552 corp: 1147 exec/s: 1111 oom/timeout/crash: 0/0/49 time: 12576s job: 180 dft_time: 0
+#16504733: cov: 5900 ft: 12552 corp: 1147 exec/s: 1057 oom/timeout/crash: 0/0/49 time: 12759s job: 181 dft_time: 0
+#16643514: cov: 5900 ft: 12552 corp: 1147 exec/s: 1092 oom/timeout/crash: 0/0/49 time: 12887s job: 182 dft_time: 0
+==47152== ERROR: libFuzzer: deadly signal
+#16828141: cov: 5900 ft: 12552 corp: 1147 exec/s: 1003 oom/timeout/crash: 0/0/50 time: 13071s job: 183 dft_time: 0
+#17072055: cov: 5900 ft: 12552 corp: 1147 exec/s: 1318 oom/timeout/crash: 0/0/50 time: 13256s job: 184 dft_time: 0
+#17091966: cov: 5912 ft: 12629 corp: 1151 exec/s: 1531 oom/timeout/crash: 0/0/50 time: 13270s job: 185 dft_time: 0
+==47673== ERROR: libFuzzer: deadly signal
+#17373998: cov: 5912 ft: 12629 corp: 1151 exec/s: 1508 oom/timeout/crash: 0/0/51 time: 13458s job: 186 dft_time: 0
+  NEW_FUNC: 0x613aeedde8b0 in <zcash_script::opcode::Operation>::eval::{closure#9} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:781
+#17553671: cov: 5923 ft: 12640 corp: 1152 exec/s: 955 oom/timeout/crash: 0/0/51 time: 13646s job: 187 dft_time: 0
+#17719709: cov: 5926 ft: 12644 corp: 1154 exec/s: 878 oom/timeout/crash: 0/0/51 time: 13836s job: 188 dft_time: 0
+  NEW_FUNC: 0x613aeede2320 in <zcash_script::opcode::Operation>::eval::{closure#23} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:856
+#17940594: cov: 5943 ft: 12661 corp: 1156 exec/s: 1162 oom/timeout/crash: 0/0/51 time: 14026s job: 189 dft_time: 0
+  NEW_FUNC: 0x613aeede3590 in <zcash_script::opcode::Operation>::eval::{closure#28} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:908
+#18165571: cov: 5947 ft: 12736 corp: 1159 exec/s: 1177 oom/timeout/crash: 0/0/51 time: 14218s job: 190 dft_time: 0
+#18168434: cov: 5948 ft: 12737 corp: 1160 exec/s: 409 oom/timeout/crash: 0/0/51 time: 14225s job: 191 dft_time: 0
+==48472== ERROR: libFuzzer: deadly signal
+#18174523: cov: 5948 ft: 12737 corp: 1160 exec/s: 761 oom/timeout/crash: 0/0/52 time: 14233s job: 192 dft_time: 0
+==48476== ERROR: libFuzzer: deadly signal
+#18377176: cov: 5948 ft: 12737 corp: 1160 exec/s: 1044 oom/timeout/crash: 0/0/53 time: 14428s job: 193 dft_time: 0
+#18566738: cov: 5948 ft: 12737 corp: 1160 exec/s: 972 oom/timeout/crash: 0/0/53 time: 14623s job: 194 dft_time: 0
+#18886483: cov: 5948 ft: 12738 corp: 1161 exec/s: 1631 oom/timeout/crash: 0/0/53 time: 14820s job: 195 dft_time: 0
+#18997272: cov: 5948 ft: 12740 corp: 1162 exec/s: 1086 oom/timeout/crash: 0/0/53 time: 14922s job: 196 dft_time: 0
+  NEW_FUNC: 0x613aeeddf1e0 in <zcash_script::opcode::Operation>::eval::{closure#44} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:941
+  NEW_FUNC: 0x613aeeddf750 in <zcash_script::opcode::Operation>::eval::{closure#45} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:942
+  NEW_FUNC: 0x613aeede0480 in <zcash_script::opcode::Operation>::eval::{closure#1} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:661
+==49030== ERROR: libFuzzer: deadly signal
+#19184141: cov: 5977 ft: 12769 corp: 1163 exec/s: 943 oom/timeout/crash: 0/0/54 time: 15121s job: 197 dft_time: 0
+#19378283: cov: 5979 ft: 12783 corp: 1166 exec/s: 975 oom/timeout/crash: 0/0/54 time: 15320s job: 198 dft_time: 0
+  NEW_FUNC: 0x613aeeddcc70 in <zcash_script::opcode::Operation>::eval::{closure#7}::{closure#0} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:701
+  NEW_FUNC: 0x613aeeddf120 in <zcash_script::opcode::Operation>::eval::{closure#40} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:930
+  NEW_FUNC: 0x613aeede36d0 in <zcash_script::opcode::Operation>::eval::{closure#31} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:911
+#19633835: cov: 5986 ft: 12819 corp: 1169 exec/s: 1277 oom/timeout/crash: 0/0/54 time: 15521s job: 199 dft_time: 0
+#19644236: cov: 6005 ft: 12838 corp: 1174 exec/s: 866 oom/timeout/crash: 0/0/54 time: 15534s job: 200 dft_time: 0
+==49539== ERROR: libFuzzer: deadly signal
+#19909667: cov: 6005 ft: 12838 corp: 1174 exec/s: 1314 oom/timeout/crash: 0/0/55 time: 15736s job: 201 dft_time: 0
+  NEW_FUNC: 0x613aeede35e0 in <zcash_script::opcode::Operation>::eval::{closure#29} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:909
+#19913769: cov: 6009 ft: 12842 corp: 1176 exec/s: 586 oom/timeout/crash: 0/0/55 time: 15744s job: 202 dft_time: 0
+==49798== ERROR: libFuzzer: deadly signal
+#19915528: cov: 6009 ft: 12842 corp: 1176 exec/s: 586 oom/timeout/crash: 0/0/56 time: 15747s job: 203 dft_time: 0
+==49802== ERROR: libFuzzer: deadly signal
+#20175108: cov: 6009 ft: 12842 corp: 1176 exec/s: 1266 oom/timeout/crash: 0/0/57 time: 15952s job: 204 dft_time: 0
+  NEW_FUNC: 0x613aeeddf1b0 in <zcash_script::opcode::Operation>::eval::{closure#43} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:933
+  NEW_FUNC: 0x613aeede9900 in <zcash_script::pq::BudgetedChecker>::charge_and_check /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/pq.rs:246
+#20370014: cov: 6032 ft: 12959 corp: 1182 exec/s: 946 oom/timeout/crash: 0/0/57 time: 16159s job: 205 dft_time: 0
+  NEW_FUNC: 0x613aeede1250 in <zcash_script::opcode::Operation>::eval::{closure#18} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:831
+#20371633: cov: 6050 ft: 13037 corp: 1187 exec/s: 539 oom/timeout/crash: 0/0/57 time: 16162s job: 206 dft_time: 0
+==50111== ERROR: libFuzzer: deadly signal
+#20565143: cov: 6051 ft: 13038 corp: 1188 exec/s: 930 oom/timeout/crash: 0/0/58 time: 16370s job: 207 dft_time: 0
+#20775869: cov: 6057 ft: 13044 corp: 1190 exec/s: 1008 oom/timeout/crash: 0/0/58 time: 16580s job: 208 dft_time: 0
+==31851== libFuzzer: run interrupted; exiting
+stat::number_of_executed_units: 0
+stat::average_exec_per_sec:     0
+stat::new_units_added:          0
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              391
+[2026-12-07T06:11:31Z] launching v7_tx_roundtrip bin=/var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/v7_tx_roundtrip fork=1 rss=1536MB leaks=1 soak_mode=strict
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 292726008
+INFO: Loaded 1 modules   (30886 inline 8-bit counters): 30886 [0x5efe88187670, 0x5efe8818ef16), 
+INFO: Loaded 1 PC tables (30886 PCs): 30886 [0x5efe8818ef18,0x5efe88207978), 
+INFO: -fork=1: fuzzing in separate process(s)
+INFO: -fork=1: 1152 seed inputs, starting to fuzz in /var/lib/pq-fuzz/scratch/v7_tx_roundtrip/libFuzzerTemp.FuzzWithFork51194.dir
+#2099: cov: 6059 ft: 13046 corp: 1152 exec/s: 1049 oom/timeout/crash: 0/0/0 time: 6s job: 1 dft_time: 0
+#3524: cov: 6062 ft: 13049 corp: 1153 exec/s: 475 oom/timeout/crash: 0/0/0 time: 9s job: 2 dft_time: 0
+#7698: cov: 6062 ft: 13049 corp: 1153 exec/s: 1043 oom/timeout/crash: 0/0/0 time: 13s job: 3 dft_time: 0
+#16189: cov: 6062 ft: 13049 corp: 1153 exec/s: 1698 oom/timeout/crash: 0/0/0 time: 19s job: 4 dft_time: 0
+#24241: cov: 6062 ft: 13049 corp: 1153 exec/s: 1342 oom/timeout/crash: 0/0/0 time: 25s job: 5 dft_time: 0
+#28339: cov: 6062 ft: 13049 corp: 1153 exec/s: 585 oom/timeout/crash: 0/0/0 time: 32s job: 6 dft_time: 0
+#34862: cov: 6062 ft: 13049 corp: 1153 exec/s: 815 oom/timeout/crash: 0/0/0 time: 40s job: 7 dft_time: 0
+#38207: cov: 6062 ft: 13049 corp: 1153 exec/s: 371 oom/timeout/crash: 0/0/0 time: 50s job: 8 dft_time: 0
+#41134: cov: 6062 ft: 13049 corp: 1153 exec/s: 292 oom/timeout/crash: 0/0/0 time: 60s job: 9 dft_time: 0
+#47355: cov: 6062 ft: 13049 corp: 1153 exec/s: 565 oom/timeout/crash: 0/0/0 time: 71s job: 10 dft_time: 0
+#51432: cov: 6062 ft: 13049 corp: 1153 exec/s: 339 oom/timeout/crash: 0/0/0 time: 84s job: 11 dft_time: 0
+#55312: cov: 6062 ft: 13049 corp: 1153 exec/s: 298 oom/timeout/crash: 0/0/0 time: 97s job: 12 dft_time: 0
+#60526: cov: 6062 ft: 13049 corp: 1153 exec/s: 372 oom/timeout/crash: 0/0/0 time: 111s job: 13 dft_time: 0
+#64571: cov: 6062 ft: 13049 corp: 1153 exec/s: 269 oom/timeout/crash: 0/0/0 time: 127s job: 14 dft_time: 0
+#74247: cov: 6062 ft: 13049 corp: 1153 exec/s: 604 oom/timeout/crash: 0/0/0 time: 143s job: 15 dft_time: 0
+#83857: cov: 6062 ft: 13049 corp: 1153 exec/s: 565 oom/timeout/crash: 0/0/0 time: 161s job: 16 dft_time: 0
+#91516: cov: 6062 ft: 13049 corp: 1153 exec/s: 425 oom/timeout/crash: 0/0/0 time: 179s job: 17 dft_time: 0
+#99381: cov: 6064 ft: 13051 corp: 1154 exec/s: 413 oom/timeout/crash: 0/0/0 time: 199s job: 18 dft_time: 0
+  NEW_FUNC: 0x5efe880c56f0 in <zcash_script::opcode::Operation>::eval::{closure#32} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:912
+#108900: cov: 6065 ft: 13060 corp: 1155 exec/s: 475 oom/timeout/crash: 0/0/0 time: 220s job: 19 dft_time: 0
+#115849: cov: 6065 ft: 13060 corp: 1155 exec/s: 868 oom/timeout/crash: 0/0/0 time: 229s job: 20 dft_time: 0
+==60459== ERROR: libFuzzer: deadly signal
+#127203: cov: 6065 ft: 13060 corp: 1155 exec/s: 516 oom/timeout/crash: 0/0/1 time: 251s job: 21 dft_time: 0
+#136584: cov: 6065 ft: 13060 corp: 1155 exec/s: 407 oom/timeout/crash: 0/0/1 time: 275s job: 22 dft_time: 0
+#153275: cov: 6065 ft: 13060 corp: 1155 exec/s: 695 oom/timeout/crash: 0/0/1 time: 299s job: 23 dft_time: 0
+#153432: cov: 6065 ft: 13060 corp: 1155 exec/s: 157 oom/timeout/crash: 0/0/1 time: 301s job: 24 dft_time: 0
+==61013== ERROR: libFuzzer: deadly signal
+#174165: cov: 6065 ft: 13060 corp: 1155 exec/s: 797 oom/timeout/crash: 0/0/2 time: 327s job: 25 dft_time: 0
+==51194== libFuzzer: run interrupted; exiting
+stat::number_of_executed_units: 0
+stat::average_exec_per_sec:     0
+stat::new_units_added:          0
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              148
+[2026-12-07T06:17:19Z] launching v7_tx_roundtrip bin=/var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/v7_tx_roundtrip fork=1 rss=1536MB leaks=1 soak_mode=strict
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 682388632
+INFO: Loaded 1 modules   (30886 inline 8-bit counters): 30886 [0x5f2f274d5670, 0x5f2f274dcf16), 
+INFO: Loaded 1 PC tables (30886 PCs): 30886 [0x5f2f274dcf18,0x5f2f27555978), 
+INFO: -fork=1: fuzzing in separate process(s)
+INFO: -fork=1: 1149 seed inputs, starting to fuzz in /var/lib/pq-fuzz/scratch/v7_tx_roundtrip/libFuzzerTemp.FuzzWithFork61732.dir
+#1188: cov: 6065 ft: 13060 corp: 1149 exec/s: 594 oom/timeout/crash: 0/0/0 time: 7s job: 1 dft_time: 0
+#2064: cov: 6065 ft: 13060 corp: 1149 exec/s: 292 oom/timeout/crash: 0/0/0 time: 10s job: 2 dft_time: 0
+#3675: cov: 6065 ft: 13060 corp: 1149 exec/s: 402 oom/timeout/crash: 0/0/0 time: 14s job: 3 dft_time: 0
+#5534: cov: 6065 ft: 13060 corp: 1149 exec/s: 371 oom/timeout/crash: 0/0/0 time: 19s job: 4 dft_time: 0
+#13120: cov: 6065 ft: 13060 corp: 1149 exec/s: 1264 oom/timeout/crash: 0/0/0 time: 26s job: 5 dft_time: 0
+#26078: cov: 6065 ft: 13060 corp: 1149 exec/s: 1851 oom/timeout/crash: 0/0/0 time: 33s job: 6 dft_time: 0
+#34175: cov: 6065 ft: 13060 corp: 1149 exec/s: 1012 oom/timeout/crash: 0/0/0 time: 41s job: 7 dft_time: 0
+#40773: cov: 6065 ft: 13060 corp: 1149 exec/s: 733 oom/timeout/crash: 0/0/0 time: 50s job: 8 dft_time: 0
+#47459: cov: 6065 ft: 13060 corp: 1149 exec/s: 668 oom/timeout/crash: 0/0/0 time: 61s job: 9 dft_time: 0
+#52714: cov: 6065 ft: 13060 corp: 1149 exec/s: 477 oom/timeout/crash: 0/0/0 time: 72s job: 10 dft_time: 0
+#66189: cov: 6065 ft: 13060 corp: 1149 exec/s: 1122 oom/timeout/crash: 0/0/0 time: 84s job: 11 dft_time: 0
+#74554: cov: 6065 ft: 13060 corp: 1149 exec/s: 643 oom/timeout/crash: 0/0/0 time: 97s job: 12 dft_time: 0
+#85672: cov: 6065 ft: 13060 corp: 1149 exec/s: 794 oom/timeout/crash: 0/0/0 time: 112s job: 13 dft_time: 0
+#90365: cov: 6065 ft: 13060 corp: 1149 exec/s: 782 oom/timeout/crash: 0/0/0 time: 118s job: 14 dft_time: 0
+==63437== ERROR: libFuzzer: deadly signal
+#99469: cov: 6065 ft: 13060 corp: 1149 exec/s: 827 oom/timeout/crash: 0/0/1 time: 130s job: 15 dft_time: 0
+==63446== ERROR: libFuzzer: deadly signal
+#111547: cov: 6065 ft: 13060 corp: 1149 exec/s: 710 oom/timeout/crash: 0/0/2 time: 147s job: 16 dft_time: 0
+#112902: cov: 6065 ft: 13060 corp: 1149 exec/s: 451 oom/timeout/crash: 0/0/2 time: 151s job: 17 dft_time: 0
+==63514== ERROR: libFuzzer: deadly signal
+#125829: cov: 6065 ft: 13060 corp: 1149 exec/s: 680 oom/timeout/crash: 0/0/3 time: 170s job: 18 dft_time: 0
+#141487: cov: 6065 ft: 13060 corp: 1149 exec/s: 782 oom/timeout/crash: 0/0/3 time: 190s job: 19 dft_time: 0
+#142924: cov: 6067 ft: 13062 corp: 1150 exec/s: 718 oom/timeout/crash: 0/0/3 time: 193s job: 20 dft_time: 0
+==63622== ERROR: libFuzzer: deadly signal
+#186269: cov: 6067 ft: 13062 corp: 1150 exec/s: 1970 oom/timeout/crash: 0/0/4 time: 215s job: 21 dft_time: 0
+#201267: cov: 6067 ft: 13062 corp: 1150 exec/s: 652 oom/timeout/crash: 0/0/4 time: 238s job: 22 dft_time: 0
+#206508: cov: 6067 ft: 13062 corp: 1150 exec/s: 1747 oom/timeout/crash: 0/0/4 time: 242s job: 23 dft_time: 0
+==63747== ERROR: libFuzzer: deadly signal
+#232597: cov: 6067 ft: 13062 corp: 1150 exec/s: 1043 oom/timeout/crash: 0/0/5 time: 267s job: 24 dft_time: 0
+#247267: cov: 6067 ft: 13062 corp: 1150 exec/s: 564 oom/timeout/crash: 0/0/5 time: 294s job: 25 dft_time: 0
+#275101: cov: 6068 ft: 13075 corp: 1152 exec/s: 1030 oom/timeout/crash: 0/0/5 time: 321s job: 26 dft_time: 0
+#295521: cov: 6068 ft: 13075 corp: 1152 exec/s: 729 oom/timeout/crash: 0/0/5 time: 350s job: 27 dft_time: 0
+#310387: cov: 6068 ft: 13075 corp: 1152 exec/s: 1061 oom/timeout/crash: 0/0/5 time: 364s job: 28 dft_time: 0
+==64228== ERROR: libFuzzer: deadly signal
+#340691: cov: 6068 ft: 13078 corp: 1153 exec/s: 1010 oom/timeout/crash: 0/0/6 time: 394s job: 29 dft_time: 0
+#374753: cov: 6068 ft: 13078 corp: 1153 exec/s: 1098 oom/timeout/crash: 0/0/6 time: 426s job: 30 dft_time: 0
+#404424: cov: 6068 ft: 13078 corp: 1153 exec/s: 927 oom/timeout/crash: 0/0/6 time: 458s job: 31 dft_time: 0
+#443291: cov: 6070 ft: 13081 corp: 1154 exec/s: 1177 oom/timeout/crash: 0/0/6 time: 491s job: 32 dft_time: 0
+#475598: cov: 6070 ft: 13081 corp: 1154 exec/s: 950 oom/timeout/crash: 0/0/6 time: 526s job: 33 dft_time: 0
+#510600: cov: 6070 ft: 13081 corp: 1154 exec/s: 1000 oom/timeout/crash: 0/0/6 time: 561s job: 34 dft_time: 0
+#543013: cov: 6070 ft: 13081 corp: 1154 exec/s: 900 oom/timeout/crash: 0/0/6 time: 597s job: 35 dft_time: 0
+#581776: cov: 6070 ft: 13081 corp: 1154 exec/s: 1047 oom/timeout/crash: 0/0/6 time: 635s job: 36 dft_time: 0
+#587769: cov: 6070 ft: 13092 corp: 1156 exec/s: 749 oom/timeout/crash: 0/0/6 time: 644s job: 37 dft_time: 0
+==65506== ERROR: libFuzzer: deadly signal
+#592157: cov: 6070 ft: 13092 corp: 1156 exec/s: 1462 oom/timeout/crash: 0/0/7 time: 648s job: 38 dft_time: 0
+==65510== ERROR: libFuzzer: deadly signal
+#631129: cov: 6070 ft: 13092 corp: 1156 exec/s: 974 oom/timeout/crash: 0/0/8 time: 688s job: 39 dft_time: 0
+#693817: cov: 6070 ft: 13092 corp: 1156 exec/s: 1528 oom/timeout/crash: 0/0/8 time: 730s job: 40 dft_time: 0
+#717334: cov: 6070 ft: 13092 corp: 1156 exec/s: 559 oom/timeout/crash: 0/0/8 time: 772s job: 41 dft_time: 0
+#761687: cov: 6070 ft: 13097 corp: 1157 exec/s: 1031 oom/timeout/crash: 0/0/8 time: 815s job: 42 dft_time: 0
+#776175: cov: 6070 ft: 13097 corp: 1157 exec/s: 905 oom/timeout/crash: 0/0/8 time: 832s job: 43 dft_time: 0
+==66124== ERROR: libFuzzer: deadly signal
+#822433: cov: 6070 ft: 13097 corp: 1157 exec/s: 1156 oom/timeout/crash: 0/0/9 time: 872s job: 44 dft_time: 0
+==66140== ERROR: libFuzzer: deadly signal
+#859593: cov: 6070 ft: 13097 corp: 1157 exec/s: 807 oom/timeout/crash: 0/0/10 time: 919s job: 45 dft_time: 0
+#915174: cov: 6070 ft: 13097 corp: 1157 exec/s: 1182 oom/timeout/crash: 0/0/10 time: 966s job: 46 dft_time: 0
+#951977: cov: 6070 ft: 13097 corp: 1157 exec/s: 766 oom/timeout/crash: 0/0/10 time: 1014s job: 47 dft_time: 0
+#1009945: cov: 6070 ft: 13097 corp: 1157 exec/s: 1183 oom/timeout/crash: 0/0/10 time: 1064s job: 48 dft_time: 0
+#1070188: cov: 6070 ft: 13097 corp: 1157 exec/s: 1204 oom/timeout/crash: 0/0/10 time: 1114s job: 49 dft_time: 0
+#1124123: cov: 6070 ft: 13171 corp: 1158 exec/s: 1057 oom/timeout/crash: 0/0/10 time: 1166s job: 50 dft_time: 0
+#1149077: cov: 6070 ft: 13171 corp: 1158 exec/s: 2772 oom/timeout/crash: 0/0/10 time: 1175s job: 51 dft_time: 0
+==66824== ERROR: libFuzzer: deadly signal
+#1201194: cov: 6070 ft: 13171 corp: 1158 exec/s: 983 oom/timeout/crash: 0/0/11 time: 1229s job: 52 dft_time: 0
+#1244914: cov: 6070 ft: 13171 corp: 1158 exec/s: 809 oom/timeout/crash: 0/0/11 time: 1283s job: 53 dft_time: 0
+#1255345: cov: 6071 ft: 13172 corp: 1159 exec/s: 1043 oom/timeout/crash: 0/0/11 time: 1293s job: 54 dft_time: 0
+==67059== ERROR: libFuzzer: deadly signal
+#1266660: cov: 6071 ft: 13186 corp: 1160 exec/s: 565 oom/timeout/crash: 0/0/12 time: 1314s job: 55 dft_time: 0
+==67078== ERROR: libFuzzer: deadly signal
+#1371348: cov: 6071 ft: 13186 corp: 1160 exec/s: 1836 oom/timeout/crash: 0/0/13 time: 1372s job: 56 dft_time: 0
+#1433796: cov: 6071 ft: 13220 corp: 1163 exec/s: 1076 oom/timeout/crash: 0/0/13 time: 1430s job: 57 dft_time: 0
+#1481727: cov: 6071 ft: 13220 corp: 1163 exec/s: 812 oom/timeout/crash: 0/0/13 time: 1490s job: 58 dft_time: 0
+#1563956: cov: 6074 ft: 13223 corp: 1164 exec/s: 1370 oom/timeout/crash: 0/0/13 time: 1550s job: 59 dft_time: 0
+#1616859: cov: 6077 ft: 13229 corp: 1165 exec/s: 867 oom/timeout/crash: 0/0/13 time: 1612s job: 60 dft_time: 0
+#1681989: cov: 6077 ft: 13229 corp: 1165 exec/s: 1050 oom/timeout/crash: 0/0/13 time: 1674s job: 61 dft_time: 0
+#1732584: cov: 6077 ft: 13229 corp: 1165 exec/s: 803 oom/timeout/crash: 0/0/13 time: 1737s job: 62 dft_time: 0
+#1780018: cov: 6077 ft: 13229 corp: 1165 exec/s: 741 oom/timeout/crash: 0/0/13 time: 1802s job: 63 dft_time: 0
+#1850490: cov: 6078 ft: 13246 corp: 1167 exec/s: 1084 oom/timeout/crash: 0/0/13 time: 1867s job: 64 dft_time: 0
+#1872792: cov: 6078 ft: 13246 corp: 1167 exec/s: 1311 oom/timeout/crash: 0/0/13 time: 1885s job: 65 dft_time: 0
+==68140== ERROR: libFuzzer: deadly signal
+#1873091: cov: 6079 ft: 13247 corp: 1168 exec/s: 299 oom/timeout/crash: 0/0/14 time: 1886s job: 66 dft_time: 0
+==68167== ERROR: libFuzzer: deadly signal
+#1938019: cov: 6079 ft: 13247 corp: 1168 exec/s: 954 oom/timeout/crash: 0/0/15 time: 1955s job: 67 dft_time: 0
+#2125588: cov: 6084 ft: 13252 corp: 1170 exec/s: 2718 oom/timeout/crash: 0/0/15 time: 2024s job: 68 dft_time: 0
+#2204910: cov: 6084 ft: 13254 corp: 1171 exec/s: 1133 oom/timeout/crash: 0/0/15 time: 2095s job: 69 dft_time: 0
+#2256376: cov: 6084 ft: 13254 corp: 1171 exec/s: 724 oom/timeout/crash: 0/0/15 time: 2166s job: 70 dft_time: 0
+#2331235: cov: 6085 ft: 13257 corp: 1173 exec/s: 1039 oom/timeout/crash: 0/0/15 time: 2238s job: 71 dft_time: 0
+#2399968: cov: 6085 ft: 13258 corp: 1174 exec/s: 941 oom/timeout/crash: 0/0/15 time: 2312s job: 72 dft_time: 0
+#2510861: cov: 6085 ft: 13279 corp: 1175 exec/s: 1498 oom/timeout/crash: 0/0/15 time: 2386s job: 73 dft_time: 0
+#2582258: cov: 6085 ft: 13279 corp: 1175 exec/s: 951 oom/timeout/crash: 0/0/15 time: 2462s job: 74 dft_time: 0
+#2582491: cov: 6085 ft: 13279 corp: 1175 exec/s: 233 oom/timeout/crash: 0/0/15 time: 2463s job: 75 dft_time: 0
+==69175== ERROR: libFuzzer: deadly signal
+#2659108: cov: 6085 ft: 13279 corp: 1175 exec/s: 995 oom/timeout/crash: 0/0/16 time: 2541s job: 76 dft_time: 0
+#2753190: cov: 6086 ft: 13280 corp: 1176 exec/s: 1206 oom/timeout/crash: 0/0/16 time: 2619s job: 77 dft_time: 0
+  NEW_FUNC: 0x5f2f27410d40 in <zcash_script::opcode::Operation>::eval::{closure#12} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:802
+  NEW_FUNC: 0x5f2f27411010 in <zcash_script::opcode::Operation>::eval::{closure#13} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:803
+#2780098: cov: 6103 ft: 13299 corp: 1178 exec/s: 1034 oom/timeout/crash: 0/0/16 time: 2646s job: 78 dft_time: 0
+==69417== ERROR: libFuzzer: deadly signal
+#2869104: cov: 6103 ft: 13299 corp: 1178 exec/s: 1112 oom/timeout/crash: 0/0/17 time: 2726s job: 79 dft_time: 0
+#2935242: cov: 6103 ft: 13300 corp: 1179 exec/s: 816 oom/timeout/crash: 0/0/17 time: 2807s job: 80 dft_time: 0
+#2998717: cov: 6103 ft: 13300 corp: 1179 exec/s: 1075 oom/timeout/crash: 0/0/17 time: 2867s job: 81 dft_time: 0
+==69686== ERROR: libFuzzer: deadly signal
+#3098880: cov: 6103 ft: 13301 corp: 1180 exec/s: 1206 oom/timeout/crash: 0/0/18 time: 2951s job: 82 dft_time: 0
+#3168433: cov: 6110 ft: 13321 corp: 1184 exec/s: 828 oom/timeout/crash: 0/0/18 time: 3035s job: 83 dft_time: 0
+#3281271: cov: 6110 ft: 13321 corp: 1184 exec/s: 1327 oom/timeout/crash: 0/0/18 time: 3121s job: 84 dft_time: 0
+#3319196: cov: 6112 ft: 13323 corp: 1185 exec/s: 1307 oom/timeout/crash: 0/0/18 time: 3150s job: 85 dft_time: 0
+==70140== ERROR: libFuzzer: deadly signal
+#3397081: cov: 6112 ft: 13324 corp: 1186 exec/s: 895 oom/timeout/crash: 0/0/19 time: 3238s job: 86 dft_time: 0
+#3473870: cov: 6112 ft: 13324 corp: 1186 exec/s: 872 oom/timeout/crash: 0/0/19 time: 3326s job: 87 dft_time: 0
+  NEW_FUNC: 0x5f2f2740bc80 in <digest::core_api::wrapper::CoreWrapper<sha1::Sha1Core> as digest::digest::Digest>::update::<alloc::vec::Vec<u8>> /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/digest-0.10.7/src/digest.rs:74
+  NEW_FUNC: 0x5f2f2742a950 in <digest::core_api::wrapper::CoreWrapper<sha1::Sha1Core> as digest::FixedOutput>::finalize_fixed /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/digest-0.10.7/src/lib.rs:99
+  NEW_FUNC: 0x5f2f27445f30 in sha1::compress::compress /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sha1-0.10.7/src/compress.rs:25
+  NEW_FUNC: 0x5f2f27449000 in sha1::compress::x86::shani_cpuid::init_get::init_inner /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cpufeatures-0.2.17/src/lib.rs:187
+  NEW_FUNC: 0x5f2f274490a0 in sha1::compress::x86::shani_cpuid::init_get::init_inner::cpuid_count /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cpufeatures-0.2.17/src/x86.rs:52
+  NEW_FUNC: 0x5f2f274492b0 in sha1::compress::x86::shani_cpuid::init_get::init_inner::cpuid /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cpufeatures-0.2.17/src/x86.rs:47
+#3545753: cov: 6195 ft: 13414 corp: 1190 exec/s: 807 oom/timeout/crash: 0/0/19 time: 3416s job: 88 dft_time: 0
+#3625751: cov: 6195 ft: 13414 corp: 1190 exec/s: 888 oom/timeout/crash: 0/0/19 time: 3506s job: 89 dft_time: 0
+#3726430: cov: 6207 ft: 13427 corp: 1191 exec/s: 1106 oom/timeout/crash: 0/0/19 time: 3597s job: 90 dft_time: 0
+#3822323: cov: 6207 ft: 13430 corp: 1192 exec/s: 1042 oom/timeout/crash: 0/0/19 time: 3690s job: 91 dft_time: 0
+#3838451: cov: 6207 ft: 13430 corp: 1192 exec/s: 576 oom/timeout/crash: 0/0/19 time: 3718s job: 92 dft_time: 0
+==70946== ERROR: libFuzzer: deadly signal
+#3946354: cov: 6207 ft: 13430 corp: 1192 exec/s: 1147 oom/timeout/crash: 0/0/20 time: 3813s job: 93 dft_time: 0
+#3958603: cov: 6208 ft: 13475 corp: 1194 exec/s: 1361 oom/timeout/crash: 0/0/20 time: 3823s job: 94 dft_time: 0
+==71120== ERROR: libFuzzer: deadly signal
+#4067742: cov: 6208 ft: 13475 corp: 1194 exec/s: 1136 oom/timeout/crash: 0/0/21 time: 3919s job: 95 dft_time: 0
+#4187507: cov: 6208 ft: 13501 corp: 1196 exec/s: 1234 oom/timeout/crash: 0/0/21 time: 4017s job: 96 dft_time: 0
+#4297890: cov: 6208 ft: 13509 corp: 1197 exec/s: 1126 oom/timeout/crash: 0/0/21 time: 4115s job: 97 dft_time: 0
+#4340872: cov: 6211 ft: 13527 corp: 1201 exec/s: 767 oom/timeout/crash: 0/0/21 time: 4172s job: 98 dft_time: 0
+==71492== ERROR: libFuzzer: deadly signal
+#4436803: cov: 6211 ft: 13529 corp: 1202 exec/s: 959 oom/timeout/crash: 0/0/22 time: 4272s job: 99 dft_time: 0
+#4564155: cov: 6212 ft: 13530 corp: 1203 exec/s: 1260 oom/timeout/crash: 0/0/22 time: 4374s job: 100 dft_time: 0
+#4578619: cov: 6212 ft: 13530 corp: 1203 exec/s: 1205 oom/timeout/crash: 0/0/22 time: 4387s job: 101 dft_time: 0
+==71834== ERROR: libFuzzer: deadly signal
+#4702755: cov: 6212 ft: 13530 corp: 1203 exec/s: 1205 oom/timeout/crash: 0/0/23 time: 4490s job: 102 dft_time: 0
+#4808956: cov: 6212 ft: 13530 corp: 1203 exec/s: 1021 oom/timeout/crash: 0/0/23 time: 4595s job: 103 dft_time: 0
+#4811516: cov: 6212 ft: 13562 corp: 1204 exec/s: 853 oom/timeout/crash: 0/0/23 time: 4598s job: 104 dft_time: 0
+==72084== ERROR: libFuzzer: deadly signal
+#4817416: cov: 6212 ft: 13562 corp: 1204 exec/s: 590 oom/timeout/crash: 0/0/24 time: 4609s job: 105 dft_time: 0
+==72088== ERROR: libFuzzer: deadly signal
+#4953815: cov: 6212 ft: 13562 corp: 1204 exec/s: 1274 oom/timeout/crash: 0/0/25 time: 4716s job: 106 dft_time: 0
+#5034506: cov: 6212 ft: 13588 corp: 1206 exec/s: 747 oom/timeout/crash: 0/0/25 time: 4825s job: 107 dft_time: 0
+#5125468: cov: 6212 ft: 13589 corp: 1207 exec/s: 834 oom/timeout/crash: 0/0/25 time: 4934s job: 108 dft_time: 0
+#5249943: cov: 6212 ft: 13589 corp: 1207 exec/s: 1131 oom/timeout/crash: 0/0/25 time: 5044s job: 109 dft_time: 0
+#5356990: cov: 6212 ft: 13591 corp: 1208 exec/s: 964 oom/timeout/crash: 0/0/25 time: 5156s job: 110 dft_time: 0
+#5507360: cov: 6212 ft: 13592 corp: 1209 exec/s: 1342 oom/timeout/crash: 0/0/25 time: 5268s job: 111 dft_time: 0
+  NEW_FUNC: 0x5f2f2740f180 in <zcash_script::opcode::Operation>::eval::{closure#42} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:932
+#5509725: cov: 6218 ft: 13601 corp: 1215 exec/s: 1182 oom/timeout/crash: 0/0/25 time: 5271s job: 112 dft_time: 0
+==72995== ERROR: libFuzzer: deadly signal
+#5647634: cov: 6218 ft: 13601 corp: 1215 exec/s: 1209 oom/timeout/crash: 0/0/26 time: 5386s job: 113 dft_time: 0
+#5648430: cov: 6218 ft: 13601 corp: 1215 exec/s: 398 oom/timeout/crash: 0/0/26 time: 5388s job: 114 dft_time: 0
+==73230== ERROR: libFuzzer: deadly signal
+#5778489: cov: 6218 ft: 13601 corp: 1215 exec/s: 1121 oom/timeout/crash: 0/0/27 time: 5505s job: 115 dft_time: 0
+#5879632: cov: 6218 ft: 13601 corp: 1215 exec/s: 864 oom/timeout/crash: 0/0/27 time: 5622s job: 116 dft_time: 0
+#6034141: cov: 6218 ft: 13602 corp: 1216 exec/s: 1309 oom/timeout/crash: 0/0/27 time: 5740s job: 117 dft_time: 0
+#6050179: cov: 6218 ft: 13602 corp: 1216 exec/s: 844 oom/timeout/crash: 0/0/27 time: 5760s job: 118 dft_time: 0
+  NEW_FUNC: 0x5f2f27415fb0 in <zcash_script::interpreter::Stack<alloc::vec::Vec<u8>>>::push /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/interpreter.rs:383
+  NEW_FUNC: 0x5f2f27419660 in <zcash_script::opcode::Operation>::cast_from_bool /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:637
+==73638== ERROR: libFuzzer: deadly signal
+#6134662: cov: 6238 ft: 13625 corp: 1219 exec/s: 704 oom/timeout/crash: 0/0/28 time: 5881s job: 119 dft_time: 0
+#6285306: cov: 6240 ft: 13629 corp: 1221 exec/s: 1244 oom/timeout/crash: 0/0/28 time: 6002s job: 120 dft_time: 0
+#6321992: cov: 6240 ft: 13629 corp: 1221 exec/s: 733 oom/timeout/crash: 0/0/28 time: 6053s job: 121 dft_time: 0
+==73906== ERROR: libFuzzer: deadly signal
+#6456055: cov: 6240 ft: 13629 corp: 1221 exec/s: 1089 oom/timeout/crash: 0/0/29 time: 6176s job: 122 dft_time: 0
+#6578102: cov: 6240 ft: 13642 corp: 1224 exec/s: 984 oom/timeout/crash: 0/0/29 time: 6301s job: 123 dft_time: 0
+#6673861: cov: 6242 ft: 13645 corp: 1226 exec/s: 766 oom/timeout/crash: 0/0/29 time: 6426s job: 124 dft_time: 0
+  NEW_FUNC: 0x5f2f2740f0f0 in <zcash_script::opcode::Operation>::eval::{closure#39} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:929
+  NEW_FUNC: 0x5f2f27417350 in <alloc::raw_vec::RawVec<bool>>::grow_one /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/raw_vec/mod.rs:186
+  NEW_FUNC: 0x5f2f274174e0 in <alloc::raw_vec::RawVecInner>::finish_grow /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/raw_vec/mod.rs:544
+#6775894: cov: 6277 ft: 13724 corp: 1230 exec/s: 809 oom/timeout/crash: 0/0/29 time: 6553s job: 125 dft_time: 0
+#6879545: cov: 6277 ft: 13726 corp: 1231 exec/s: 816 oom/timeout/crash: 0/0/29 time: 6680s job: 126 dft_time: 0
+#7006620: cov: 6278 ft: 13729 corp: 1233 exec/s: 992 oom/timeout/crash: 0/0/29 time: 6809s job: 127 dft_time: 0
+#7006773: cov: 6278 ft: 13742 corp: 1235 exec/s: 0 oom/timeout/crash: 0/0/29 time: 6809s job: 128 dft_time: 0
+==74799== ERROR: libFuzzer: deadly signal
+#7132228: cov: 6278 ft: 13742 corp: 1235 exec/s: 965 oom/timeout/crash: 0/0/30 time: 6940s job: 129 dft_time: 0
+#7244521: cov: 6278 ft: 13742 corp: 1235 exec/s: 857 oom/timeout/crash: 0/0/30 time: 7071s job: 130 dft_time: 0
+#7347204: cov: 6280 ft: 13773 corp: 1240 exec/s: 777 oom/timeout/crash: 0/0/30 time: 7204s job: 131 dft_time: 0
+#7360802: cov: 6280 ft: 13773 corp: 1240 exec/s: 715 oom/timeout/crash: 0/0/30 time: 7223s job: 132 dft_time: 0
+==75204== ERROR: libFuzzer: deadly signal
+#7477885: cov: 6280 ft: 13773 corp: 1240 exec/s: 873 oom/timeout/crash: 0/0/31 time: 7357s job: 133 dft_time: 0
+#7646206: cov: 6285 ft: 13790 corp: 1244 exec/s: 1246 oom/timeout/crash: 0/0/31 time: 7493s job: 134 dft_time: 0
+#7759125: cov: 6285 ft: 13811 corp: 1245 exec/s: 830 oom/timeout/crash: 0/0/31 time: 7630s job: 135 dft_time: 0
+#7868839: cov: 6285 ft: 13861 corp: 1250 exec/s: 800 oom/timeout/crash: 0/0/31 time: 7767s job: 136 dft_time: 0
+#7995809: cov: 6285 ft: 13873 corp: 1251 exec/s: 920 oom/timeout/crash: 0/0/31 time: 7906s job: 137 dft_time: 0
+  NEW_FUNC: 0x5f2f27413710 in <zcash_script::opcode::Operation>::eval::{closure#33} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:915
+#8101014: cov: 6287 ft: 13875 corp: 1252 exec/s: 756 oom/timeout/crash: 0/0/31 time: 8045s job: 138 dft_time: 0
+  NEW_FUNC: 0x5f2f274137b0 in <zcash_script::opcode::Operation>::eval::{closure#35} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:917
+#8203997: cov: 6290 ft: 13927 corp: 1258 exec/s: 735 oom/timeout/crash: 0/0/31 time: 8186s job: 139 dft_time: 0
+#8308024: cov: 6290 ft: 13942 corp: 1259 exec/s: 737 oom/timeout/crash: 0/0/31 time: 8327s job: 140 dft_time: 0
+#8315195: cov: 6290 ft: 13943 corp: 1260 exec/s: 551 oom/timeout/crash: 0/0/31 time: 8341s job: 141 dft_time: 0
+==76438== ERROR: libFuzzer: deadly signal
+#8335908: cov: 6290 ft: 13943 corp: 1260 exec/s: 1150 oom/timeout/crash: 0/0/32 time: 8359s job: 142 dft_time: 0
+==76457== ERROR: libFuzzer: deadly signal
+#8510959: cov: 6290 ft: 13943 corp: 1260 exec/s: 1215 oom/timeout/crash: 0/0/33 time: 8504s job: 143 dft_time: 0
+#8670652: cov: 6290 ft: 13943 corp: 1260 exec/s: 1101 oom/timeout/crash: 0/0/33 time: 8649s job: 144 dft_time: 0
+#8786315: cov: 6290 ft: 13943 corp: 1260 exec/s: 792 oom/timeout/crash: 0/0/33 time: 8795s job: 145 dft_time: 0
+#8798800: cov: 6290 ft: 13955 corp: 1261 exec/s: 657 oom/timeout/crash: 0/0/33 time: 8816s job: 146 dft_time: 0
+==76912== ERROR: libFuzzer: deadly signal
+#9004393: cov: 6290 ft: 13955 corp: 1261 exec/s: 1389 oom/timeout/crash: 0/0/34 time: 8964s job: 147 dft_time: 0
+#9108677: cov: 6291 ft: 13956 corp: 1262 exec/s: 699 oom/timeout/crash: 0/0/34 time: 9113s job: 148 dft_time: 0
+#9277140: cov: 6299 ft: 13967 corp: 1265 exec/s: 1123 oom/timeout/crash: 0/0/34 time: 9264s job: 149 dft_time: 0
+  NEW_FUNC: 0x5f2f2742af50 in <core::cmp::max<i64> as core::ops::function::Fn<(i64, i64)>>::call /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ops/function.rs:79
+#9327395: cov: 6300 ft: 13987 corp: 1268 exec/s: 1288 oom/timeout/crash: 0/0/34 time: 9304s job: 150 dft_time: 0
+==77346== ERROR: libFuzzer: deadly signal
+#9327655: cov: 6300 ft: 13988 corp: 1269 exec/s: 260 oom/timeout/crash: 0/0/35 time: 9306s job: 151 dft_time: 0
+==77390== ERROR: libFuzzer: deadly signal
+#9465024: cov: 6300 ft: 13988 corp: 1269 exec/s: 897 oom/timeout/crash: 0/0/36 time: 9459s job: 152 dft_time: 0
+#9592059: cov: 6300 ft: 14002 corp: 1272 exec/s: 824 oom/timeout/crash: 0/0/36 time: 9614s job: 153 dft_time: 0
+#9728540: cov: 6300 ft: 14015 corp: 1273 exec/s: 880 oom/timeout/crash: 0/0/36 time: 9769s job: 154 dft_time: 0
+#9729392: cov: 6300 ft: 14068 corp: 1276 exec/s: 426 oom/timeout/crash: 0/0/36 time: 9772s job: 155 dft_time: 0
+==77841== ERROR: libFuzzer: deadly signal
+#9852232: cov: 6300 ft: 14068 corp: 1276 exec/s: 782 oom/timeout/crash: 0/0/37 time: 9929s job: 156 dft_time: 0
+#9957649: cov: 6308 ft: 14138 corp: 1281 exec/s: 667 oom/timeout/crash: 0/0/37 time: 10087s job: 157 dft_time: 0
+#10047621: cov: 6308 ft: 14212 corp: 1287 exec/s: 565 oom/timeout/crash: 0/0/37 time: 10247s job: 158 dft_time: 0
+#10187127: cov: 6312 ft: 14274 corp: 1292 exec/s: 871 oom/timeout/crash: 0/0/37 time: 10408s job: 159 dft_time: 0
+#10323648: cov: 6315 ft: 14323 corp: 1299 exec/s: 847 oom/timeout/crash: 0/0/37 time: 10569s job: 160 dft_time: 0
+#10480643: cov: 6315 ft: 14326 corp: 1300 exec/s: 969 oom/timeout/crash: 0/0/37 time: 10732s job: 161 dft_time: 0
+#10513275: cov: 6315 ft: 14344 corp: 1304 exec/s: 741 oom/timeout/crash: 0/0/37 time: 10776s job: 162 dft_time: 0
+==78901== ERROR: libFuzzer: deadly signal
+#10612317: cov: 6315 ft: 14344 corp: 1304 exec/s: 603 oom/timeout/crash: 0/0/38 time: 10940s job: 163 dft_time: 0
+#10704178: cov: 6317 ft: 14362 corp: 1307 exec/s: 556 oom/timeout/crash: 0/0/38 time: 11106s job: 164 dft_time: 0
+#10853642: cov: 6321 ft: 14367 corp: 1308 exec/s: 900 oom/timeout/crash: 0/0/38 time: 11272s job: 165 dft_time: 0
+#10987495: cov: 6330 ft: 14455 corp: 1319 exec/s: 801 oom/timeout/crash: 0/0/38 time: 11440s job: 166 dft_time: 0
+#10988166: cov: 6332 ft: 14481 corp: 1324 exec/s: 671 oom/timeout/crash: 0/0/38 time: 11442s job: 167 dft_time: 0
+==79568== ERROR: libFuzzer: deadly signal
+#11132319: cov: 6332 ft: 14481 corp: 1324 exec/s: 852 oom/timeout/crash: 0/0/39 time: 11611s job: 168 dft_time: 0
+#11259164: cov: 6333 ft: 14495 corp: 1327 exec/s: 746 oom/timeout/crash: 0/0/39 time: 11782s job: 169 dft_time: 0
+#11380302: cov: 6333 ft: 14495 corp: 1327 exec/s: 708 oom/timeout/crash: 0/0/39 time: 11953s job: 170 dft_time: 0
+#11501639: cov: 6333 ft: 14506 corp: 1329 exec/s: 705 oom/timeout/crash: 0/0/39 time: 12126s job: 171 dft_time: 0
+#11513061: cov: 6335 ft: 14513 corp: 1333 exec/s: 634 oom/timeout/crash: 0/0/39 time: 12144s job: 172 dft_time: 0
+==80141== ERROR: libFuzzer: deadly signal
+#11514107: cov: 6335 ft: 14513 corp: 1333 exec/s: 209 oom/timeout/crash: 0/0/40 time: 12150s job: 173 dft_time: 0
+==80175== ERROR: libFuzzer: deadly signal
+#11515612: cov: 6335 ft: 14513 corp: 1333 exec/s: 501 oom/timeout/crash: 0/0/41 time: 12153s job: 174 dft_time: 0
+==80179== ERROR: libFuzzer: deadly signal
+#11628008: cov: 6335 ft: 14513 corp: 1333 exec/s: 638 oom/timeout/crash: 0/0/42 time: 12330s job: 175 dft_time: 0
+#11638377: cov: 6335 ft: 14530 corp: 1336 exec/s: 493 oom/timeout/crash: 0/0/42 time: 12351s job: 176 dft_time: 0
+==80359== ERROR: libFuzzer: deadly signal
+#11797490: cov: 6335 ft: 14530 corp: 1336 exec/s: 893 oom/timeout/crash: 0/0/43 time: 12529s job: 177 dft_time: 0
+#11927692: cov: 6335 ft: 14547 corp: 1343 exec/s: 727 oom/timeout/crash: 0/0/43 time: 12709s job: 178 dft_time: 0
+#12035822: cov: 6340 ft: 14574 corp: 1347 exec/s: 600 oom/timeout/crash: 0/0/43 time: 12890s job: 179 dft_time: 0
+#12177432: cov: 6342 ft: 14587 corp: 1353 exec/s: 782 oom/timeout/crash: 0/0/43 time: 13071s job: 180 dft_time: 0
+#12291657: cov: 6342 ft: 14591 corp: 1355 exec/s: 627 oom/timeout/crash: 0/0/43 time: 13254s job: 181 dft_time: 0
+#12299476: cov: 6349 ft: 14632 corp: 1362 exec/s: 459 oom/timeout/crash: 0/0/43 time: 13271s job: 182 dft_time: 0
+==81613== ERROR: libFuzzer: deadly signal
+#12415458: cov: 6349 ft: 14632 corp: 1362 exec/s: 630 oom/timeout/crash: 0/0/44 time: 13456s job: 183 dft_time: 0
+  NEW_FUNC: 0x5f2f274137f0 in <zcash_script::opcode::Operation>::eval::{closure#36} /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_script/src/opcode/mod.rs:918
+#12435238: cov: 6352 ft: 14673 corp: 1373 exec/s: 599 oom/timeout/crash: 0/0/44 time: 13490s job: 184 dft_time: 0
+==81964== ERROR: libFuzzer: deadly signal
+#12540006: cov: 6352 ft: 14675 corp: 1374 exec/s: 563 oom/timeout/crash: 0/0/45 time: 13676s job: 185 dft_time: 0
+#12545018: cov: 6353 ft: 14692 corp: 1382 exec/s: 334 oom/timeout/crash: 0/0/45 time: 13693s job: 186 dft_time: 0
+==82155== ERROR: libFuzzer: deadly signal
+#12641125: cov: 6353 ft: 14692 corp: 1382 exec/s: 511 oom/timeout/crash: 0/0/46 time: 13881s job: 187 dft_time: 0
+#12709066: cov: 6354 ft: 14704 corp: 1388 exec/s: 359 oom/timeout/crash: 0/0/46 time: 14071s job: 188 dft_time: 0
+#12812370: cov: 6354 ft: 14792 corp: 1394 exec/s: 543 oom/timeout/crash: 0/0/46 time: 14261s job: 189 dft_time: 0
+#12928187: cov: 6360 ft: 14843 corp: 1402 exec/s: 606 oom/timeout/crash: 0/0/46 time: 14453s job: 190 dft_time: 0
+#13079812: cov: 6360 ft: 14843 corp: 1402 exec/s: 789 oom/timeout/crash: 0/0/46 time: 14645s job: 191 dft_time: 0
+#13081823: cov: 6360 ft: 14848 corp: 1403 exec/s: 402 oom/timeout/crash: 0/0/46 time: 14651s job: 192 dft_time: 0
+==82971== ERROR: libFuzzer: deadly signal
+#13181924: cov: 6360 ft: 14848 corp: 1403 exec/s: 515 oom/timeout/crash: 0/0/47 time: 14845s job: 193 dft_time: 0
+#13184879: cov: 6367 ft: 14897 corp: 1413 exec/s: 492 oom/timeout/crash: 0/0/47 time: 14852s job: 194 dft_time: 0
+==83143== ERROR: libFuzzer: deadly signal
+#13277868: cov: 6367 ft: 14897 corp: 1413 exec/s: 474 oom/timeout/crash: 0/0/48 time: 15049s job: 195 dft_time: 0
+#13352456: cov: 6367 ft: 14946 corp: 1428 exec/s: 378 oom/timeout/crash: 0/0/48 time: 15247s job: 196 dft_time: 0
+#13412261: cov: 6368 ft: 14993 corp: 1442 exec/s: 302 oom/timeout/crash: 0/0/48 time: 15445s job: 197 dft_time: 0
+#13467132: cov: 6373 ft: 15028 corp: 1466 exec/s: 275 oom/timeout/crash: 0/0/48 time: 15646s job: 198 dft_time: 0
+#13512688: cov: 6384 ft: 15072 corp: 1484 exec/s: 227 oom/timeout/crash: 0/0/48 time: 15847s job: 199 dft_time: 0
+#13630058: cov: 6384 ft: 15119 corp: 1501 exec/s: 583 oom/timeout/crash: 0/0/48 time: 16049s job: 200 dft_time: 0
+#13674207: cov: 6389 ft: 15170 corp: 1516 exec/s: 218 oom/timeout/crash: 0/0/48 time: 16252s job: 201 dft_time: 0
+#13728465: cov: 6393 ft: 15216 corp: 1537 exec/s: 267 oom/timeout/crash: 0/0/48 time: 16456s job: 202 dft_time: 0
+#13773904: cov: 6393 ft: 15228 corp: 1547 exec/s: 222 oom/timeout/crash: 0/0/48 time: 16661s job: 203 dft_time: 0
+  NEW_FUNC: 0x5f2f2742af90 in <core::cmp::min<i64> as core::ops::function::Fn<(i64, i64)>>::call /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ops/function.rs:79
+#13814777: cov: 6394 ft: 15250 corp: 1559 exec/s: 199 oom/timeout/crash: 0/0/48 time: 16867s job: 204 dft_time: 0
+#13852119: cov: 6394 ft: 15315 corp: 1579 exec/s: 289 oom/timeout/crash: 0/0/48 time: 16997s job: 205 dft_time: 0
+==84892== ERROR: libFuzzer: deadly signal
+#13914851: cov: 6396 ft: 15323 corp: 1583 exec/s: 303 oom/timeout/crash: 0/0/49 time: 17205s job: 206 dft_time: 0
+#13928792: cov: 6396 ft: 15358 corp: 1587 exec/s: 290 oom/timeout/crash: 0/0/49 time: 17254s job: 207 dft_time: 0
+==85214== ERROR: libFuzzer: deadly signal
+#13975797: cov: 6396 ft: 15361 corp: 1590 exec/s: 224 oom/timeout/crash: 0/0/50 time: 17463s job: 208 dft_time: 0
+#14023970: cov: 6396 ft: 15371 corp: 1600 exec/s: 285 oom/timeout/crash: 0/0/50 time: 17633s job: 209 dft_time: 0
+==85422== ERROR: libFuzzer: deadly signal
+#14029878: cov: 6398 ft: 15391 corp: 1606 exec/s: 295 oom/timeout/crash: 0/0/51 time: 17654s job: 210 dft_time: 0
+==85570== ERROR: libFuzzer: deadly signal
+#14069785: cov: 6398 ft: 15391 corp: 1606 exec/s: 188 oom/timeout/crash: 0/0/52 time: 17867s job: 211 dft_time: 0
+#14130722: cov: 6399 ft: 15406 corp: 1613 exec/s: 286 oom/timeout/crash: 0/0/52 time: 18080s job: 212 dft_time: 0
+#14184439: cov: 6399 ft: 15411 corp: 1618 exec/s: 251 oom/timeout/crash: 0/0/52 time: 18295s job: 213 dft_time: 0
+#14235076: cov: 6399 ft: 15425 corp: 1627 exec/s: 235 oom/timeout/crash: 0/0/52 time: 18511s job: 214 dft_time: 0
+#14281921: cov: 6399 ft: 15438 corp: 1638 exec/s: 216 oom/timeout/crash: 0/0/52 time: 18728s job: 215 dft_time: 0
+#14324428: cov: 6401 ft: 15454 corp: 1643 exec/s: 195 oom/timeout/crash: 0/0/52 time: 18945s job: 216 dft_time: 0
+#14338057: cov: 6401 ft: 15469 corp: 1649 exec/s: 257 oom/timeout/crash: 0/0/52 time: 18999s job: 217 dft_time: 0
+==86673== ERROR: libFuzzer: deadly signal
+#14338336: cov: 6401 ft: 15472 corp: 1651 exec/s: 139 oom/timeout/crash: 0/0/53 time: 19002s job: 218 dft_time: 0
+==86711== ERROR: libFuzzer: deadly signal
+#14384085: cov: 6401 ft: 15472 corp: 1651 exec/s: 207 oom/timeout/crash: 0/0/54 time: 19223s job: 219 dft_time: 0
+#14423723: cov: 6401 ft: 15480 corp: 1658 exec/s: 179 oom/timeout/crash: 0/0/54 time: 19444s job: 220 dft_time: 0
+#14465038: cov: 6401 ft: 15483 corp: 1661 exec/s: 186 oom/timeout/crash: 0/0/54 time: 19667s job: 221 dft_time: 0
+#14522039: cov: 6402 ft: 15489 corp: 1664 exec/s: 255 oom/timeout/crash: 0/0/54 time: 19890s job: 222 dft_time: 0
+#14573064: cov: 6402 ft: 15507 corp: 1671 exec/s: 227 oom/timeout/crash: 0/0/54 time: 20115s job: 223 dft_time: 0
+#14620791: cov: 6402 ft: 15517 corp: 1676 exec/s: 212 oom/timeout/crash: 0/0/54 time: 20341s job: 224 dft_time: 0
+#14657591: cov: 6402 ft: 15525 corp: 1681 exec/s: 162 oom/timeout/crash: 0/0/54 time: 20567s job: 225 dft_time: 0
+#14710991: cov: 6402 ft: 15543 corp: 1687 exec/s: 235 oom/timeout/crash: 0/0/54 time: 20795s job: 226 dft_time: 0
+#14763218: cov: 6404 ft: 15560 corp: 1692 exec/s: 229 oom/timeout/crash: 0/0/54 time: 21024s job: 227 dft_time: 0
+#14765662: cov: 6404 ft: 15562 corp: 1694 exec/s: 116 oom/timeout/crash: 0/0/54 time: 21045s job: 228 dft_time: 0
+==88177== ERROR: libFuzzer: deadly signal
+#14814297: cov: 6404 ft: 15562 corp: 1694 exec/s: 211 oom/timeout/crash: 0/0/55 time: 21276s job: 229 dft_time: 0
+#14856121: cov: 6404 ft: 15592 corp: 1700 exec/s: 181 oom/timeout/crash: 0/0/55 time: 21507s job: 230 dft_time: 0
+#14856885: cov: 6404 ft: 15602 corp: 1703 exec/s: 127 oom/timeout/crash: 0/0/55 time: 21515s job: 231 dft_time: 0
+==88733== ERROR: libFuzzer: deadly signal
+#14859966: cov: 6404 ft: 15602 corp: 1703 exec/s: 123 oom/timeout/crash: 0/0/56 time: 21540s job: 232 dft_time: 0
+==88746== ERROR: libFuzzer: deadly signal
+#14914537: cov: 6404 ft: 15610 corp: 1704 exec/s: 233 oom/timeout/crash: 0/0/57 time: 21775s job: 233 dft_time: 0
+#14955079: cov: 6404 ft: 15614 corp: 1705 exec/s: 172 oom/timeout/crash: 0/0/57 time: 22010s job: 234 dft_time: 0
+#15004313: cov: 6404 ft: 15620 corp: 1709 exec/s: 208 oom/timeout/crash: 0/0/57 time: 22247s job: 235 dft_time: 0
+#15058115: cov: 6404 ft: 15627 corp: 1711 exec/s: 227 oom/timeout/crash: 0/0/57 time: 22484s job: 236 dft_time: 0
+#15104876: cov: 6404 ft: 15629 corp: 1712 exec/s: 196 oom/timeout/crash: 0/0/57 time: 22723s job: 237 dft_time: 0
+#15153053: cov: 6405 ft: 15643 corp: 1716 exec/s: 201 oom/timeout/crash: 0/0/57 time: 22962s job: 238 dft_time: 0
+#15210815: cov: 6405 ft: 15643 corp: 1716 exec/s: 240 oom/timeout/crash: 0/0/57 time: 23203s job: 239 dft_time: 0
+#15254451: cov: 6405 ft: 15645 corp: 1718 exec/s: 181 oom/timeout/crash: 0/0/57 time: 23444s job: 240 dft_time: 0
+#15302363: cov: 6405 ft: 15651 corp: 1722 exec/s: 197 oom/timeout/crash: 0/0/57 time: 23687s job: 241 dft_time: 0
+#15356249: cov: 6406 ft: 15665 corp: 1725 exec/s: 221 oom/timeout/crash: 0/0/57 time: 23931s job: 242 dft_time: 0
+#15406378: cov: 6406 ft: 15680 corp: 1730 exec/s: 205 oom/timeout/crash: 0/0/57 time: 24175s job: 243 dft_time: 0
+#15456471: cov: 6406 ft: 15686 corp: 1733 exec/s: 252 oom/timeout/crash: 0/0/57 time: 24374s job: 244 dft_time: 0
+==90643== ERROR: libFuzzer: deadly signal
+#15505749: cov: 6406 ft: 15686 corp: 1733 exec/s: 200 oom/timeout/crash: 0/0/58 time: 24621s job: 245 dft_time: 0
+#15506402: cov: 6406 ft: 15688 corp: 1735 exec/s: 130 oom/timeout/crash: 0/0/58 time: 24626s job: 246 dft_time: 0
+==91022== ERROR: libFuzzer: deadly signal
+#15625132: cov: 6406 ft: 15688 corp: 1735 exec/s: 478 oom/timeout/crash: 0/0/59 time: 24875s job: 247 dft_time: 0
+  NEW_FUNC: 0x5f2f2717e9a0 in <zcash_primitives::transaction::Transaction>::read_header_fragment::<&mut &mut &[u8]> /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/mod.rs:1148
+#15674842: cov: 6423 ft: 15782 corp: 1738 exec/s: 199 oom/timeout/crash: 0/0/59 time: 25124s job: 248 dft_time: 0
+#15716916: cov: 6423 ft: 15785 corp: 1741 exec/s: 168 oom/timeout/crash: 0/0/59 time: 25375s job: 249 dft_time: 0
+#15768261: cov: 6426 ft: 15798 corp: 1747 exec/s: 204 oom/timeout/crash: 0/0/59 time: 25626s job: 250 dft_time: 0
+#15824016: cov: 6426 ft: 15800 corp: 1749 exec/s: 221 oom/timeout/crash: 0/0/59 time: 25879s job: 251 dft_time: 0
+#15892409: cov: 6428 ft: 15803 corp: 1752 exec/s: 270 oom/timeout/crash: 0/0/59 time: 26133s job: 252 dft_time: 0
+  NEW_FUNC: 0x5f2f2724ab00 in zcash_primitives::transaction::txid::to_hash /var/lib/pq-fuzz/src/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/txid.rs:504
+#15947331: cov: 6474 ft: 15861 corp: 1758 exec/s: 216 oom/timeout/crash: 0/0/59 time: 26387s job: 253 dft_time: 0
+#15997263: cov: 6474 ft: 15870 corp: 1761 exec/s: 195 oom/timeout/crash: 0/0/59 time: 26643s job: 254 dft_time: 0
+#16019258: cov: 6476 ft: 15877 corp: 1766 exec/s: 222 oom/timeout/crash: 0/0/59 time: 26742s job: 255 dft_time: 0
+==92491== ERROR: libFuzzer: deadly signal
+#16067725: cov: 6476 ft: 15878 corp: 1767 exec/s: 188 oom/timeout/crash: 0/0/60 time: 27000s job: 256 dft_time: 0
+#16068099: cov: 6476 ft: 15885 corp: 1770 exec/s: 187 oom/timeout/crash: 0/0/60 time: 27002s job: 257 dft_time: 0
+==92852== ERROR: libFuzzer: deadly signal
+#16130597: cov: 6476 ft: 15885 corp: 1770 exec/s: 241 oom/timeout/crash: 0/0/61 time: 27261s job: 258 dft_time: 0
+#16192007: cov: 6476 ft: 15887 corp: 1771 exec/s: 236 oom/timeout/crash: 0/0/61 time: 27522s job: 259 dft_time: 0
+#16250308: cov: 6485 ft: 15904 corp: 1778 exec/s: 223 oom/timeout/crash: 0/0/61 time: 27783s job: 260 dft_time: 0
+#16306155: cov: 6485 ft: 15918 corp: 1781 exec/s: 213 oom/timeout/crash: 0/0/61 time: 28046s job: 261 dft_time: 0
+#16328523: cov: 6485 ft: 15943 corp: 1786 exec/s: 176 oom/timeout/crash: 0/0/61 time: 28174s job: 262 dft_time: 0
+==93539== ERROR: libFuzzer: deadly signal
+#16377457: cov: 6485 ft: 15945 corp: 1788 exec/s: 185 oom/timeout/crash: 0/0/62 time: 28438s job: 263 dft_time: 0
+#16437447: cov: 6485 ft: 15953 corp: 1790 exec/s: 226 oom/timeout/crash: 0/0/62 time: 28704s job: 264 dft_time: 0
+#16490634: cov: 6485 ft: 15966 corp: 1794 exec/s: 199 oom/timeout/crash: 0/0/62 time: 28970s job: 265 dft_time: 0
+#16551014: cov: 6486 ft: 15971 corp: 1798 exec/s: 226 oom/timeout/crash: 0/0/62 time: 29238s job: 266 dft_time: 0
+#16553292: cov: 6489 ft: 15975 corp: 1801 exec/s: 134 oom/timeout/crash: 0/0/62 time: 29255s job: 267 dft_time: 0
+==94372== ERROR: libFuzzer: deadly signal
+#16609627: cov: 6489 ft: 15975 corp: 1801 exec/s: 209 oom/timeout/crash: 0/0/63 time: 29524s job: 268 dft_time: 0
+#16673388: cov: 6489 ft: 15978 corp: 1804 exec/s: 236 oom/timeout/crash: 0/0/63 time: 29795s job: 269 dft_time: 0
+#16733974: cov: 6489 ft: 15994 corp: 1806 exec/s: 223 oom/timeout/crash: 0/0/63 time: 30067s job: 270 dft_time: 0
+#16742810: cov: 6489 ft: 16001 corp: 1809 exec/s: 215 oom/timeout/crash: 0/0/63 time: 30109s job: 271 dft_time: 0
+==95089== ERROR: libFuzzer: deadly signal
+#16799236: cov: 6489 ft: 16001 corp: 1809 exec/s: 206 oom/timeout/crash: 0/0/64 time: 30382s job: 272 dft_time: 0
+#16857138: cov: 6489 ft: 16003 corp: 1811 exec/s: 211 oom/timeout/crash: 0/0/64 time: 30657s job: 273 dft_time: 0
+#16912153: cov: 6489 ft: 16014 corp: 1816 exec/s: 200 oom/timeout/crash: 0/0/64 time: 30932s job: 274 dft_time: 0
+#16960397: cov: 6489 ft: 16037 corp: 1820 exec/s: 174 oom/timeout/crash: 0/0/64 time: 31209s job: 275 dft_time: 0
+#17025288: cov: 6489 ft: 16037 corp: 1820 exec/s: 234 oom/timeout/crash: 0/0/64 time: 31486s job: 276 dft_time: 0
+#17080306: cov: 6489 ft: 16064 corp: 1822 exec/s: 197 oom/timeout/crash: 0/0/64 time: 31765s job: 277 dft_time: 0
+#17135018: cov: 6494 ft: 16069 corp: 1823 exec/s: 196 oom/timeout/crash: 0/0/64 time: 32044s job: 278 dft_time: 0
+#17180311: cov: 6494 ft: 16072 corp: 1825 exec/s: 161 oom/timeout/crash: 0/0/64 time: 32325s job: 279 dft_time: 0
+#17239591: cov: 6496 ft: 16085 corp: 1829 exec/s: 210 oom/timeout/crash: 0/0/64 time: 32607s job: 280 dft_time: 0
+#17299328: cov: 6497 ft: 16161 corp: 1836 exec/s: 211 oom/timeout/crash: 0/0/64 time: 32889s job: 281 dft_time: 0
+#17348202: cov: 6498 ft: 16164 corp: 1839 exec/s: 172 oom/timeout/crash: 0/0/64 time: 33173s job: 282 dft_time: 0
+#17399360: cov: 6498 ft: 16174 corp: 1843 exec/s: 180 oom/timeout/crash: 0/0/64 time: 33458s job: 283 dft_time: 0
+#17446875: cov: 6498 ft: 16177 corp: 1845 exec/s: 166 oom/timeout/crash: 0/0/64 time: 33743s job: 284 dft_time: 0
+#17504392: cov: 6498 ft: 16183 corp: 1849 exec/s: 201 oom/timeout/crash: 0/0/64 time: 34030s job: 285 dft_time: 0
+#17554615: cov: 6498 ft: 16194 corp: 1850 exec/s: 174 oom/timeout/crash: 0/0/64 time: 34317s job: 286 dft_time: 0
+#17610700: cov: 6500 ft: 16204 corp: 1854 exec/s: 194 oom/timeout/crash: 0/0/64 time: 34606s job: 287 dft_time: 0
+#17667132: cov: 6500 ft: 16210 corp: 1856 exec/s: 195 oom/timeout/crash: 0/0/64 time: 34895s job: 288 dft_time: 0
+#17720793: cov: 6500 ft: 16211 corp: 1857 exec/s: 185 oom/timeout/crash: 0/0/64 time: 35186s job: 289 dft_time: 0
+#17780066: cov: 6500 ft: 16220 corp: 1861 exec/s: 203 oom/timeout/crash: 0/0/64 time: 35477s job: 290 dft_time: 0
+#17834284: cov: 6500 ft: 16225 corp: 1863 exec/s: 185 oom/timeout/crash: 0/0/64 time: 35770s job: 291 dft_time: 0
+#17891051: cov: 6500 ft: 16228 corp: 1865 exec/s: 193 oom/timeout/crash: 0/0/64 time: 36063s job: 292 dft_time: 0
+#17909095: cov: 6501 ft: 16231 corp: 1867 exec/s: 212 oom/timeout/crash: 0/0/64 time: 36150s job: 293 dft_time: 0
+==99324== ERROR: libFuzzer: deadly signal
+#17910977: cov: 6501 ft: 16231 corp: 1867 exec/s: 125 oom/timeout/crash: 0/0/65 time: 36165s job: 294 dft_time: 0
+==99374== ERROR: libFuzzer: deadly signal
+#17963569: cov: 6501 ft: 16231 corp: 1867 exec/s: 177 oom/timeout/crash: 0/0/66 time: 36462s job: 295 dft_time: 0
+#18019305: cov: 6501 ft: 16236 corp: 1869 exec/s: 187 oom/timeout/crash: 0/0/66 time: 36759s job: 296 dft_time: 0
+#18023189: cov: 6502 ft: 16237 corp: 1870 exec/s: 204 oom/timeout/crash: 0/0/66 time: 36778s job: 297 dft_time: 0
+==99818== ERROR: libFuzzer: deadly signal
+#18069729: cov: 6502 ft: 16237 corp: 1870 exec/s: 155 oom/timeout/crash: 0/0/67 time: 37078s job: 298 dft_time: 0
+#18125031: cov: 6502 ft: 16239 corp: 1872 exec/s: 184 oom/timeout/crash: 0/0/67 time: 37378s job: 299 dft_time: 0
+#18182714: cov: 6503 ft: 16241 corp: 1874 exec/s: 191 oom/timeout/crash: 0/0/67 time: 37680s job: 300 dft_time: 0
+#18244008: cov: 6504 ft: 16247 corp: 1877 exec/s: 203 oom/timeout/crash: 0/0/67 time: 37982s job: 301 dft_time: 0
+#18309163: cov: 6504 ft: 16248 corp: 1878 exec/s: 216 oom/timeout/crash: 0/0/67 time: 38283s job: 302 dft_time: 0
+#18312866: cov: 6504 ft: 16254 corp: 1881 exec/s: 132 oom/timeout/crash: 0/0/67 time: 38312s job: 303 dft_time: 0
+==100921== ERROR: libFuzzer: deadly signal
+#18314266: cov: 6504 ft: 16258 corp: 1882 exec/s: 140 oom/timeout/crash: 0/0/68 time: 38323s job: 304 dft_time: 0
+==100957== ERROR: libFuzzer: deadly signal
+#18386690: cov: 6504 ft: 16258 corp: 1882 exec/s: 240 oom/timeout/crash: 0/0/69 time: 38625s job: 305 dft_time: 0
+#18448261: cov: 6504 ft: 16260 corp: 1884 exec/s: 204 oom/timeout/crash: 0/0/69 time: 38926s job: 306 dft_time: 0
+#18504170: cov: 6504 ft: 16261 corp: 1885 exec/s: 185 oom/timeout/crash: 0/0/69 time: 39228s job: 307 dft_time: 0
+#18558957: cov: 6504 ft: 16263 corp: 1886 exec/s: 182 oom/timeout/crash: 0/0/69 time: 39529s job: 308 dft_time: 0
+#18614487: cov: 6504 ft: 16272 corp: 1887 exec/s: 184 oom/timeout/crash: 0/0/69 time: 39831s job: 309 dft_time: 0
+#18670780: cov: 6504 ft: 16272 corp: 1887 exec/s: 187 oom/timeout/crash: 0/0/69 time: 40132s job: 310 dft_time: 0
+#18732389: cov: 6504 ft: 16274 corp: 1888 exec/s: 204 oom/timeout/crash: 0/0/69 time: 40434s job: 311 dft_time: 0
+#18793071: cov: 6504 ft: 16278 corp: 1891 exec/s: 201 oom/timeout/crash: 0/0/69 time: 40735s job: 312 dft_time: 0
+#18847173: cov: 6504 ft: 16288 corp: 1893 exec/s: 179 oom/timeout/crash: 0/0/69 time: 41037s job: 313 dft_time: 0
+#18909965: cov: 6504 ft: 16296 corp: 1896 exec/s: 208 oom/timeout/crash: 0/0/69 time: 41338s job: 314 dft_time: 0
+#18963953: cov: 6505 ft: 16297 corp: 1897 exec/s: 179 oom/timeout/crash: 0/0/69 time: 41640s job: 315 dft_time: 0
+#19043051: cov: 6507 ft: 16304 corp: 1899 exec/s: 262 oom/timeout/crash: 0/0/69 time: 41942s job: 316 dft_time: 0
+#19043172: cov: 6507 ft: 16309 corp: 1900 exec/s: 121 oom/timeout/crash: 0/0/69 time: 41944s job: 317 dft_time: 0
+==103383== ERROR: libFuzzer: deadly signal
+#19095035: cov: 6507 ft: 16309 corp: 1900 exec/s: 172 oom/timeout/crash: 0/0/70 time: 42245s job: 318 dft_time: 0
+#19144285: cov: 6507 ft: 16309 corp: 1900 exec/s: 163 oom/timeout/crash: 0/0/70 time: 42547s job: 319 dft_time: 0
+#19212738: cov: 6507 ft: 16312 corp: 1901 exec/s: 227 oom/timeout/crash: 0/0/70 time: 42848s job: 320 dft_time: 0
+#19236636: cov: 6507 ft: 16312 corp: 1901 exec/s: 215 oom/timeout/crash: 0/0/70 time: 42959s job: 321 dft_time: 0
+==103949== ERROR: libFuzzer: deadly signal
+#19304860: cov: 6507 ft: 16312 corp: 1901 exec/s: 226 oom/timeout/crash: 0/0/71 time: 43261s job: 322 dft_time: 0
+#19355789: cov: 6507 ft: 16312 corp: 1901 exec/s: 169 oom/timeout/crash: 0/0/71 time: 43562s job: 323 dft_time: 0
+==61732== libFuzzer: run interrupted; exiting
+stat::number_of_executed_units: 0
+stat::average_exec_per_sec:     0
+stat::new_units_added:          0
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              403
+#19383838: cov: 6508 ft: 16313 corp: 1902 exec/s: 183 oom/timeout/crash: 0/0/71 time: 43716s job: 324 dft_time: 0

@@ -1,0 +1,14 @@
+
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 3303736833
+INFO: Loaded 1 modules   (274948 inline 8-bit counters): 274948 [0x57aa0449cb50, 0x57aa044dfd54), 
+INFO: Loaded 1 PC tables (274948 PCs): 274948 [0x57aa044dfd58,0x57aa04911d98), 
+/var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/wallet_budget_real: Running 1 inputs 1 time(s) each.
+Running: /var/lib/pq-fuzz/artifacts/wallet_budget_real/crash-830ffef41a2bf349ed3f0ccada4613f58dd760ce
+[wallet_budget_real trace] step=0 RestoreSeedFreshDb prior_spends=4 restored_count=1 orig_count=131072
+
+thread '<unnamed>' (2486037) panicked at fuzz_targets/wallet_budget_real.rs:1098:25:
+budget-1 violation: read-only DB must refuse with Wallet error, got Err(Signing(Signer(ShareExhausted { charged: 131072, share: 131072 })))
+stack backtrace:
+
+[watcher] replay timed out after 20s

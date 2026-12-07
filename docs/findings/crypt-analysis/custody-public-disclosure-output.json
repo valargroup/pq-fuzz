@@ -1,0 +1,43 @@
+{
+  "profile": "custody",
+  "tree_material_from_ordinary_complete_signatures_only": true,
+  "screening_uses_private_position_oracle": true,
+  "selected_trace": {
+    "top_leaf": 18475,
+    "screening_start_calls": 1270671,
+    "target_iteration": 471449,
+    "target_middle_leaf": 165,
+    "source_iteration": 1270670,
+    "source_middle_leaf": 229,
+    "complete_signatures": 2,
+    "disclosed_selected_semantic_nodes": 3,
+    "fault_roots_match_private_oracle": true,
+    "two_source_digits_cover_target": true,
+    "partial_target_bytes_exposed": false
+  },
+  "complete_tree": {
+    "top_leaf": 18475,
+    "middle_leaf_pair_classes": 128,
+    "public_middle_leaf_bytes": 5120,
+    "top_selector_start_calls": 53491150,
+    "position_revealing_prefix_attempts": 846,
+    "complete_acquisition_signatures": 128,
+    "complete_signatures_if_position_hidden_until_completion": 53491150,
+    "identical_honest_top_suffixes": true,
+    "public_tree_matches_private_tree": true,
+    "dedicated_leaf_export_required": false
+  },
+  "uniform_model": {
+    "expected_matching_top_signatures_for_128_pairs": 695.442828,
+    "expected_top_selector_start_calls": 45576541.166,
+    "expected_fraction_of_2_pow_28_budget": 0.169785847
+  },
+  "remaining_attack_requirements": {
+    "faulted_source_replays": 2,
+    "honest_partial_target_streams": 1,
+    "public_target_path_mutations": 1,
+    "target_device_faults": 0,
+    "production_partial_target_release_proven": false,
+    "physical_fault_targeting_proven": false
+  }
+}

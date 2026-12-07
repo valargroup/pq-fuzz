@@ -1,0 +1,199 @@
+{
+  "agreed": 54,
+  "all_disagreements": [
+    {
+      "name": "pq_only",
+      "network": "main",
+      "hrp": "tu",
+      "address": "tu1yweadkt6xp0s309relwhm44njehv35xdy64edhdmt9kwezxzyl3ecd6xnr3tapsgwqfv8u3j4dserc6h8ctuvh58",
+      "rust_common_expected": "Ok(format=0,scheme=1,commitment=202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f,canonical=tu1yweadkt6xp0s309relwhm44njehv35xdy64edhdmt9kwezxzyl3ecd6xnr3tapsgwqfv8u3j4dserc6h8ctuvh58)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_zero_commitment",
+      "network": "main",
+      "hrp": "tu",
+      "address": "tu1jkjhp9mzx0r5t78qpljzgr3s20uyhzdhnthx9mq9xh872zk30fds4tne43ftp89ac3z5cw2yxllvq27pnv7q9kax",
+      "rust_common_expected": "Ok(format=0,scheme=1,commitment=0000000000000000000000000000000000000000000000000000000000000000,canonical=tu1jkjhp9mzx0r5t78qpljzgr3s20uyhzdhnthx9mq9xh872zk30fds4tne43ftp89ac3z5cw2yxllvq27pnv7q9kax)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_expiry_height",
+      "network": "main",
+      "hrp": "tu",
+      "address": "tu1hqlp6sxr2sqh6xv5v77f6hgn6gysr4ag9psen325xfr26fs7a0tcdq7gf677vnh5d6sctj5lmc25f5k5xrp6lms3dpwqm6lwdy",
+      "rust_common_expected": "Ok(format=0,scheme=1,commitment=202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f,canonical=tu1yweadkt6xp0s309relwhm44njehv35xdy64edhdmt9kwezxzyl3ecd6xnr3tapsgwqfv8u3j4dserc6h8ctuvh58)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_expiry_height_and_time",
+      "network": "main",
+      "hrp": "tu",
+      "address": "tu1jcseny07k9g2vu7vvgj3n44r45jlv9qyg6tayrhrukz6y94k5mjf6fgurpp6nngfv02c7rzu63mlyg0ajqww0lrsvqzwuugqkpr8j9rzq5ns6nzupx",
+      "rust_common_expected": "Ok(format=0,scheme=1,commitment=202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f,canonical=tu1yweadkt6xp0s309relwhm44njehv35xdy64edhdmt9kwezxzyl3ecd6xnr3tapsgwqfv8u3j4dserc6h8ctuvh58)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_unknown_should_understand_metadata",
+      "network": "main",
+      "hrp": "tu",
+      "address": "tu1fwpng08ud8wy05v4mzxq29erqmvspg98rmcqdmyatc203mufetmdr6uj2ypu9gdcysaya5h3vmd3s2y6yq7p50mzpy6tv2qh",
+      "rust_common_expected": "Ok(format=0,scheme=1,commitment=202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f,canonical=tu1yweadkt6xp0s309relwhm44njehv35xdy64edhdmt9kwezxzyl3ecd6xnr3tapsgwqfv8u3j4dserc6h8ctuvh58)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_only_uppercase",
+      "network": "main",
+      "hrp": "tu",
+      "address": "TU1YWEADKT6XP0S309RELWHM44NJEHV35XDY64EDHDMT9KWEZXZYL3ECD6XNR3TAPSGWQFV8U3J4DSERC6H8CTUVH58",
+      "rust_common_expected": "Ok(format=0,scheme=1,commitment=202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f,canonical=tu1yweadkt6xp0s309relwhm44njehv35xdy64edhdmt9kwezxzyl3ecd6xnr3tapsgwqfv8u3j4dserc6h8ctuvh58)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_only",
+      "network": "test",
+      "hrp": "tutest",
+      "address": "tutest1t608s4t9qzr0a06wdfgs0z98fn6d25xts7m43dw0dur6h8npwtxjgttq5kaz9rjhsmw5mm39v5x3mtvqpu703tfx",
+      "rust_common_expected": "Ok(format=0,scheme=1,commitment=202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f,canonical=tutest1t608s4t9qzr0a06wdfgs0z98fn6d25xts7m43dw0dur6h8npwtxjgttq5kaz9rjhsmw5mm39v5x3mtvqpu703tfx)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_zero_commitment",
+      "network": "test",
+      "hrp": "tutest",
+      "address": "tutest199edqd0q0786fezs2gwwlq5f454jg9cvufydyragzvfppq4qvmtz8063vezrc23g6xmv76mrj85u3pwgwcju8arl",
+      "rust_common_expected": "Ok(format=0,scheme=1,commitment=0000000000000000000000000000000000000000000000000000000000000000,canonical=tutest199edqd0q0786fezs2gwwlq5f454jg9cvufydyragzvfppq4qvmtz8063vezrc23g6xmv76mrj85u3pwgwcju8arl)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_expiry_height",
+      "network": "test",
+      "hrp": "tutest",
+      "address": "tutest1d548p7elgl28rvwz4huzhf2h0lq8mx3et8s4h2jxad9r8xpn2wfuq34mgjk8dh940sts4hutsa0n5kdm8eykss2vrp6sz76ha5",
+      "rust_common_expected": "Ok(format=0,scheme=1,commitment=202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f,canonical=tutest1t608s4t9qzr0a06wdfgs0z98fn6d25xts7m43dw0dur6h8npwtxjgttq5kaz9rjhsmw5mm39v5x3mtvqpu703tfx)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_expiry_height_and_time",
+      "network": "test",
+      "hrp": "tutest",
+      "address": "tutest1ahq2l3ck68veyfukmvmtm63u8cgtyylacakx0p9ezj9vs3terpedpxu3ltx0a4vfdseu9xfqkkzdahxeq7msacxk8p9d6ecwyxk4zhxp69qqkckxc0",
+      "rust_common_expected": "Ok(format=0,scheme=1,commitment=202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f,canonical=tutest1t608s4t9qzr0a06wdfgs0z98fn6d25xts7m43dw0dur6h8npwtxjgttq5kaz9rjhsmw5mm39v5x3mtvqpu703tfx)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_unknown_should_understand_metadata",
+      "network": "test",
+      "hrp": "tutest",
+      "address": "tutest1vsghql3mdx2neyr3tups6z78d597v9408qnqwnkul0c329rfsnap89zwsy7vv0w5h7ak340543zrq3klsdh69czx4uu6l3qs",
+      "rust_common_expected": "Ok(format=0,scheme=1,commitment=202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f,canonical=tutest1t608s4t9qzr0a06wdfgs0z98fn6d25xts7m43dw0dur6h8npwtxjgttq5kaz9rjhsmw5mm39v5x3mtvqpu703tfx)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_only_uppercase",
+      "network": "test",
+      "hrp": "tutest",
+      "address": "TUTEST1T608S4T9QZR0A06WDFGS0Z98FN6D25XTS7M43DW0DUR6H8NPWTXJGTTQ5KAZ9RJHSMW5MM39V5X3MTVQPU703TFX",
+      "rust_common_expected": "Ok(format=0,scheme=1,commitment=202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f,canonical=tutest1t608s4t9qzr0a06wdfgs0z98fn6d25xts7m43dw0dur6h8npwtxjgttq5kaz9rjhsmw5mm39v5x3mtvqpu703tfx)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_only",
+      "network": "regtest",
+      "hrp": "turegtest",
+      "address": "turegtest1mhglswmzvy6tezcwhg9ka3gtk4wpz4d2fhncx0fyw0jyg5qcn4ex66te43g332hutsrayxuglaxlg46ry5uyjr6z",
+      "rust_common_expected": "Ok(format=0,scheme=1,commitment=202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f,canonical=turegtest1mhglswmzvy6tezcwhg9ka3gtk4wpz4d2fhncx0fyw0jyg5qcn4ex66te43g332hutsrayxuglaxlg46ry5uyjr6z)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_zero_commitment",
+      "network": "regtest",
+      "hrp": "turegtest",
+      "address": "turegtest13eze2anze3pvcsz2ck90h5j9kglaymsea54vfq336zr7zzmfdwxk64k96hz7m5u5ya3ez4yryg07k86uqgrfkxgf",
+      "rust_common_expected": "Ok(format=0,scheme=1,commitment=0000000000000000000000000000000000000000000000000000000000000000,canonical=turegtest13eze2anze3pvcsz2ck90h5j9kglaymsea54vfq336zr7zzmfdwxk64k96hz7m5u5ya3ez4yryg07k86uqgrfkxgf)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_expiry_height",
+      "network": "regtest",
+      "hrp": "turegtest",
+      "address": "turegtest1hk7793e4xk9k7vseukkrqc9d46n289gswm2nt3kem5tpy6hvtx3xgqvq9kxprj9rj4asq99e4km3n2pevjsmqgv05gcs5g7ghr",
+      "rust_common_expected": "Ok(format=0,scheme=1,commitment=202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f,canonical=turegtest1mhglswmzvy6tezcwhg9ka3gtk4wpz4d2fhncx0fyw0jyg5qcn4ex66te43g332hutsrayxuglaxlg46ry5uyjr6z)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_expiry_height_and_time",
+      "network": "regtest",
+      "hrp": "turegtest",
+      "address": "turegtest1kftevqrxc2z4qu0ymwfpr6wlp9mss49w7n6j53k02uckngh45ankgmuwhud6uv0tc3eld0t4mm84ffjq4tlruhvlve2gnmsc6yrdrtu8atrq4h7nkd",
+      "rust_common_expected": "Ok(format=0,scheme=1,commitment=202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f,canonical=turegtest1mhglswmzvy6tezcwhg9ka3gtk4wpz4d2fhncx0fyw0jyg5qcn4ex66te43g332hutsrayxuglaxlg46ry5uyjr6z)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_unknown_should_understand_metadata",
+      "network": "regtest",
+      "hrp": "turegtest",
+      "address": "turegtest1mur64mvf4tm557gz6qu4r747g0fkn2uwth507fkqfrqmmx0ke5sxjtdsw6v46c6grhhdwetkgrajzrj4y6s8303w2sxk2jmt",
+      "rust_common_expected": "Ok(format=0,scheme=1,commitment=202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f,canonical=turegtest1mhglswmzvy6tezcwhg9ka3gtk4wpz4d2fhncx0fyw0jyg5qcn4ex66te43g332hutsrayxuglaxlg46ry5uyjr6z)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_only_uppercase",
+      "network": "regtest",
+      "hrp": "turegtest",
+      "address": "TUREGTEST1MHGLSWMZVY6TEZCWHG9KA3GTK4WPZ4D2FHNCX0FYW0JYG5QCN4EX66TE43G332HUTSRAYXUGLAXLG46RY5UYJR6Z",
+      "rust_common_expected": "Ok(format=0,scheme=1,commitment=202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f,canonical=turegtest1mhglswmzvy6tezcwhg9ka3gtk4wpz4d2fhncx0fyw0jyg5qcn4ex66te43g332hutsrayxuglaxlg46ry5uyjr6z)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_unknown_scheme",
+      "network": "main",
+      "hrp": "tu",
+      "address": "tu194wq3lphrysgmeljh7v0wjpqjefnlemv2f09382numuecgmvzh7s9l3lp2upq08v65p5d22sk3nr7a6fgu8sg2ru",
+      "rust_common_expected": "Ok(format=0,scheme=7,commitment=202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f,canonical=tu194wq3lphrysgmeljh7v0wjpqjefnlemv2f09382numuecgmvzh7s9l3lp2upq08v65p5d22sk3nr7a6fgu8sg2ru)",
+      "go_lightwalletd_actual": "Err(not a valid PQ address: not a single PQ receiver)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    },
+    {
+      "name": "pq_receiver_32_bytes_bare_commitment",
+      "network": "main",
+      "hrp": "tu",
+      "address": "tu1rmgfhfqetv90cw9z2tamqlsz5rlxtjgk5a4fjfj6v8gtz266zxcx24ns7ljlcxsklas92ltmkrq2d8e0tgch8z",
+      "rust_common_expected": "Err(ineligible)",
+      "go_lightwalletd_actual": "Ok(format=0,scheme=1,commitment=202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f,canonical=tu1rmgfhfqetv90cw9z2tamqlsz5rlxtjgk5a4fjfj6v8gtz266zxcx24ns7ljlcxsklas92ltmkrq2d8e0tgch8z)",
+      "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+    }
+  ],
+  "disagreed": 20,
+  "go_pin": "lightwalletd.pq@ec48c79055",
+  "minimized_case": {
+    "name": "pq_receiver_32_bytes_bare_commitment",
+    "network": "main",
+    "hrp": "tu",
+    "address": "tu1rmgfhfqetv90cw9z2tamqlsz5rlxtjgk5a4fjfj6v8gtz266zxcx24ns7ljlcxsklas92ltmkrq2d8e0tgch8z",
+    "rust_common_expected": "Err(ineligible)",
+    "go_lightwalletd_actual": "Ok(format=0,scheme=1,commitment=202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f,canonical=tu1rmgfhfqetv90cw9z2tamqlsz5rlxtjgk5a4fjfj6v8gtz266zxcx24ns7ljlcxsklas92ltmkrq2d8e0tgch8z)",
+    "root_cause": "lightwalletd.pq@ec48c79 expects 32-byte 0x04 receiver (commitment only); Common@1e80812d8 / ZIP 316 R2 uses 33-byte 0x04 receiver (scheme byte || 32-byte commitment)"
+  },
+  "rust_pin": "common@1e80812d8",
+  "target": "FuzzPqAddressParse",
+  "total_common_cases": 74
+}

@@ -1,0 +1,18 @@
+[package]
+name = "cand-cs"
+version = "0.2.0"
+edition = "2021"
+publish = false
+
+[features]
+default = ["std", "ring-verifier"]
+ring-verifier = ["dep:ring"]
+std = ["sign"]
+sign = ["dep:zeroize"]
+trace = []
+sha512-m4-asm = []
+
+[dependencies]
+ring = { optional = true, version = "0.17.14", default-features = false }
+sha2 = { version = "0.10.9", default-features = false, features = ["compress"] }
+zeroize = { version = "1.8", default-features = false, optional = true }

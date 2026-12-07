@@ -1,0 +1,14 @@
+{
+  "bonsai_otk_grafting_and_canon/crash-9730acf100860448c814f8a6b8e7f3d695e06bb1": {
+    "discovered_at": "2026-12-07T07:05:11Z",
+    "reproduced": true,
+    "signature": "7cd5187e25754a3a",
+    "summary": "crash: unclassified"
+  },
+  "bonsai_otk_grafting_and_canon/crash-ba62159862974ce3dfe28eab8c6317007cb1bced": {
+    "discovered_at": "2026-12-07T06:56:36Z",
+    "reproduced": true,
+    "signature": "7cd5187e25754a3a",
+    "summary": "crash: unclassified"
+  }
+}

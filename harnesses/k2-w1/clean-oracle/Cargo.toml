@@ -1,0 +1,12 @@
+[package]
+name = "k2-w1-clean-oracle"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Strictly isolated clean-room oracle (tool-10): MUST NOT depend on any candidate crate
+# (cand-fs, cand-cs, cand-top, cand-blake2-040, zpq-sha2-160, or any bonsai.* repo).
+[dependencies]
+blake2 = { version = "0.10.6", default-features = false }
+hmac = "0.12.1"
+sha2 = "0.10.9"

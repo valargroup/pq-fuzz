@@ -1,0 +1,28 @@
+[package]
+name = "k2-w1-fuzz-support"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+cand-fs = { path = "cand-fs", default-features = false, features = ["sign", "std", "ring-verifier"] }
+cand-cs = { path = "cand-cs", default-features = false, features = ["sign", "std", "ring-verifier"] }
+cand-top = { path = "cand-top", default-features = false, features = ["sign", "std", "ring-verifier"] }
+cand-blake2-040 = { path = "cand-blake2-040", default-features = false, features = ["sign", "std"] }
+k2-w1-clean-oracle = { path = "clean-oracle" }
+keystone-bonsai-wrap = { path = "keystone-bonsai-wrap" }
+k2-w1-ledger-wrap = { path = "ledger-wrap" }
+zpq-sha2-160 = { version = "0.2.0", default-features = false, features = ["sign", "std"] }
+libc = "0.2"
+serde_json = "1.0"
+sha2 = { version = "0.10.9", default-features = false }
+zeroize = { version = "1.8", default-features = false }
+
+[profile.dev]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+debug = 1

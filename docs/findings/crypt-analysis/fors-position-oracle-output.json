@@ -1,0 +1,36 @@
+{
+  "full_parameter_estimate": {
+    "coverage_probability": 0.7174282433597033,
+    "expected_start_probes": 34359738368,
+    "expected_start_probes_log2": 35.0,
+    "matching_partial_exposures": 4096,
+    "regular_live_positions": 8388608
+  },
+  "model": {
+    "exposures": 64,
+    "fors_leaves": 16,
+    "fors_trees": 4,
+    "positions": 256
+  },
+  "precharged": {
+    "budget_exhausted_before_forgery": true,
+    "charged_start_budget": 64,
+    "matching_partial_exposures": 0,
+    "target_position": 7
+  },
+  "uncharged": {
+    "completed_signatures": 1,
+    "forgery_verified": true,
+    "fresh_message": "0000000000002bb4",
+    "fresh_search_probes": 311,
+    "matching_partial_exposures": 64,
+    "start_probes": 11189,
+    "target_position": 7,
+    "unique_leaves_by_tree": [
+      16,
+      16,
+      16,
+      16
+    ]
+  }
+}

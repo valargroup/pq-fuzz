@@ -1,0 +1,95 @@
+{
+  "hostname": "pq-fuzz-k2w1",
+  "checked_at": "2026-12-07T18:26:20Z",
+  "loadavg": [
+    "11.62",
+    "15.95",
+    "16.79"
+  ],
+  "disk_total_gb": 386.4,
+  "disk_used_pct": 1.5,
+  "units": [
+    {
+      "target": "attack_oracle_controls",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              373",
+      "artifact_count": 0
+    },
+    {
+      "target": "blake2_w1_checked_and_erase",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              386",
+      "artifact_count": 0
+    },
+    {
+      "target": "bonsai_otk_grafting_and_canon",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              323",
+      "artifact_count": 3
+    },
+    {
+      "target": "canonical_and_common_faults",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              386",
+      "artifact_count": 0
+    },
+    {
+      "target": "firmware_release_barrier",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              389",
+      "artifact_count": 0
+    },
+    {
+      "target": "k2_w1_candidate_diff",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              381",
+      "artifact_count": 0
+    },
+    {
+      "target": "premerge_nu8_consensus_diff",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              425",
+      "artifact_count": 0
+    },
+    {
+      "target": "w1_fault_injection",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              371",
+      "artifact_count": 0
+    }
+  ],
+  "total_artifacts": 2,
+  "unique_signatures": 1
+}

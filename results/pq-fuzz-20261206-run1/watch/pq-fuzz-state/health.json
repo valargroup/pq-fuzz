@@ -1,0 +1,105 @@
+{
+  "hostname": "pq-fuzz-state",
+  "checked_at": "2026-12-07T18:26:20Z",
+  "loadavg": [
+    "13.40",
+    "19.05",
+    "20.02"
+  ],
+  "disk_total_gb": 386.4,
+  "disk_used_pct": 3.3,
+  "units": [
+    {
+      "target": "offline_grants_and_traces",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              383",
+      "artifact_count": 0
+    },
+    {
+      "target": "pool_and_deriv",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              381",
+      "artifact_count": 0
+    },
+    {
+      "target": "pq_adversarial_server",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "#29463: cov: 25905 ft: 132565 corp: 1158 exec/s: 0 oom/timeout/crash: 0/0/0 time: 29885s job: 316 dft_time: 0",
+      "artifact_count": 12
+    },
+    {
+      "target": "pq_consensus_check",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              423",
+      "artifact_count": 0
+    },
+    {
+      "target": "pq_index_reorg",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "#57622: cov: 13789 ft: 26651 corp: 508 exec/s: 0 oom/timeout/crash: 0/0/0 time: 60236s job: 707 dft_time: 0",
+      "artifact_count": 0
+    },
+    {
+      "target": "pq_sqlite_state",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "#248167: cov: 23201 ft: 97777 corp: 1520 exec/s: 2 oom/timeout/crash: 0/0/3 time: 44112s job: 570 dft_time: 0",
+      "artifact_count": 1
+    },
+    {
+      "target": "pq_tx_diff",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              399",
+      "artifact_count": 2
+    },
+    {
+      "target": "signing_budget_owner",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              410",
+      "artifact_count": 0
+    },
+    {
+      "target": "wallet_budget_real",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              483",
+      "artifact_count": 0
+    }
+  ],
+  "total_artifacts": 13,
+  "unique_signatures": 9
+}

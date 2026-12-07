@@ -1,0 +1,158 @@
+{
+  "uivk_context_and_device_host/crash-03532a91e547b36c7e1c658748388a3b3155e91a": {
+    "discovered_at": "2026-12-07T02:47:24Z",
+    "reproduced": true,
+    "signature": "7efe74893a7e697f",
+    "summary": "panic@fuzz_targets/uivk_context_and_device_host.rs:2406:5: device-1: framed message diverged from common signing_context || digest"
+  },
+  "uivk_context_and_device_host/crash-2369aaaa6a71b932618cd92d5fb5eac01d9db6ac": {
+    "discovered_at": "2026-12-07T03:33:08Z",
+    "reproduced": true,
+    "signature": "42bbc9b522c40481",
+    "summary": "panic@fuzz_targets/uivk_context_and_device_host.rs:2413:5: device-1: framed message diverged from common signing_context || digest"
+  },
+  "uivk_context_and_device_host/crash-28d135c54a62b7a217bad9f3d42348a1da340e77": {
+    "discovered_at": "2026-12-07T02:47:44Z",
+    "reproduced": true,
+    "signature": "52276fffc6014152",
+    "summary": "crash: unclassified"
+  },
+  "uivk_context_and_device_host/crash-2b317a1a730dca16028b3702c33b2cc45d7b5cb0": {
+    "discovered_at": "2026-12-07T02:52:32Z",
+    "reproduced": true,
+    "signature": "52276fffc6014152",
+    "summary": "crash: unclassified"
+  },
+  "uivk_context_and_device_host/crash-4126e8b8be3c53b4af2eaeb14b5210a744eddf53": {
+    "discovered_at": "2026-12-07T02:48:05Z",
+    "reproduced": true,
+    "signature": "52276fffc6014152",
+    "summary": "crash: unclassified"
+  },
+  "uivk_context_and_device_host/crash-41aafe304b8591a363fefa1540cbbb9f2ae1ebbc": {
+    "discovered_at": "2026-12-07T02:48:25Z",
+    "reproduced": true,
+    "signature": "52276fffc6014152",
+    "summary": "crash: unclassified"
+  },
+  "uivk_context_and_device_host/crash-650b506029906ad5c733997695c9816ef050d585": {
+    "discovered_at": "2026-12-07T02:48:36Z",
+    "reproduced": true,
+    "signature": "7efe74893a7e697f",
+    "summary": "panic@fuzz_targets/uivk_context_and_device_host.rs:2406:5: device-1: framed message diverged from common signing_context || digest"
+  },
+  "uivk_context_and_device_host/crash-694be0fd1ad0d14c1631f1c3ef0c25e6ef2d7cb3": {
+    "discovered_at": "2026-12-07T02:48:57Z",
+    "reproduced": true,
+    "signature": "52276fffc6014152",
+    "summary": "crash: unclassified"
+  },
+  "uivk_context_and_device_host/crash-6ac4f264fec8348a9cc78d8449b39eb5e630cd2a": {
+    "discovered_at": "2026-12-07T02:49:11Z",
+    "reproduced": true,
+    "signature": "7efe74893a7e697f",
+    "summary": "panic@fuzz_targets/uivk_context_and_device_host.rs:2406:5: device-1: framed message diverged from common signing_context || digest"
+  },
+  "uivk_context_and_device_host/crash-6fe98d68e30f09d4942f9fc6915d96904ec5aa06": {
+    "discovered_at": "2026-12-07T02:49:31Z",
+    "reproduced": true,
+    "signature": "52276fffc6014152",
+    "summary": "crash: unclassified"
+  },
+  "uivk_context_and_device_host/crash-71146ad42a9ed4003f41868aa3374882ec6fe4f6": {
+    "discovered_at": "2026-12-07T03:30:04Z",
+    "reproduced": true,
+    "signature": "52276fffc6014152",
+    "summary": "crash: unclassified"
+  },
+  "uivk_context_and_device_host/crash-7749fd38d8d252491c79c531fecf49066e5ca3fd": {
+    "discovered_at": "2026-12-07T03:17:56Z",
+    "reproduced": true,
+    "signature": "42bbc9b522c40481",
+    "summary": "panic@fuzz_targets/uivk_context_and_device_host.rs:2413:5: device-1: framed message diverged from common signing_context || digest"
+  },
+  "uivk_context_and_device_host/crash-7afa3b111b79710cc81b0e414fa11a4f4bc90eb1": {
+    "discovered_at": "2026-12-07T02:49:51Z",
+    "reproduced": true,
+    "signature": "52276fffc6014152",
+    "summary": "crash: unclassified"
+  },
+  "uivk_context_and_device_host/crash-8ea262f849bc2c997107f70aee843919f92960ad": {
+    "discovered_at": "2026-12-07T02:49:57Z",
+    "reproduced": true,
+    "signature": "7efe74893a7e697f",
+    "summary": "panic@fuzz_targets/uivk_context_and_device_host.rs:2406:5: device-1: framed message diverged from common signing_context || digest"
+  },
+  "uivk_context_and_device_host/crash-96c282859c1ca0f49a447bb1d45d397151a3cdbc": {
+    "discovered_at": "2026-12-07T02:50:17Z",
+    "reproduced": true,
+    "signature": "52276fffc6014152",
+    "summary": "crash: unclassified"
+  },
+  "uivk_context_and_device_host/crash-98168110afb479e164d23b7f2079233d8b265d03": {
+    "discovered_at": "2026-12-07T02:50:37Z",
+    "reproduced": true,
+    "signature": "52276fffc6014152",
+    "summary": "crash: unclassified"
+  },
+  "uivk_context_and_device_host/crash-9f5cb0ce14d81d36b106111969ea1cd67c5ae0e6": {
+    "discovered_at": "2026-12-07T02:50:58Z",
+    "reproduced": true,
+    "signature": "52276fffc6014152",
+    "summary": "crash: unclassified"
+  },
+  "uivk_context_and_device_host/crash-b1ef160889dd847f94fe5537b9ada25f81bf06c6": {
+    "discovered_at": "2026-12-07T02:51:13Z",
+    "reproduced": true,
+    "signature": "7efe74893a7e697f",
+    "summary": "panic@fuzz_targets/uivk_context_and_device_host.rs:2406:5: device-1: framed message diverged from common signing_context || digest"
+  },
+  "uivk_context_and_device_host/crash-b81f7e7605bcf5d314d2edcc5d7b0beb64e640d8": {
+    "discovered_at": "2026-12-07T02:51:22Z",
+    "reproduced": true,
+    "signature": "7efe74893a7e697f",
+    "summary": "panic@fuzz_targets/uivk_context_and_device_host.rs:2406:5: device-1: framed message diverged from common signing_context || digest"
+  },
+  "uivk_context_and_device_host/crash-bda3b6c15a8c9bcedbdb5eebdc8af891e9e06ade": {
+    "discovered_at": "2026-12-07T02:52:52Z",
+    "reproduced": true,
+    "signature": "52276fffc6014152",
+    "summary": "crash: unclassified"
+  },
+  "uivk_context_and_device_host/crash-e0cfda916ebb39f126369239876c1336ef67d54c": {
+    "discovered_at": "2026-12-07T03:33:14Z",
+    "reproduced": true,
+    "signature": "42bbc9b522c40481",
+    "summary": "panic@fuzz_targets/uivk_context_and_device_host.rs:2413:5: device-1: framed message diverged from common signing_context || digest"
+  },
+  "uivk_context_and_device_host/crash-e0e596d7f382463e79333aebad8754452d5d7fb5": {
+    "discovered_at": "2026-12-07T03:22:34Z",
+    "reproduced": true,
+    "signature": "52276fffc6014152",
+    "summary": "crash: unclassified"
+  },
+  "uivk_context_and_device_host/crash-e46882d400591218fa3e983fe1aba816049cf469": {
+    "discovered_at": "2026-12-07T03:08:34Z",
+    "reproduced": true,
+    "signature": "52276fffc6014152",
+    "summary": "crash: unclassified"
+  },
+  "uivk_context_and_device_host/crash-e9fba98f21836b178b90e1f763940546d31ddfd3": {
+    "discovered_at": "2026-12-07T02:51:42Z",
+    "reproduced": true,
+    "signature": "52276fffc6014152",
+    "summary": "crash: unclassified"
+  },
+  "uivk_context_and_device_host/crash-f447b2fd1e257d4ed42eb6aedc77440f50fd5123": {
+    "discovered_at": "2026-12-07T02:52:02Z",
+    "reproduced": true,
+    "signature": "52276fffc6014152",
+    "summary": "crash: unclassified"
+  },
+  "verify_structured/crash-da39a3ee5e6b4b0d3255bfef95601890afd80709": {
+    "discovered_at": "2026-12-07T02:52:11Z",
+    "reproduced": false,
+    "signature": "e6ac2ce3a2fba22f",
+    "summary": "crash: unclassified"
+  }
+}

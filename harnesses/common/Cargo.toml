@@ -1,0 +1,24 @@
+[package]
+name = "common-fuzz-support"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Shared harness support for local Common PQ fuzz targets 8-17 against pinned common 28a1c5ae5 (v7.0.0-alpha.4)"
+
+[workspace]
+
+[dependencies]
+common-ref-oracles = { path = "ref-oracles" }
+zcash_script = { package = "zakura-zcash-script", path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_script", features = ["std", "signature-validation"] }
+transparent = { package = "zakura-transparent", path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_transparent", features = ["std", "wallet", "pczt", "transparent-inputs"] }
+zcash_primitives = { package = "zakura-primitives", path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_primitives", default-features = false, features = ["backend-halo2", "std", "pczt", "transparent-inputs", "wallet"] }
+zcash_protocol = { package = "zakura-protocol", path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_protocol", features = ["local-consensus"] }
+zcash_address = { package = "zakura-address", path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_address", features = ["std", "test-dependencies"] }
+# Bonsai (ZPQ-B2SB-160) via zpq-blake2-160 0.3.0, matching Common's shipping configuration.
+zpq-blake2-160 = { version = "0.3.0", default-features = false, features = ["sign", "std"] }
+bech32 = "0.11"
+f4jumble = "0.1"
+hex = "0.4"
+libc = "0.2"
+sha2 = "0.10"
+serde_json = "1"

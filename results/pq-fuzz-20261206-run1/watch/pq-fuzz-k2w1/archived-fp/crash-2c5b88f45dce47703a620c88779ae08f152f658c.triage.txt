@@ -1,0 +1,87 @@
+
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 2349970394
+INFO: Loaded 1 modules   (23393 inline 8-bit counters): 23393 [0x641d3e096020, 0x641d3e09bb81), 
+INFO: Loaded 1 PC tables (23393 PCs): 23393 [0x641d3e09bb88,0x641d3e0f7198), 
+/var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/firmware_release_barrier: Running 1 inputs 1 time(s) each.
+Running: /var/lib/pq-fuzz/artifacts/firmware_release_barrier/crash-2c5b88f45dce47703a620c88779ae08f152f658c
+[trace] step=0 op=BarrierBranchSkip cand=C-CS/K2/W1 skip=SkipCompare pass_fault=None -> Withheld("compare_mismatch_or_skip") tx_bytes=0 zeroized=true
+
+thread '<unnamed>' (32614) panicked at fuzz_targets/firmware_release_barrier.rs:509:9:
+assertion `left == right` failed: WPT-11 VIOLATION: single branch skip FlipErrorBranch reached CommitRelease!
+  left: FlipErrorBranch
+ right: None
+stack backtrace:
+   0:     0x641d3e042d21 - std[7a677e1801b0b374]::backtrace_rs::backtrace::libunwind::trace
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/../../backtrace/src/backtrace/libunwind.rs:117:9
+   1:     0x641d3e042d21 - std[7a677e1801b0b374]::backtrace_rs::backtrace::trace_unsynchronized::<std[7a677e1801b0b374]::sys::backtrace::_print_fmt::{closure#1}>
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/../../backtrace/src/backtrace/mod.rs:66:14
+   2:     0x641d3e042d21 - std[7a677e1801b0b374]::sys::backtrace::_print_fmt
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/sys/backtrace.rs:74:9
+   3:     0x641d3e042d21 - <<std[7a677e1801b0b374]::sys::backtrace::BacktraceLock>::print::DisplayBacktrace as core[8947f86082328bb0]::fmt::Display>::fmt
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/sys/backtrace.rs:44:26
+   4:     0x641d3e0543ba - <core[8947f86082328bb0]::fmt::rt::Argument>::fmt
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/fmt/rt.rs:152:76
+   5:     0x641d3e0543ba - core[8947f86082328bb0]::fmt::write
+   6:     0x641d3e046b5c - core[8947f86082328bb0]::io::write::default_write_fmt::<std[7a677e1801b0b374]::sys::stdio::unix::Stderr>
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/io/write.rs:402:11
+   7:     0x641d3e046b5c - <std[7a677e1801b0b374]::sys::stdio::unix::Stderr as core[8947f86082328bb0]::io::write::Write>::write_fmt
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/io/write.rs:335:13
+   8:     0x641d3e02a8c6 - <std[7a677e1801b0b374]::sys::backtrace::BacktraceLock>::print
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/sys/backtrace.rs:47:9
+   9:     0x641d3e02a8c6 - std[7a677e1801b0b374]::panicking::default_hook::{closure#0}
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/panicking.rs:292:27
+  10:     0x641d3e03bc71 - std[7a677e1801b0b374]::panicking::default_hook
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/panicking.rs:319:9
+  11:     0x641d3ddaec3a - call<(&std::panic::PanicHookInfo), (dyn core::ops::function::Fn<(&std::panic::PanicHookInfo), Output=()> + core::marker::Send + core::marker::Sync), alloc::alloc::Global>
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/boxed.rs:2335:9
+  12:     0x641d3ddaec3a - {closure#0}
+                               at /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs:93:9
+  13:     0x641d3e03bfd2 - <alloc[cef00bb6811d80c4]::boxed::Box<dyn for<'a, 'b> core[8947f86082328bb0]::ops::function::Fn<(&'a std[7a677e1801b0b374]::panic::PanicHookInfo<'b>,), Output = ()> + core[8947f86082328bb0]::marker::Send + core[8947f86082328bb0]::marker::Sync> as core[8947f86082328bb0]::ops::function::Fn<(&std[7a677e1801b0b374]::panic::PanicHookInfo,)>>::call
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/boxed.rs:2335:9
+  14:     0x641d3e03bfd2 - std[7a677e1801b0b374]::panicking::panic_with_hook
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/panicking.rs:823:13
+  15:     0x641d3e02a972 - std[7a677e1801b0b374]::panicking::panic_handler::{closure#0}
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/panicking.rs:688:13
+  16:     0x641d3e01ffd9 - std[7a677e1801b0b374]::sys::backtrace::__rust_end_short_backtrace::<std[7a677e1801b0b374]::panicking::panic_handler::{closure#0}, !>
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/sys/backtrace.rs:182:18
+  17:     0x641d3e02b44d - __rustc[3266c8557f45551c]::rust_begin_unwind
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/panicking.rs:679:5
+  18:     0x641d3e054aec - core[8947f86082328bb0]::panicking::panic_fmt
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/panicking.rs:80:14
+  19:     0x641d3e054a63 - core[8947f86082328bb0]::panicking::assert_failed_inner
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/panicking.rs:447:23
+  20:     0x641d3dd96cf9 - core[8947f86082328bb0]::panicking::assert_failed::<firmware_release_barrier[15f4e22c63b9a8c0]::BranchSkip, firmware_release_barrier[15f4e22c63b9a8c0]::BranchSkip>
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/panicking.rs:407:5
+  21:     0x641d3dd9fed7 - execute_signing_unit
+                               at /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/firmware_release_barrier.rs:509:9
+  22:     0x641d3dda58d5 - __libfuzzer_sys_run
+                               at /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/firmware_release_barrier.rs:757:36
+  23:     0x641d3ddad876 - rust_fuzzer_test_input
+                               at /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs:276:60
+  24:     0x641d3ddae7d5 - {closure#0}
+                               at /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs:62:9
+  25:     0x641d3ddae7d5 - do_call<libfuzzer_sys::test_input_wrap::{closure_env#0}, i32>
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/panicking.rs:576:43
+  26:     0x641d3ddaf40c - __rust_try
+  27:     0x641d3ddadece - catch_unwind<i32, libfuzzer_sys::test_input_wrap::{closure_env#0}>
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/panicking.rs:544:19
+  28:     0x641d3ddadece - catch_unwind<libfuzzer_sys::test_input_wrap::{closure_env#0}, i32>
+                               at /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/panic.rs:359:14
+  29:     0x641d3ddadece - test_input_wrap
+                               at /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs:60:22
+  30:     0x641d3deb32a0 - _ZN6fuzzer6Fuzzer15ExecuteCallbackEPKhm
+                               at /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/libfuzzer/FuzzerLoop.cpp:619:15
+  31:     0x641d3ddcbd1d - _ZN6fuzzer10RunOneTestEPNS_6FuzzerEPKcm
+                               at /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/libfuzzer/FuzzerDriver.cpp:335:21
+  32:     0x641d3dde2159 - _ZN6fuzzer12FuzzerDriverEPiPPPcPFiPKhmE
+                               at /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/libfuzzer/FuzzerDriver.cpp:871:19
+  33:     0x641d3ddaf4c7 - main
+                               at /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/libfuzzer/FuzzerMain.cpp:20:30
+  34:     0x7cb2d4e2a1ca - <unknown>
+  35:     0x7cb2d4e2a28b - __libc_start_main
+  36:     0x641d3dcd6f25 - _start
+  37:                0x0 - <unknown>
+==32614== ERROR: libFuzzer: deadly signal
+
+[watcher] replay timed out after 20s

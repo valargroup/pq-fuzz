@@ -1,0 +1,135 @@
+{
+  "hostname": "pq-fuzz-common",
+  "checked_at": "2026-12-07T18:26:19Z",
+  "loadavg": [
+    "10.07",
+    "14.26",
+    "15.12"
+  ],
+  "disk_total_gb": 386.4,
+  "disk_used_pct": 2.6,
+  "units": [
+    {
+      "target": "pczt_hostile_host_signer",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 23.4,
+      "last_stat": "stat::peak_rss_mb:              479",
+      "artifact_count": 0
+    },
+    {
+      "target": "pczt_pq_roles",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 23.4,
+      "last_stat": "#20316340: cov: 2465 ft: 5463 corp: 233 exec/s: 416 oom/timeout/crash: 0/0/0 time: 43401s job: 293 dft_time: 0",
+      "artifact_count": 0
+    },
+    {
+      "target": "pq_context_framing",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 23.5,
+      "last_stat": "stat::peak_rss_mb:              302",
+      "artifact_count": 0
+    },
+    {
+      "target": "pq_model",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 23.4,
+      "last_stat": "#17009674: cov: 3206 ft: 15903 corp: 1663 exec/s: 146 oom/timeout/crash: 0/0/0 time: 44064s job: 441 dft_time: 0",
+      "artifact_count": 0
+    },
+    {
+      "target": "pq_script_eval",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 23.5,
+      "last_stat": "stat::peak_rss_mb:              381",
+      "artifact_count": 0
+    },
+    {
+      "target": "pq_spending_input_scan",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 23.5,
+      "last_stat": "stat::peak_rss_mb:              359",
+      "artifact_count": 0
+    },
+    {
+      "target": "pq_vs_legacy",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 23.5,
+      "last_stat": "stat::peak_rss_mb:              379",
+      "artifact_count": 0
+    },
+    {
+      "target": "premerge_pq_script_pairs_r2",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 23.5,
+      "last_stat": "#10776617: cov: 7652 ft: 17002 corp: 1412 exec/s: 2310 oom/timeout/crash: 0/0/0 time: 43361s job: 433 dft_time: 0",
+      "artifact_count": 0
+    },
+    {
+      "target": "ufvk_uivk_decode",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 23.5,
+      "last_stat": "stat::peak_rss_mb:              367",
+      "artifact_count": 0
+    },
+    {
+      "target": "unified_address_pq",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 23.5,
+      "last_stat": "stat::peak_rss_mb:              368",
+      "artifact_count": 0
+    },
+    {
+      "target": "v7_pq_sighash_diff",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 23.5,
+      "last_stat": "stat::peak_rss_mb:              389",
+      "artifact_count": 0
+    },
+    {
+      "target": "v7_tx_roundtrip",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 23.5,
+      "last_stat": "#19383838: cov: 6508 ft: 16313 corp: 1902 exec/s: 183 oom/timeout/crash: 0/0/71 time: 43716s job: 324 dft_time: 0",
+      "artifact_count": 135
+    }
+  ],
+  "total_artifacts": 134,
+  "unique_signatures": 1
+}

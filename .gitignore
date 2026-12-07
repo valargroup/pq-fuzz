@@ -1,0 +1,27 @@
+# Rust build outputs & coverage profiles
+target/
+**/target/
+*.profraw
+*.profdata
+
+# Pinned upstream repository checkouts (populated via scripts/fetch_pinned_repos.py)
+vendor-pins/
+
+# Python bytecode & virtualenvs
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.venv/
+
+# Live DigitalOcean fleet state (archived campaigns belong under results/<campaign-id>/metadata/)
+deploy/state/fleet-*.json
+deploy/state/current_campaign.txt
+deploy/state/audit.jsonl
+
+# Ephemeral local scratch & editor files
+.DS_Store
+*.swp
+*.swo
+*~
+.env
+*.local.env

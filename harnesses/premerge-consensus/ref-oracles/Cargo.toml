@@ -1,0 +1,11 @@
+[package]
+name = "premerge-ref-oracles"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Compile-time isolated clean-room reference oracles (tool-10):
+# ZERO dependencies on any zcash_* or zakura_* crate.
+[dependencies]
+blake2b_simd = "1.0"
+sha2 = "0.10"

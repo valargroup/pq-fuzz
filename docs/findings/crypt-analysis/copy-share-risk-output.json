@@ -1,0 +1,26 @@
+{
+  "model": "Bonsai expected FORS coverage",
+  "profiles": {
+    "high_volume": {
+      "bits_at_128_copies": 147.759651,
+      "bits_at_policy_budget": 163.522814,
+      "copies_at_or_below_160_bits": 28,
+      "copies_before_160_bit_crossing": 27,
+      "first_copy_over_policy_budget": 17,
+      "security_bits_at_crossing": 159.890391,
+      "security_bits_before_crossing": 160.13806,
+      "signatures_per_copy": 16777216
+    },
+    "regular": {
+      "bits_at_128_copies": 141.634911,
+      "bits_at_policy_budget": 162.761111,
+      "copies_at_or_below_160_bits": 23,
+      "copies_before_160_bit_crossing": 22,
+      "first_copy_over_policy_budget": 17,
+      "security_bits_at_crossing": 159.728871,
+      "security_bits_before_crossing": 160.112794,
+      "signatures_per_copy": 131072
+    }
+  },
+  "shares_per_policy_budget": 16
+}

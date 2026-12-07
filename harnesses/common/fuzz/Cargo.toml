@@ -1,0 +1,97 @@
+[package]
+name = "common-pq-fuzz"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+common-fuzz-support = { path = ".." }
+common-ref-oracles = { path = "../ref-oracles" }
+zcash_script = { package = "zakura-zcash-script", path = "../../../vendor-pins/common.tf-fuzz-pin/crates/zcash_script", features = ["std", "signature-validation"] }
+transparent = { package = "zakura-transparent", path = "../../../vendor-pins/common.tf-fuzz-pin/crates/zcash_transparent", features = ["std", "wallet", "pczt", "transparent-inputs"] }
+zcash_primitives = { package = "zakura-primitives", path = "../../../vendor-pins/common.tf-fuzz-pin/crates/zcash_primitives", default-features = false, features = ["backend-halo2", "std", "pczt", "transparent-inputs", "wallet"] }
+zcash_protocol = { package = "zakura-protocol", path = "../../../vendor-pins/common.tf-fuzz-pin/crates/zcash_protocol", features = ["local-consensus"] }
+zcash_address = { package = "zakura-address", path = "../../../vendor-pins/common.tf-fuzz-pin/crates/zcash_address", features = ["std", "test-dependencies"] }
+zpq-blake2-160 = { version = "0.3.0", default-features = false, features = ["sign", "std"] }
+sha2 = "0.10"
+hex = "0.4"
+
+[profile.release]
+debug = 1
+opt-level = 3
+
+[[bin]]
+name = "pq_script_eval"
+path = "fuzz_targets/pq_script_eval.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pq_vs_legacy"
+path = "fuzz_targets/pq_vs_legacy.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pq_model"
+path = "fuzz_targets/pq_model.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pq_spending_input_scan"
+path = "fuzz_targets/pq_spending_input_scan.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pq_context_framing"
+path = "fuzz_targets/pq_context_framing.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "v7_tx_roundtrip"
+path = "fuzz_targets/v7_tx_roundtrip.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "v7_pq_sighash_diff"
+path = "fuzz_targets/v7_pq_sighash_diff.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "unified_address_pq"
+path = "fuzz_targets/unified_address_pq.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ufvk_uivk_decode"
+path = "fuzz_targets/ufvk_uivk_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pczt_pq_roles"
+path = "fuzz_targets/pczt_pq_roles.rs"
+test = false
+doc = false
+bench = false

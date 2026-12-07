@@ -1,0 +1,82 @@
+[package]
+name = "zips45-pczt-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+description = "Target #32 (pczt_hostile_host_signer): adversarial hostile-host fuzzer covering valargroup/zips#45 transaction-1..11 against real common#828 and wallet-libraries#465"
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+blake2b_simd = "1"
+hex = "0.4"
+libc = "0.2"
+libfuzzer-sys = "0.4"
+orchard = { package = "zakura-orchard", path = "../../vendor-pins/common.tf-zips45-signer/crates/orchard", features = ["backend-halo2", "wallet", "zip32-addresses"] }
+pczt = { package = "zakura-pczt", path = "../../vendor-pins/wallet-libraries.tf-zips45-signer/librustzcash/pczt", features = ["std", "v3", "orchard", "transparent", "signer", "spend-finalizer", "tx-extractor"] }
+postcard = { version = "1", default-features = false, features = ["alloc"] }
+rand = { version = "0.10", default-features = false, features = ["std_rng"] }
+rusqlite = { version = "0.37", features = ["bundled", "backup", "array"] }
+sapling = { package = "zakura-sapling-crypto", path = "../../vendor-pins/common.tf-zips45-signer/crates/sapling-crypto", features = ["test-dependencies"] }
+secp256k1 = { version = "0.33", default-features = false, features = ["alloc"] }
+secrecy = "0.8"
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+transparent = { package = "zakura-transparent", path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_transparent", features = ["std", "wallet", "pczt", "transparent-inputs"] }
+uuid = "1"
+zakura-pq-keys = { path = "../../vendor-pins/wallet-libraries.tf-zips45-signer/zakura/pq-keys", features = ["test-dependencies"] }
+zcash_address = { package = "zakura-address", path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_address", features = ["std"] }
+zcash_client_backend = { package = "zakura-client-backend", path = "../../vendor-pins/wallet-libraries.tf-zips45-signer/librustzcash/zcash_client_backend", features = ["orchard", "transparent-inputs", "test-dependencies"] }
+zcash_client_sqlite = { package = "zakura-client-sqlite", path = "../../vendor-pins/wallet-libraries.tf-zips45-signer/librustzcash/zcash_client_sqlite", features = ["orchard", "transparent-inputs", "test-dependencies"] }
+zcash_keys = { package = "zakura-keys", path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_keys", features = ["std", "sapling", "orchard", "zip32-addresses", "transparent-inputs"] }
+zcash_primitives = { package = "zakura-primitives", path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_primitives", default-features = false, features = ["std", "circuits", "wallet", "pczt", "transparent-inputs", "backend-halo2"] }
+zcash_protocol = { package = "zakura-protocol", path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_protocol", features = ["local-consensus"] }
+zcash_script = { package = "zakura-zcash-script", path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_script", features = ["std", "signature-validation"] }
+zip32 = { version = "0.2", default-features = false }
+zpq-sha2-160 = { version = "0.2.0", default-features = false, features = ["sign", "std"] }
+
+# Unify wallet-libraries.tf-zips45-signer's Common #828 git pin (1870a217df) cleanly
+# onto the local relative common.tf-zips45-signer@675518a5f worktree (diff is test-only).
+[patch."https://github.com/zakura-core/common.git"]
+zakura-address = { path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_address" }
+zakura-bellman = { path = "../../vendor-pins/common.tf-zips45-signer/crates/bellman" }
+zakura-bls12-381 = { path = "../../vendor-pins/common.tf-zips45-signer/crates/bls12_381" }
+zakura-equihash = { path = "../../vendor-pins/common.tf-zips45-signer/crates/equihash" }
+zakura-halo2-gadgets = { path = "../../vendor-pins/common.tf-zips45-signer/crates/halo2_gadgets" }
+zakura-halo2-poseidon = { path = "../../vendor-pins/common.tf-zips45-signer/crates/halo2_poseidon" }
+zakura-halo2-proofs = { path = "../../vendor-pins/common.tf-zips45-signer/crates/halo2_proofs" }
+zakura-jubjub = { path = "../../vendor-pins/common.tf-zips45-signer/crates/jubjub" }
+zakura-keys = { path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_keys" }
+zakura-note-encryption = { path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_note_encryption" }
+zakura-orchard = { path = "../../vendor-pins/common.tf-zips45-signer/crates/orchard" }
+zakura-orchard-legacy = { path = "../../vendor-pins/common.tf-zips45-signer/crates/orchard-legacy" }
+zakura-pairing = { path = "../../vendor-pins/common.tf-zips45-signer/crates/pairing" }
+zakura-pasta-curves = { path = "../../vendor-pins/common.tf-zips45-signer/crates/pasta_curves" }
+zakura-primitives = { path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_primitives" }
+zakura-protocol = { path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_protocol" }
+zakura-reddsa = { path = "../../vendor-pins/common.tf-zips45-signer/crates/reddsa" }
+zakura-redjubjub = { path = "../../vendor-pins/common.tf-zips45-signer/crates/redjubjub" }
+zakura-sapling-crypto = { path = "../../vendor-pins/common.tf-zips45-signer/crates/sapling-crypto" }
+zakura-sinsemilla = { path = "../../vendor-pins/common.tf-zips45-signer/crates/sinsemilla" }
+zakura-transparent = { path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_transparent" }
+zakura-zcash-script = { path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_script" }
+zakura-zip321 = { path = "../../vendor-pins/common.tf-zips45-signer/crates/zip321" }
+
+[[bin]]
+name = "pczt_hostile_host_signer"
+path = "fuzz_targets/pczt_hostile_host_signer.rs"
+test = false
+doc = false
+bench = false
+
+[profile.dev.package.zpq-sha2-160]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.blake2b_simd]
+opt-level = 3

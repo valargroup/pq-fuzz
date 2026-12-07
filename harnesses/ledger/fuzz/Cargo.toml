@@ -1,0 +1,27 @@
+[package]
+name = "bonsai-ledger-local-fuzz"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+bonsai-ledger-fuzz-support = { path = ".." }
+bonsai-fuzz-support = { path = "../../bonsai" }
+zpq-blake2-160 = { path = "../../../vendor-pins/bonsai.tf-pin", default-features = false, features = ["sign", "std"] }
+
+[profile.release]
+opt-level = 3
+debug = 1
+
+[[bin]]
+name = "apdu_state_machine"
+path = "fuzz_targets/apdu_state_machine.rs"
+test = false
+doc = false
+bench = false

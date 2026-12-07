@@ -1,0 +1,30 @@
+{
+  "profile": "custody",
+  "semantic_oracle_only": true,
+  "public_source_schedules": 81760,
+  "distinct_source_roots": 81760,
+  "duplicate_source_roots": 0,
+  "public_middle_leaf_bytes": 5120,
+  "public_source_top_wots_bytes": 0,
+  "position_screening_start_calls": 11371,
+  "top_leaf": 18475,
+  "public_base_iteration": 1578,
+  "source_iterations": [4585, 5255],
+  "target_iteration": 11370,
+  "verifier_compatible_targets": 80320,
+  "one_source_targets": 0,
+  "two_source_targets": 14,
+  "selected_target": {"kind":"H","height":1,"index":83,"bit":102},
+  "minimum_source_transcripts": 2,
+  "selected_sources": [
+    {"fault":{"kind":"H","height":5,"index":6,"bit":5},"iteration":4585},
+    {"fault":{"kind":"H","height":7,"index":0,"bit":92},"iteration":5255}
+  ],
+  "source_counter_probes": 340367914,
+  "selected_counter_probes": 4521,
+  "selected_replay_fault_attempts": 2,
+  "target_fault_attempts": 1,
+  "composition_faulted_operations": 3,
+  "forgery_verified": true,
+  "adapter_public_leaf_export_used": false
+}

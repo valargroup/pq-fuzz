@@ -1,0 +1,17 @@
+[package]
+name = "keystone-bonsai-wrap"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "keystone_bonsai_wrap"
+path = "../../../vendor-pins/keystone3-firmware.bf/rust/apps/zcash_bonsai/src/lib.rs"
+
+[dependencies]
+bonsai = { package = "zpq-sha2-160", version = "0.2.0", default-features = false, features = ["sign"] }
+zcash_address = { package = "zakura-address", path = "../../../vendor-pins/common.tf-fuzz-pin/crates/zcash_address", default-features = false }
+zcash_protocol = { package = "zakura-protocol", path = "../../../vendor-pins/common.tf-fuzz-pin/crates/zcash_protocol", default-features = false }
+sha2 = { version = "0.10.9", default-features = false }
+zip32 = { version = "0.2", default-features = false }
+zeroize = { version = "1.8", default-features = false }

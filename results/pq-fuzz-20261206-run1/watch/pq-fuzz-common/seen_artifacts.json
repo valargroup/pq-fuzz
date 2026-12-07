@@ -1,0 +1,806 @@
+{
+  "v7_tx_roundtrip/crash-00ae154553b32bd12b4a4058c918c5613931981b": {
+    "discovered_at": "2026-12-07T05:09:31Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-00b3c0ba5eb1d9c965cac4365b22cf18f06568e9": {
+    "discovered_at": "2026-12-07T06:20:01Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-00b8f2ec9a6b80531b36fcf35c31f55737150c92": {
+    "discovered_at": "2026-12-07T11:12:16Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-083b7306b8ea1989dd91964b44e6ab51fbacaf17": {
+    "discovered_at": "2026-12-07T06:03:26Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-08f5441294554bfc5adb53ecc6b3e7e5f19a179e": {
+    "discovered_at": "2026-12-07T07:53:51Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-0a9066d283ad5e2ad2732ba6a48ec92771a0c868": {
+    "discovered_at": "2026-12-07T02:24:16Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-0aeb6f5531edd707ab1e775a6b5db5e44d0c0b29": {
+    "discovered_at": "2026-12-07T02:53:31Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-0c4dfd2568d894cd01d1150b6934bd40530ceaf7": {
+    "discovered_at": "2026-12-07T10:06:26Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-0cbff37d701608c61a6c6d39581fd9fd834a2cc8": {
+    "discovered_at": "2026-12-07T01:48:56Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-0d02da6db0ca001f88d59bcb2465a3320d33e128": {
+    "discovered_at": "2026-12-07T03:28:11Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-0fc21fa523c55717855e8becb9cf2388b0e66ef9": {
+    "discovered_at": "2026-12-07T02:09:57Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-11b556aa92b599d57693f08c34f884704883c3d9": {
+    "discovered_at": "2026-12-07T04:35:56Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-167a55fea01ed23472baa1cb4b544e0cb69f94fc": {
+    "discovered_at": "2026-12-07T04:13:31Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-18b697191f7d02d712ac4e816718ee95cc26216d": {
+    "discovered_at": "2026-12-07T06:15:55Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-197978ef55711b5a4b1721fc3c3c37326b52ff56": {
+    "discovered_at": "2026-12-07T13:03:35Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-1bed29ea6c8258bfd30040a8d49fb8d413ce8c46": {
+    "discovered_at": "2026-12-07T06:20:02Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-1d846664392dab8fa9cfb064639f85f749136e91": {
+    "discovered_at": "2026-12-07T08:11:11Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-1f0ac779b4f619c1ef8c76396bfbd5635010c6bf": {
+    "discovered_at": "2026-12-07T09:40:36Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-1f8dc026c007bd8776c04969e3430de0132bc3bf": {
+    "discovered_at": "2026-12-07T07:10:31Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-1f905dcdab0e7537da75f2d8a509ef9354f35650": {
+    "discovered_at": "2026-12-07T07:20:16Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-2049f85d053f560bb8f00673782cfd35b4734088": {
+    "discovered_at": "2026-12-07T08:44:26Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-28393d89e2e33cb92f2a54de70c633d271761f74": {
+    "discovered_at": "2026-12-07T02:06:07Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-286691790ccf4107900e01465a5252e086984028": {
+    "discovered_at": "2026-12-07T07:59:16Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-28d66a2ba12c9e19ad7e32cfe53c66c63cd379bc": {
+    "discovered_at": "2026-12-07T06:20:02Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-2902a51478e8c70d2d20e21711a1860f462551d6": {
+    "discovered_at": "2026-12-07T13:07:47Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-29206f7384a9b9a4c3f13931d12490adb35131ce": {
+    "discovered_at": "2026-12-07T09:43:51Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-297154f17fc89f4860336d27239a0d0c57d0df62": {
+    "discovered_at": "2026-12-07T12:08:31Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-2d9015e0e6ae2de6846b2623b8c22efdef1f8ce6": {
+    "discovered_at": "2026-12-07T09:40:37Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-32e9a4e9a72182edcae37b373d24f7acb2e9bf52": {
+    "discovered_at": "2026-12-07T07:21:21Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-352c5cc5f6b9d48f23dbac14802e4e6063858681": {
+    "discovered_at": "2026-12-07T06:37:11Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-36763ae1c4fe7a9402a66eeca54cee2f7c31968e": {
+    "discovered_at": "2026-12-07T01:26:18Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-392fb4a09465b1b09262b25be279cf071259cdc2": {
+    "discovered_at": "2026-12-07T03:28:12Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-39f19f01a637d003b01884e5d6f20643e08a3831": {
+    "discovered_at": "2026-12-07T02:24:17Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-40f856daf4c418767b2100ea194b4678429a663e": {
+    "discovered_at": "2026-12-07T01:46:46Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-42234520bc8d8fc1aedc048d8fea43d67014b4c5": {
+    "discovered_at": "2026-12-07T01:54:11Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-43207027b2e4f65a2690f269d4992a3e72e0fca8": {
+    "discovered_at": "2026-12-07T05:16:01Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-433e8427725a8a48e9c1e1a551218179e7c94bf4": {
+    "discovered_at": "2026-12-07T14:25:41Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-446a364052a30a01ecbf7d9b351d7c02fe82fe66": {
+    "discovered_at": "2026-12-07T01:37:51Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-4707dd5d190ac84773b9bf0ebcf0ffe74b13dde0": {
+    "discovered_at": "2026-12-07T01:53:09Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-497d855f7990e98ecbb0d7c3e00be338d287e5f5": {
+    "discovered_at": "2026-12-07T03:47:36Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-49e6d6214528a9103b5abed6fb107f468f73f624": {
+    "discovered_at": "2026-12-07T04:01:36Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-4a6b4cafb7ce1af89a2cc54b7c56fc170e5812a4": {
+    "discovered_at": "2026-12-07T08:36:56Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-4ab904f81649a1629120f0b28922c42c5d9615ac": {
+    "discovered_at": "2026-12-07T03:03:16Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-4c8f8b5f8f6ae448fab790fe7b46f76003f54c54": {
+    "discovered_at": "2026-12-07T05:00:51Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-4fafd98729c31e8993ac84341633466d31fbd070": {
+    "discovered_at": "2026-12-07T06:39:21Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-54c4f2713bc47da7e4662602efa29b17f5db6d9a": {
+    "discovered_at": "2026-12-07T16:30:50Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-54fca029067c03337c1e5fb14f4a19a6e06b491d": {
+    "discovered_at": "2026-12-07T07:27:51Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-561c29d7133d715d03045fead15bab40faf8318d": {
+    "discovered_at": "2026-12-07T05:31:09Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-567e677695b152db32c1f4e5c07a3d7f64a86aee": {
+    "discovered_at": "2026-12-07T06:16:54Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-579a6bcceda892b63cc72e39bd333323c601485a": {
+    "discovered_at": "2026-12-07T13:47:51Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-580f1410e954722389e68c727224d3d684eddeaa": {
+    "discovered_at": "2026-12-07T10:02:10Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-60c90451f524bf3f92045f43c368b00aca7f8df4": {
+    "discovered_at": "2026-12-07T11:12:17Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-60f617e96e30d38e16c4f5703ea7e2bd5f526bc1": {
+    "discovered_at": "2026-12-07T16:56:31Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-6214b78bda517609728efc5604c68b1e18aa3049": {
+    "discovered_at": "2026-12-07T08:36:57Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-6278eebdbe2e78260b9f3e049b416c5a258dc90d": {
+    "discovered_at": "2026-12-07T03:19:31Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-64843992967c873fb384b3c3dc9fd099a507361b": {
+    "discovered_at": "2026-12-07T07:47:21Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-64a9c5ea717c4faaf7d059f68aa81a644599ef43": {
+    "discovered_at": "2026-12-07T04:32:41Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-67fa4213f54f0150bc49065d94ae44606419192c": {
+    "discovered_at": "2026-12-07T04:01:37Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-6e929b78994aacc43f481a90597f98c5ce7e7e03": {
+    "discovered_at": "2026-12-07T10:21:36Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-6f839c5075c513862762b503aeb0eb5b1fb20ae7": {
+    "discovered_at": "2026-12-07T07:46:16Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-70a661066775e9d1ca1e8abff21c6a98d7bb8d4f": {
+    "discovered_at": "2026-12-07T06:39:22Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-70bef9649b408885fa285678d610697397d99d47": {
+    "discovered_at": "2026-12-07T06:24:15Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-7221693a315997f62138a537eaddc70f515c2267": {
+    "discovered_at": "2026-12-07T01:51:04Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-7248e2c7b65e829439b0dfe8fc8b13733ee79e48": {
+    "discovered_at": "2026-12-07T02:19:56Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-75294176fec66a1539451779cb9c8de85842adc4": {
+    "discovered_at": "2026-12-07T05:43:01Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-76bd36734563824f1f89a085180cdd6409b51bfa": {
+    "discovered_at": "2026-12-07T09:00:41Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-774f5533c7776151c20461d6520b616e49651c97": {
+    "discovered_at": "2026-12-07T01:23:12Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-790cc8791e1209517f98d2d644af85d1cdd08711": {
+    "discovered_at": "2026-12-07T04:00:31Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-791a44b46bd715a9c392883ab34102a229981a9e": {
+    "discovered_at": "2026-12-07T04:09:11Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-798124c76390851cb9527674a71af49844785071": {
+    "discovered_at": "2026-12-07T01:54:12Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-7f7916094f4462d10e960d8f9302a8a78a64ada2": {
+    "discovered_at": "2026-12-07T04:57:36Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-81f7522c5f4c69399a8bf1c0eaa7e6d0b9fa0aee": {
+    "discovered_at": "2026-12-07T02:53:32Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-8419a8c597d74ebfd977aaee7aea98ef95e562f3": {
+    "discovered_at": "2026-12-07T11:05:46Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-858f96dd9e4eab0388fa5ab8ae14fbcec0aa0196": {
+    "discovered_at": "2026-12-07T16:21:06Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-86576abb62851dd374d1d6ad78612b9bf9f9a6a7": {
+    "discovered_at": "2026-12-07T01:43:11Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-8718354cd625bd9652778cb6faec84f3a6c7e130": {
+    "discovered_at": "2026-12-07T07:34:21Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-87b177982e4f191bd672a503e8b13912725a7a30": {
+    "discovered_at": "2026-12-07T01:38:56Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-8871d777c63723f196922dc45546d17facdf8976": {
+    "discovered_at": "2026-12-07T04:18:56Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-8dbaa5a2ae26515dbfa90d1591b69aaef7dd83f5": {
+    "discovered_at": "2026-12-07T03:40:01Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-90a8719a95a7e15ace8209b09482887a8e50b98b": {
+    "discovered_at": "2026-12-07T06:28:31Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-94207981fd60ae1b1ae899aab6870d55c7c4c467": {
+    "discovered_at": "2026-12-07T02:04:01Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-94cbd13fc20ff6f6a17f4dcb82a6b036d31a2511": {
+    "discovered_at": "2026-12-07T01:37:52Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-962486e0b9227d49d57ffe69bfaa526aa733c128": {
+    "discovered_at": "2026-12-07T08:53:06Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-9680da015ef65b8ad12f72540cb6f938e2c2c0d3": {
+    "discovered_at": "2026-12-07T06:49:06Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-971fdbb0af6634e9060eafde095dab73e8e9e95b": {
+    "discovered_at": "2026-12-07T07:34:22Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-9dcf9c90d460f630a7f52af7ceb0dd6f54996a79": {
+    "discovered_at": "2026-12-07T01:51:04Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-9e1b893c081da00074bff6d718df022f7f9d5772": {
+    "discovered_at": "2026-12-07T01:56:26Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-9e1f58bb00462ec06e95a20913aa96cb5050e342": {
+    "discovered_at": "2026-12-07T06:58:46Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-9eee64e65282c5139e805401269c7446185c4a5f": {
+    "discovered_at": "2026-12-07T06:49:07Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-9f39f80d01b7181d03b68ee644a0f911f8b67fde": {
+    "discovered_at": "2026-12-07T01:46:27Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-a28e4276f307c873bf1fcba8678bd5288e688779": {
+    "discovered_at": "2026-12-07T05:53:46Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-a7f16a5edff5c4849021f437377eed66b9d7e738": {
+    "discovered_at": "2026-12-07T07:05:08Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-a9f49bf0b948dc307bf041d3f60c0d53cc91f3b1": {
+    "discovered_at": "2026-12-07T14:07:21Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-abab8cc63c1421b573cbfe91b8f47b03b91f68a6": {
+    "discovered_at": "2026-12-07T09:59:01Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-ac5e7b56133b5e3b3cbe70b47a86b4945c9b1064": {
+    "discovered_at": "2026-12-07T09:28:41Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-afc726b9abd7000f399fc48807260583af181b20": {
+    "discovered_at": "2026-12-07T11:35:01Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-b52a70f9408a38f89590474ad0fb8741d06dcb61": {
+    "discovered_at": "2026-12-07T11:01:26Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-bbb20e48e7d77f631f70ef1c4b565b7ce28acb2d": {
+    "discovered_at": "2026-12-07T14:39:41Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-bcd3d8102afe74dcd566cb58dc641d2411e0f468": {
+    "discovered_at": "2026-12-07T06:22:11Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-be172f51bb5124c132a6c39801ba692f32181bbf": {
+    "discovered_at": "2026-12-07T06:32:51Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-bed934676edbb171850da7bb755aed168f9d6057": {
+    "discovered_at": "2026-12-07T06:31:46Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-c15bf1a16db1af403177501744fcd621c58e0425": {
+    "discovered_at": "2026-12-07T07:31:06Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-c2b9bc854220055c3fcf20446efba75eb7ec0d63": {
+    "discovered_at": "2026-12-07T02:08:14Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-c4b9f42203076aa21cb2649e196b3ba352b78102": {
+    "discovered_at": "2026-12-07T01:23:12Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-c9b1f0f39019e2c33aa3d229190b88db491caa49": {
+    "discovered_at": "2026-12-07T04:57:37Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-ca673e1728c816f75a738541e6788790c4c9e845": {
+    "discovered_at": "2026-12-07T01:46:27Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-ca8780077a8fac23fd3be7b6ea66d5b98de2a3cd": {
+    "discovered_at": "2026-12-07T09:40:37Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-cb86250c4bf390b825eb3efbe159418af06e6d97": {
+    "discovered_at": "2026-12-07T16:56:32Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-cc0f7893355c0f3235dbcb2c9e610270dc8f9145": {
+    "discovered_at": "2026-12-07T03:01:06Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-d2ab7ee9aa6f6a48a42f958e421d5507426c5cdd": {
+    "discovered_at": "2026-12-07T01:41:27Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-d433ecabe3c011965b740c4cbe377072345c3140": {
+    "discovered_at": "2026-12-07T12:16:06Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-da4a0a81767ee1af7b79553f856b7b63801bb6ce": {
+    "discovered_at": "2026-12-07T06:28:32Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-e19220f95669cf672b0dc388fc79dbcef15b6df0": {
+    "discovered_at": "2026-12-07T05:57:01Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-e22838df18f6166d6963f650535b85cd677990d0": {
+    "discovered_at": "2026-12-07T07:01:56Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-e3f988fdb0153d6256e937abf2035d666624c96c": {
+    "discovered_at": "2026-12-07T03:13:01Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-e41ee94abe0906eacc627d2c38df5f6e8b649a4e": {
+    "discovered_at": "2026-12-07T04:00:32Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-e52a59dccd86b416b7a70a3dfae57ed8f1cadee0": {
+    "discovered_at": "2026-12-07T05:32:11Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-e58344b70114458a7034eedd76aac6bf59616cf7": {
+    "discovered_at": "2026-12-07T11:35:02Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-e5cccf3a22036952c1d476aaa6b5215541840789": {
+    "discovered_at": "2026-12-07T10:25:56Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-e5ee974d00b0bd7873ceb94a0c82aaaf1e7b40ce": {
+    "discovered_at": "2026-12-07T13:43:31Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-e6c04d484bc1b8fec16609e6f60589a5e719f040": {
+    "discovered_at": "2026-12-07T06:21:06Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-e6fb713d8a3ce8200363d52c580616eb6b5ed9f9": {
+    "discovered_at": "2026-12-07T08:53:07Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-e7d8e5a20d77866ed37d36807b04a8f1c8b1c475": {
+    "discovered_at": "2026-12-07T08:18:41Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-e85f2e1ca3f1750445efad0ecea8f946562e3ed5": {
+    "discovered_at": "2026-12-07T01:38:57Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-ecfd6e3dbb6c9494b5ececcb1857e6d8d4ced047": {
+    "discovered_at": "2026-12-07T02:05:06Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-ef47ca33faa9cd81beedfdcf739a6401e1f9d02e": {
+    "discovered_at": "2026-12-07T05:57:02Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-f1bd03d5597068964c2ef7dbf5bfd801d62d23aa": {
+    "discovered_at": "2026-12-07T03:42:11Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-f23b8934b8757c1adc8866cba8b51c1068723f14": {
+    "discovered_at": "2026-12-07T04:13:32Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-f27d8cb5f99fe10f5a413d83404a131b827fa696": {
+    "discovered_at": "2026-12-07T09:17:56Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-f378ff32eb387ea4e59d43f236c084b245f62a85": {
+    "discovered_at": "2026-12-07T04:39:11Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-f5c837f5293f9cc99a8ef4fa0d0dcfd7da4f806b": {
+    "discovered_at": "2026-12-07T16:20:01Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-fb5ee4c948754cd2f084f36a9a56852640a62385": {
+    "discovered_at": "2026-12-07T17:57:06Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-fc0c33dc08f8c1c48dbc0c0704a4d6a2b0e148a7": {
+    "discovered_at": "2026-12-07T12:17:11Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  },
+  "v7_tx_roundtrip/crash-ffeb6e6819d2a34b582593cb6640b67a9e5755b9": {
+    "discovered_at": "2026-12-07T18:14:11Z",
+    "reproduced": true,
+    "signature": "bc493a180a0ff3fb",
+    "summary": "panic@fuzz_targets/v7_tx_roundtrip.rs:67:24: decoded tx must serialize: Custom { kind: InvalidInput, error: \"v6 Orchard bundles require orchard_v3 or ironwood_v3\" }"
+  }
+}

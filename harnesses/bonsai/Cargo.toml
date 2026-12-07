@@ -1,0 +1,23 @@
+[package]
+name = "bonsai-fuzz-support"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+zpq-blake2-160 = { path = "../../vendor-pins/bonsai.tf-pin", default-features = false, features = ["sign", "std", "trace"] }
+bonsai-crate-internals = { path = "crate-internals" }
+blake2b_simd = "1.0"
+blake2s_simd = "1.0"
+sha2 = "0.10.9"
+serde_json = "1.0"
+libc = "0.2"
+
+[profile.dev]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+debug = 1

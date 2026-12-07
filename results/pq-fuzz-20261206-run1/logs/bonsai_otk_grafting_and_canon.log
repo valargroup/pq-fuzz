@@ -1,0 +1,538 @@
+[2026-12-07T06:23:14Z] launching bonsai_otk_grafting_and_canon bin=/var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/bonsai_otk_grafting_and_canon fork=2 rss=2048MB leaks=1 soak_mode=companion
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 3292466402
+INFO: Loaded 1 modules   (16825 inline 8-bit counters): 16825 [0x65117d782a40, 0x65117d786bf9), 
+INFO: Loaded 1 PC tables (16825 PCs): 16825 [0x65117d786c00,0x65117d7c8790), 
+INFO: -fork=2: fuzzing in separate process(s)
+INFO: -fork=2: 0 seed inputs, starting to fuzz in /var/lib/pq-fuzz/scratch/bonsai_otk_grafting_and_canon/libFuzzerTemp.FuzzWithFork89898.dir
+#429: cov: 0 ft: 0 corp: 0 exec/s: 61 oom/timeout/crash: 0/0/0 time: 95s job: 1 dft_time: 0
+  NEW_FUNC: 0x65117d514f40 in <std::thread::local::LocalKey<core::cell::RefCell<core::option::Option<cand_blake2_040::fault::State>>>>::initialize_with::<<std::thread::local::LocalKey<core::cell::RefCell<core::option::Option<cand_blake2_040::fault::State>>>>::set::{closure#0}, ()> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/thread/local.rs:478
+  NEW_FUNC: 0x65117d51a120 in core::ptr::drop_glue::<alloc::vec::Vec<alloc::vec::Vec<[u8; 20]>>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x65117d51a8a0 in core::ptr::drop_glue::<alloc::raw_vec::RawVec<alloc::vec::Vec<[u8; 20]>>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x65117d51abc0 in core::ptr::drop_glue::<alloc::raw_vec::RawVec<(cand_blake2_040::fault::Site, u64)>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x65117d51b5a0 in core::ptr::drop_glue::<alloc::collections::btree::map::BTreeMap<([u8; 40], alloc::vec::Vec<u8>), [u8; 7812]>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x65117d51ba70 in core::ptr::drop_glue::<alloc::collections::btree::map::BTreeMap<([u8; 40], u32), k2_w1_clean_oracle::blake2_otk::ForsFrontier>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x65117d51c420 in core::ptr::drop_glue::<cand_blake2_040::sign::SigningKey> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x65117d51c590 in core::ptr::drop_glue::<cand_blake2_040::fault::State> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x65117d51ca00 in core::ptr::drop_glue::<k2_w1_clean_oracle::blake2_otk::OtkFrontierOracle> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x65117d5218f0 in __rustc::__rust_alloc /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:245
+  NEW_FUNC: 0x65117d521ba0 in __rustc::__rust_dealloc /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:245
+  NEW_FUNC: 0x65117d521c30 in __rustc::__rust_realloc /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:245
+  NEW_FUNC: 0x65117d5234a0 in bonsai_otk_grafting_and_canon::audit_error_zero_leak /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:406
+  NEW_FUNC: 0x65117d5256c0 in bonsai_otk_grafting_and_canon::to_hex /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:395
+  NEW_FUNC: 0x65117d529300 in <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Dying, ([u8; 40], u32), k2_w1_clean_oracle::blake2_otk::ForsFrontier, alloc::collections::btree::node::marker::LeafOrInternal>, alloc::collections::btree::node::marker::KV>>::drop_key_val /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/collections/btree/node.rs:1194
+  NEW_FUNC: 0x65117d52bb10 in <alloc::collections::btree::map::IntoIter<[u32; 18], alloc::collections::btree::set_val::SetValZST>>::dying_next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/collections/btree/map.rs:1932
+  NEW_FUNC: 0x65117d52cd40 in <alloc::collections::btree::map::IntoIter<cand_blake2_040::fault::Site, u64>>::dying_next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/collections/btree/map.rs:1932
+  NEW_FUNC: 0x65117d52df90 in <alloc::collections::btree::map::IntoIter<([u8; 40], alloc::vec::Vec<u8>), [u8; 7812]>>::dying_next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/collections/btree/map.rs:1932
+  NEW_FUNC: 0x65117d52f1e0 in <alloc::collections::btree::map::IntoIter<([u8; 40], usize, u32, u32), k2_w1_clean_oracle::blake2_otk::WotsFrontier>>::dying_next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/collections/btree/map.rs:1932
+  NEW_FUNC: 0x65117d530430 in <alloc::collections::btree::map::IntoIter<([u8; 40], u32), k2_w1_clean_oracle::blake2_otk::ForsFrontier>>::dying_next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/collections/btree/map.rs:1932
+  NEW_FUNC: 0x65117d531660 in <alloc::collections::btree::map::IntoIter<(usize, u32), [u8; 20]>>::dying_next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/collections/btree/map.rs:1932
+  NEW_FUNC: 0x65117d5328b0 in bonsai_otk_grafting_and_canon::_::__libfuzzer_sys_run /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs:293
+  NEW_FUNC: 0x65117d54c980 in <bonsai_otk_grafting_and_canon::WatchAlloc as core::alloc::global::GlobalAlloc>::dealloc /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:187
+  NEW_FUNC: 0x65117d550170 in <&u8 as core::fmt::LowerHex>::fmt /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/fmt/mod.rs:2872
+  NEW_FUNC: 0x65117d550d50 in <alloc::string::String as core::fmt::Write>::write_char /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/string.rs:3374
+  NEW_FUNC: 0x65117d551480 in <alloc::string::String as core::fmt::Write>::write_str /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/string.rs:3368
+  NEW_FUNC: 0x65117d551840 in <alloc::vec::Vec<(cand_blake2_040::fault::Site, u64)> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<(cand_blake2_040::fault::Site, u64), alloc::collections::btree::map::IntoIter<cand_blake2_040::fault::Site, u64>>>::from_iter /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/vec/spec_from_iter_nested.rs:50
+  NEW_FUNC: 0x65117d551db0 in <cand_blake2_040::sign::SignError as core::fmt::Debug>::fmt /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:66
+  NEW_FUNC: 0x65117d5556f0 in <&str as core::str::pattern::Pattern>::is_contained_in /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/str/pattern.rs:989
+  NEW_FUNC: 0x65117d559880 in rust_fuzzer_test_input /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs:261
+  NEW_FUNC: 0x65117d55a0c0 in LLVMFuzzerTestOneInput /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs:59
+  NEW_FUNC: 0x65117d55a335 in <std::sync::once_lock::OnceLock<core::option::Option<alloc::string::String>>>::initialize::<<std::sync::once_lock::OnceLock<core::option::Option<alloc::string::String>>>::get_or_init<libfuzzer_sys::rust_libfuzzer_debug_path::{closure#0}>::{closure#0}, !> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/sync/once_lock.rs:533
+  NEW_FUNC: 0x65117d55aa10 in std::panicking::catch_unwind::do_call::<libfuzzer_sys::test_input_wrap::{closure#0}, i32> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/panicking.rs:572
+  NEW_FUNC: 0x65117d55abe0 in <std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<core::option::Option<alloc::string::String>>>::initialize<<std::sync::once_lock::OnceLock<core::option::Option<alloc::string::String>>>::get_or_init<libfuzzer_sys::rust_libfuzzer_debug_path::{closure#0}>::{closure#0}, !>::{closure#0}>::{closure#0} /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/sync/once.rs:226
+  NEW_FUNC: 0x65117d55b450 in libfuzzer_sys::rust_libfuzzer_debug_path /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs:76
+  NEW_FUNC: 0x65117d55b710 in __rust_try libfuzzer_sys.4a8f4b266142c29c-cgu.0
+  NEW_FUNC: 0x65117d6815c4 in <std::sync::once_lock::OnceLock<bool>>::initialize::<<std::sync::once_lock::OnceLock<bool>>::get_or_init<k2_w1_fuzz_support::trace_enabled::{closure#0}>::{closure#0}, !> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/sync/once_lock.rs:533
+  NEW_FUNC: 0x65117d68180c in <std::sync::once_lock::OnceLock<bool>>::initialize::<<std::sync::once_lock::OnceLock<bool>>::get_or_init<k2_w1_fuzz_support::defer_known_bugs::{closure#0}>::{closure#0}, !> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/sync/once_lock.rs:533
+  NEW_FUNC: 0x65117d68a500 in <std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<bool>>::initialize<<std::sync::once_lock::OnceLock<bool>>::get_or_init<k2_w1_fuzz_support::trace_enabled::{closure#0}>::{closure#0}, !>::{closure#0}>::{closure#0} /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/sync/once.rs:226
+  NEW_FUNC: 0x65117d68ade0 in <std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<bool>>::initialize<<std::sync::once_lock::OnceLock<bool>>::get_or_init<k2_w1_fuzz_support::defer_known_bugs::{closure#0}>::{closure#0}, !>::{closure#0}>::{closure#0} /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/std/src/sync/once.rs:226
+  NEW_FUNC: 0x65117d68c110 in k2_w1_fuzz_support::trace_enabled /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/src/lib.rs:42
+  NEW_FUNC: 0x65117d68c170 in k2_w1_fuzz_support::defer_known_bugs /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/src/lib.rs:31
+  NEW_FUNC: 0x65117d68c740 in k2_w1_fuzz_support::blake2_040_custody_key /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/src/lib.rs:143
+  NEW_FUNC: 0x65117d6914c0 in <alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Owned, (usize, u32), [u8; 20], alloc::collections::btree::node::marker::Internal>>::from_new_internal::<alloc::alloc::Global> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/collections/btree/node.rs:244
+  NEW_FUNC: 0x65117d692210 in <alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut, ([u8; 40], usize, u32, u32), k2_w1_clean_oracle::blake2_otk::WotsFrontier, alloc::collections::btree::node::marker::LeafOrInternal>>::search_tree::<([u8; 40], usize, u32, u32)> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/collections/btree/search.rs:49
+  NEW_FUNC: 0x65117d693630 in core::ptr::drop_glue::<([u8; 40], alloc::vec::Vec<u8>)> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x65117d693ca0 in k2_w1_clean_oracle::address /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/clean-oracle/src/lib.rs:194
+  NEW_FUNC: 0x65117d693f60 in <k2_w1_clean_oracle::blake2_otk::WotsFrontier>::frontier_sum /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/clean-oracle/src/blake2_otk.rs:318
+  NEW_FUNC: 0x65117d696cd0 in <k2_w1_clean_oracle::blake2_otk::OtkFrontierOracle>::observe_inner /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/clean-oracle/src/blake2_otk.rs:432
+  NEW_FUNC: 0x65117d6a6b60 in <k2_w1_clean_oracle::blake2_otk::OtkFrontierOracle>::observe_strict /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/clean-oracle/src/blake2_otk.rs:411
+  NEW_FUNC: 0x65117d6a6be0 in <alloc::collections::btree::map::BTreeMap<[u32; 18], alloc::collections::btree::set_val::SetValZST>>::insert /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/collections/btree/map.rs:1045
+  NEW_FUNC: 0x65117d6aaed0 in <alloc::collections::btree::map::BTreeMap<(usize, u32), [u8; 20]>>::insert /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/collections/btree/map.rs:1045
+  NEW_FUNC: 0x65117d6aff40 in k2_w1_clean_oracle::blake2_otk::b2_wots_digits /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/clean-oracle/src/blake2_otk.rs:73
+  NEW_FUNC: 0x65117d6b08c0 in k2_w1_clean_oracle::blake2_otk::b2_message_digest /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/clean-oracle/src/blake2_otk.rs:50
+  NEW_FUNC: 0x65117d6b13f0 in k2_w1_clean_oracle::blake2_otk::parse_b2_signature /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/clean-oracle/src/blake2_otk.rs:161
+  NEW_FUNC: 0x65117d6b9440 in k2_w1_clean_oracle::blake2_otk::b2_first_noncanonical_layer /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/clean-oracle/src/blake2_otk.rs:271
+  NEW_FUNC: 0x65117d6c0a10 in k2_w1_clean_oracle::blake2_otk::b2_hash_f /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/clean-oracle/src/blake2_otk.rs:24
+  NEW_FUNC: 0x65117d6c0f20 in k2_w1_clean_oracle::blake2_otk::b2_hash_t /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/clean-oracle/src/blake2_otk.rs:36
+  NEW_FUNC: 0x65117d6c1de0 in <digest::core_api::wrapper::CoreWrapper<digest::core_api::ct_variable::CtVariableCoreWrapper<blake2::Blake2bVarCore, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>>> as digest::Update>::update /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/digest-0.10.7/src/core_api/wrapper.rs:148
+  NEW_FUNC: 0x65117d6c2300 in <digest::core_api::wrapper::CoreWrapper<digest::core_api::ct_variable::CtVariableCoreWrapper<blake2::Blake2sVarCore, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>>> as digest::Update>::update /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/digest-0.10.7/src/core_api/wrapper.rs:148
+  NEW_FUNC: 0x65117d6c3c90 in <cand_blake2_040::sign::SigningKey>::sign_choosing::<cand_blake2_040::sign::honest_counter> /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:470
+  NEW_FUNC: 0x65117d6c8db0 in <alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Owned, cand_blake2_040::fault::Site, u64, alloc::collections::btree::node::marker::Internal>>::from_new_internal::<alloc::alloc::Global> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/collections/btree/node.rs:244
+  NEW_FUNC: 0x65117d6c9b00 in <alloc::vec::Vec<u8>>::extend_trusted::<core::array::iter::IntoIter<u8, 20>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/vec/mod.rs:4124
+  NEW_FUNC: 0x65117d6ca430 in cand_blake2_040::fault::tap::<[u8; 20]> /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/fault.rs:147
+  NEW_FUNC: 0x65117d6ccd40 in cand_blake2_040::fault::tap::<bool> /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/fault.rs:147
+  NEW_FUNC: 0x65117d6d2800 in core::ptr::drop_glue::<zeroize::Zeroizing<alloc::vec::Vec<u8>>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x65117d6d3490 in core::ptr::drop_glue::<core::option::Option<cand_blake2_040::fault::State>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x65117d6d4050 in core::ptr::drop_glue::<alloc::vec::Vec<alloc::vec::Vec<[u8; 20]>>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x65117d6d9e00 in <cand_blake2_040::sign::SigningKey>::leaves::{closure#0} /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:699
+  NEW_FUNC: 0x65117d6dd040 in <cand_blake2_040::hash::Position>::address /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/hash_body.rs:53
+  NEW_FUNC: 0x65117d6dd300 in <cand_blake2_040::sign::SigningKey>::fuzz_sign_once /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/sign.rs:74
+  NEW_FUNC: 0x65117d6dda40 in <cand_blake2_040::sign::SigningKey>::fuzz_corrupt_field /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/sign.rs:188
+  NEW_FUNC: 0x65117d6df8d0 in <cand_blake2_040::sign::SigningKey>::fuzz_clone_for_mutation /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/sign.rs:80
+  NEW_FUNC: 0x65117d6e0660 in <cand_blake2_040::sign::SigningKey>::fuzz_sign_checked_midsign /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/sign.rs:241
+  NEW_FUNC: 0x65117d6e2d40 in <cand_blake2_040::wots::DigitSearch>::try_counter /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/../../../../../../../../bonsai.tf-zips45-checked/src/wots.rs:67
+  NEW_FUNC: 0x65117d6e90a0 in <cand_blake2_040::sign::SigningKey>::randomizer /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:522
+  NEW_FUNC: 0x65117d6eb9f0 in <cand_blake2_040::sign::SigningKey>::material_digest /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:409
+  NEW_FUNC: 0x65117d6ec220 in <cand_blake2_040::sign::SigningKey>::check_key_material /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:421
+  NEW_FUNC: 0x65117d6ec3e0 in <cand_blake2_040::sign::SigningKey>::sign /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:345
+  NEW_FUNC: 0x65117d6ed8a0 in <cand_blake2_040::sign::SigningKey>::tree /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:663
+  NEW_FUNC: 0x65117d6f07e0 in <cand_blake2_040::sign::SigningKey>::fors_sign /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:544
+  NEW_FUNC: 0x65117d6f3030 in <alloc::collections::btree::map::entry::Entry<cand_blake2_040::fault::Site, u64>>::or_default /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/collections/btree/map/entry.rs:363
+  NEW_FUNC: 0x65117d6f58c0 in <alloc::raw_vec::RawVec<[u8; 20]>>::grow_one /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/raw_vec/mod.rs:186
+  NEW_FUNC: 0x65117d6f5a50 in <alloc::raw_vec::RawVec<alloc::vec::Vec<[u8; 20]>>>::grow_one /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/raw_vec/mod.rs:186
+  NEW_FUNC: 0x65117d6f5d80 in <alloc::raw_vec::RawVecInner>::finish_grow /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/raw_vec/mod.rs:544
+  NEW_FUNC: 0x65117d6f6390 in <cand_blake2_040::hash::Hashes>::f /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/hash_body.rs:100
+  NEW_FUNC: 0x65117d6f6a30 in <cand_blake2_040::hash::Hashes>::t /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/hash_body.rs:127
+  NEW_FUNC: 0x65117d6f71d0 in <cand_blake2_040::hash::Hashes>::new /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/hash_body.rs:83
+  NEW_FUNC: 0x65117d6f75b0 in <cand_blake2_040::backend::KeyedBlake2b>::new /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/backend_body.rs:21
+  NEW_FUNC: 0x65117d6f7af0 in <cand_blake2_040::backend::KeyedBlake2b>::update /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/backend_body.rs:37
+  NEW_FUNC: 0x65117d6f8010 in <cand_blake2_040::backend::KeyedBlake2b>::finalize /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/backend_body.rs:43
+  NEW_FUNC: 0x65117d6f8460 in <alloc::collections::btree::map::BTreeMap<cand_blake2_040::fault::Site, u64>>::entry /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/collections/btree/map.rs:1501
+  NEW_FUNC: 0x65117d6f9940 in <alloc::collections::btree::map::IntoIter<cand_blake2_040::fault::Site, u64>>::dying_next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/collections/btree/map.rs:1932
+  NEW_FUNC: 0x65117d6fabb0 in cand_blake2_040::fors::public_key_from_signature /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/../../../../../../../../bonsai.tf-zips45-checked/src/fors.rs:6
+  NEW_FUNC: 0x65117d6fba10 in cand_blake2_040::hash::message_digest /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/hash_body.rs:199
+  NEW_FUNC: 0x65117d6fe380 in cand_blake2_040::sign::check_signature_for_release /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:109
+  NEW_FUNC: 0x65117d6febc0 in cand_blake2_040::wots::public_key_from_digits /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/../../../../../../../../bonsai.tf-zips45-checked/src/wots.rs:150
+  NEW_FUNC: 0x65117d700070 in cand_blake2_040::wots::digits /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/../../../../../../../../bonsai.tf-zips45-checked/src/wots.rs:18
+  NEW_FUNC: 0x65117d7009e0 in cand_blake2_040::verify::verify /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/../../../../../../../../bonsai.tf-zips45-checked/src/verify.rs:13
+  NEW_FUNC: 0x65117d702280 in cand_blake2_040::canonical::is_canonical /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/../../../../../../../../bonsai.tf-zips45-checked/src/canonical.rs:20
+  NEW_FUNC: 0x65117d702350 in cand_blake2_040::canonical::smallest_counters /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/../../../../../../../../bonsai.tf-zips45-checked/src/canonical.rs:32
+  NEW_FUNC: 0x65117d704630 in <cand_blake2_040::sign::SigningKey as core::ops::drop::Drop>::drop /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:767
+  NEW_FUNC: 0x65117d705780 in <cand_blake2_040::fault::ResetGuard as core::ops::drop::Drop>::drop /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/fault.rs:211
+  NEW_FUNC: 0x65117d705b30 in <digest::core_api::wrapper::CoreWrapper<digest::core_api::ct_variable::CtVariableCoreWrapper<blake2::Blake2bVarCore, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>>> as digest::Update>::update /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/digest-0.10.7/src/core_api/wrapper.rs:148
+  NEW_FUNC: 0x65117d706050 in <digest::core_api::wrapper::CoreWrapper<digest::core_api::ct_variable::CtVariableCoreWrapper<blake2::Blake2sVarCore, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>>> as digest::Update>::update /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/digest-0.10.7/src/core_api/wrapper.rs:148
+  NEW_FUNC: 0x65117d706700 in <cand_blake2_040::sign::SignError as core::fmt::Display>::fmt /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:89
+  NEW_FUNC: 0x65117d707ad0 in <blake2::Blake2bVarCore>::new_with_params /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/blake2-0.10.6/src/macros.rs:27
+  NEW_FUNC: 0x65117d708210 in <blake2::Blake2bVarCore>::finalize_with_flag /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/blake2-0.10.6/src/macros.rs:96
+  NEW_FUNC: 0x65117d7082f0 in <blake2::Blake2bVarCore>::compress /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/blake2-0.10.6/src/macros.rs:107
+  NEW_FUNC: 0x65117d70b490 in <blake2::Blake2sVarCore>::new_with_params /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/blake2-0.10.6/src/macros.rs:27
+  NEW_FUNC: 0x65117d70bc30 in <blake2::Blake2sVarCore>::finalize_with_flag /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/blake2-0.10.6/src/macros.rs:96
+  NEW_FUNC: 0x65117d70bd10 in <blake2::Blake2sVarCore>::compress /home/fuzz/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/blake2-0.10.6/src/macros.rs:107
+#872: cov: 1616 ft: 1616 corp: 1 exec/s: 31 oom/timeout/crash: 0/0/0 time: 172s job: 2 dft_time: 0
+  NEW_FUNC: 0x65117d50e410 in bonsai_otk_grafting_and_canon::watch_alloc::<core::result::Result<[u8; 7812], cand_blake2_040::sign::SignError>, bonsai_otk_grafting_and_canon::_::__libfuzzer_sys_run::{closure#21}> /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:264
+  NEW_FUNC: 0x65117d5296b0 in <bonsai_otk_grafting_and_canon::WatchTargets>::set_secrets /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:127
+  NEW_FUNC: 0x65117d529b10 in <bonsai_otk_grafting_and_canon::WatchTargets>::from_entry_and_sig /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:103
+  NEW_FUNC: 0x65117d68c9e0 in k2_w1_fuzz_support::blake2_040_regular_pool /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/src/lib.rs:101
+#874: cov: 1746 ft: 2377 corp: 3 exec/s: 0 oom/timeout/crash: 0/0/0 time: 247s job: 3 dft_time: 0
+#877: cov: 1746 ft: 2377 corp: 3 exec/s: 0 oom/timeout/crash: 0/0/0 time: 338s job: 4 dft_time: 0
+#880: cov: 1746 ft: 2377 corp: 3 exec/s: 0 oom/timeout/crash: 0/0/0 time: 338s job: 5 dft_time: 0
+#883: cov: 1746 ft: 2377 corp: 3 exec/s: 0 oom/timeout/crash: 0/0/0 time: 442s job: 6 dft_time: 0
+#886: cov: 1746 ft: 2377 corp: 3 exec/s: 0 oom/timeout/crash: 0/0/0 time: 445s job: 7 dft_time: 0
+#890: cov: 1746 ft: 2377 corp: 3 exec/s: 0 oom/timeout/crash: 0/0/0 time: 519s job: 9 dft_time: 0
+#893: cov: 1746 ft: 2383 corp: 4 exec/s: 0 oom/timeout/crash: 0/0/0 time: 595s job: 8 dft_time: 0
+#896: cov: 1746 ft: 2383 corp: 4 exec/s: 0 oom/timeout/crash: 0/0/0 time: 661s job: 11 dft_time: 0
+#899: cov: 1746 ft: 2383 corp: 4 exec/s: 0 oom/timeout/crash: 0/0/0 time: 670s job: 10 dft_time: 0
+#903: cov: 1746 ft: 2383 corp: 4 exec/s: 0 oom/timeout/crash: 0/0/0 time: 759s job: 12 dft_time: 0
+#912: cov: 1750 ft: 2453 corp: 5 exec/s: 0 oom/timeout/crash: 0/0/0 time: 834s job: 13 dft_time: 0
+  NEW_FUNC: 0x65117d5160f0 in cand_blake2_040::fault::tap::<[u8; 20]> /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/fault.rs:147
+  NEW_FUNC: 0x65117d51f910 in core::iter::traits::iterator::Iterator::find_map::check::<u32, ([u8; 4], [u32; 5]), <cand_blake2_040::sign::SigningKey>::wots_sign<<cand_blake2_040::sign::SigningKey>::sign_choosing<bonsai_otk_grafting_and_canon::_::__libfuzzer_sys_run::{closure#17}>::{closure#0}>::{closure#0}>::{closure#0} /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/iter/traits/iterator.rs:2998
+  NEW_FUNC: 0x65117d6a6ba0 in <k2_w1_clean_oracle::blake2_otk::OtkFrontierOracle>::observe_frontier_only /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/clean-oracle/src/blake2_otk.rs:423
+  NEW_FUNC: 0x65117d6b05e0 in k2_w1_clean_oracle::blake2_otk::b2_is_canonical /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/clean-oracle/src/blake2_otk.rs:292
+  NEW_FUNC: 0x65117d6c14f0 in k2_w1_clean_oracle::blake2_otk::b2_verify /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/clean-oracle/src/blake2_otk.rs:265
+  NEW_FUNC: 0x65117d6df450 in <cand_blake2_040::sign::SigningKey>::fuzz_check_release_pair /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/sign.rs:111
+  NEW_FUNC: 0x65117d6e3a20 in <cand_blake2_040::wots::DigitSearch>::new /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/../../../../../../../../bonsai.tf-zips45-checked/src/wots.rs:63
+  NEW_FUNC: 0x65117d6e3f70 in <cand_blake2_040::trace::Stopwatch>::lap /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/../../../../../../../../bonsai.tf-zips45-checked/src/trace.rs:195
+  NEW_FUNC: 0x65117d6ead70 in <cand_blake2_040::sign::SigningKey>::secret_chain /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:611
+  NEW_FUNC: 0x65117d6fc960 in cand_blake2_040::sign::sibling_path /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:799
+  NEW_FUNC: 0x65117d6fd490 in cand_blake2_040::sign::fuzz_to_signature /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/sign.rs:28
+  NEW_FUNC: 0x65117d6fe420 in cand_blake2_040::sign::counters /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:744
+  NEW_FUNC: 0x65117d6fe960 in cand_blake2_040::wots::digits_from_words /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/../../../../../../../../bonsai.tf-zips45-checked/src/wots.rs:110
+#915: cov: 1952 ft: 3174 corp: 11 exec/s: 0 oom/timeout/crash: 0/0/0 time: 907s job: 14 dft_time: 0
+#925: cov: 1952 ft: 3174 corp: 11 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1008s job: 15 dft_time: 0
+#930: cov: 1954 ft: 3311 corp: 14 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1081s job: 16 dft_time: 0
+#935: cov: 1961 ft: 3326 corp: 15 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1178s job: 17 dft_time: 0
+#949: cov: 1961 ft: 3326 corp: 15 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1263s job: 18 dft_time: 0
+#965: cov: 1961 ft: 3361 corp: 16 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1336s job: 19 dft_time: 0
+#970: cov: 1966 ft: 3414 corp: 17 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1443s job: 20 dft_time: 0
+#975: cov: 1966 ft: 3414 corp: 17 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1523s job: 21 dft_time: 0
+#981: cov: 1966 ft: 3414 corp: 17 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1548s job: 22 dft_time: 0
+#986: cov: 1973 ft: 3770 corp: 18 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1626s job: 23 dft_time: 0
+#991: cov: 1973 ft: 3770 corp: 18 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1710s job: 25 dft_time: 0
+#1000: cov: 1973 ft: 3770 corp: 18 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1716s job: 24 dft_time: 0
+  NEW_FUNC: 0x65117d511030 in bonsai_otk_grafting_and_canon::watch_alloc::<core::result::Result<[u8; 7812], cand_blake2_040::sign::SignError>, bonsai_otk_grafting_and_canon::_::__libfuzzer_sys_run::{closure#28}> /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:264
+#1016: cov: 1990 ft: 4007 corp: 22 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1823s job: 26 dft_time: 0
+#1023: cov: 2011 ft: 4125 corp: 23 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1911s job: 27 dft_time: 0
+==104763== ERROR: libFuzzer: deadly signal
+#1030: cov: 2011 ft: 4125 corp: 23 exec/s: 0 oom/timeout/crash: 0/0/1 time: 1980s job: 28 dft_time: 0
+#1036: cov: 2011 ft: 4132 corp: 24 exec/s: 0 oom/timeout/crash: 0/0/1 time: 2052s job: 29 dft_time: 0
+#1056: cov: 2011 ft: 4132 corp: 24 exec/s: 0 oom/timeout/crash: 0/0/1 time: 2147s job: 30 dft_time: 0
+#1065: cov: 2011 ft: 4137 corp: 26 exec/s: 0 oom/timeout/crash: 0/0/1 time: 2231s job: 31 dft_time: 0
+#1079: cov: 2011 ft: 4138 corp: 27 exec/s: 0 oom/timeout/crash: 0/0/1 time: 2351s job: 32 dft_time: 0
+#1098: cov: 2013 ft: 4145 corp: 28 exec/s: 0 oom/timeout/crash: 0/0/1 time: 2434s job: 33 dft_time: 0
+==106226== ERROR: libFuzzer: deadly signal
+#1104: cov: 2032 ft: 4252 corp: 30 exec/s: 0 oom/timeout/crash: 0/0/2 time: 2554s job: 34 dft_time: 0
+#1111: cov: 2032 ft: 4252 corp: 30 exec/s: 0 oom/timeout/crash: 0/0/2 time: 2640s job: 35 dft_time: 0
+#1124: cov: 2034 ft: 4277 corp: 31 exec/s: 0 oom/timeout/crash: 0/0/2 time: 2713s job: 36 dft_time: 0
+  NEW_FUNC: 0x65117d50d2a0 in bonsai_otk_grafting_and_canon::watch_alloc::<core::result::Result<[u8; 7812], cand_blake2_040::sign::SignError>, bonsai_otk_grafting_and_canon::_::__libfuzzer_sys_run::{closure#19}> /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:264
+#1133: cov: 2052 ft: 4340 corp: 36 exec/s: 0 oom/timeout/crash: 0/0/2 time: 2832s job: 37 dft_time: 0
+  NEW_FUNC: 0x65117d51d9d0 in <alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/raw_vec/mod.rs:662
+  NEW_FUNC: 0x65117d528b60 in <alloc::raw_vec::RawVecInner>::finish_grow /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/raw_vec/mod.rs:544
+  NEW_FUNC: 0x65117d54e1d0 in <core::iter::adapters::filter::Filter<alloc::collections::btree::map::IntoIter<cand_blake2_040::fault::Site, u64>, bonsai_otk_grafting_and_canon::_::__libfuzzer_sys_run::{closure#12}> as core::iter::traits::iterator::Iterator>::next /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/iter/adapters/filter.rs:97
+#1140: cov: 2121 ft: 4459 corp: 37 exec/s: 0 oom/timeout/crash: 0/0/2 time: 2934s job: 38 dft_time: 0
+#1150: cov: 2121 ft: 4459 corp: 37 exec/s: 0 oom/timeout/crash: 0/0/2 time: 3030s job: 39 dft_time: 0
+#1157: cov: 2125 ft: 4469 corp: 39 exec/s: 0 oom/timeout/crash: 0/0/2 time: 3102s job: 40 dft_time: 0
+#1170: cov: 2125 ft: 4469 corp: 39 exec/s: 0 oom/timeout/crash: 0/0/2 time: 3209s job: 41 dft_time: 0
+#1178: cov: 2138 ft: 4539 corp: 42 exec/s: 0 oom/timeout/crash: 0/0/2 time: 3286s job: 42 dft_time: 0
+#1202: cov: 2138 ft: 4549 corp: 43 exec/s: 0 oom/timeout/crash: 0/0/2 time: 3391s job: 43 dft_time: 0
+  NEW_FUNC: 0x65117d50d940 in bonsai_otk_grafting_and_canon::watch_alloc::<core::result::Result<[u8; 7812], cand_blake2_040::sign::SignError>, bonsai_otk_grafting_and_canon::_::__libfuzzer_sys_run::{closure#20}> /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:264
+#1215: cov: 2162 ft: 4785 corp: 48 exec/s: 0 oom/timeout/crash: 0/0/2 time: 3478s job: 44 dft_time: 0
+#1232: cov: 2163 ft: 4814 corp: 51 exec/s: 0 oom/timeout/crash: 0/0/2 time: 3579s job: 45 dft_time: 0
+  NEW_FUNC: 0x65117d51a610 in core::ptr::drop_glue::<alloc::vec::Vec<u8>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+  NEW_FUNC: 0x65117d521fe0 in __rustc::__rust_alloc_zeroed /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:245
+  NEW_FUNC: 0x65117d693ab0 in <alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/raw_vec/mod.rs:662
+  NEW_FUNC: 0x65117d6961a0 in <alloc::raw_vec::RawVecInner>::finish_grow /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/alloc/src/raw_vec/mod.rs:544
+  NEW_FUNC: 0x65117d6b48e0 in k2_w1_clean_oracle::blake2_otk::try_b2_forge_top_layer /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/clean-oracle/src/blake2_otk.rs:713
+  NEW_FUNC: 0x65117d6b8f30 in k2_w1_clean_oracle::blake2_otk::grind_b2_public_randomizer /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/clean-oracle/src/blake2_otk.rs:598
+  NEW_FUNC: 0x65117d6bc800 in k2_w1_clean_oracle::blake2_otk::build_b2_attacker_lower_prefix /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/clean-oracle/src/blake2_otk.rs:629
+  NEW_FUNC: 0x65117d6de8f0 in <cand_blake2_040::sign::SigningKey>::fuzz_wots_expose_node /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/sign.rs:172
+  NEW_FUNC: 0x65117d6dec90 in <cand_blake2_040::sign::SigningKey>::fuzz_top_path_for_leaf /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/sign.rs:132
+  NEW_FUNC: 0x65117d6e1be0 in <cand_blake2_040::sign::SigningKey>::fuzz_wots_expose_multi_counters /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/sign.rs:143
+#1241: cov: 2369 ft: 5104 corp: 57 exec/s: 0 oom/timeout/crash: 0/0/2 time: 3668s job: 46 dft_time: 0
+#1251: cov: 2369 ft: 5105 corp: 58 exec/s: 0 oom/timeout/crash: 0/0/2 time: 3800s job: 47 dft_time: 0
+#1279: cov: 2369 ft: 5108 corp: 59 exec/s: 0 oom/timeout/crash: 0/0/2 time: 3872s job: 48 dft_time: 0
+  NEW_FUNC: 0x65117d50eb50 in bonsai_otk_grafting_and_canon::watch_alloc::<core::result::Result<[u8; 7812], cand_blake2_040::sign::SignError>, bonsai_otk_grafting_and_canon::_::__libfuzzer_sys_run::{closure#25}> /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:264
+#1291: cov: 2387 ft: 5172 corp: 64 exec/s: 0 oom/timeout/crash: 0/0/2 time: 4026s job: 49 dft_time: 0
+#1304: cov: 2387 ft: 5220 corp: 66 exec/s: 0 oom/timeout/crash: 0/0/2 time: 4097s job: 50 dft_time: 0
+#1331: cov: 2387 ft: 5222 corp: 68 exec/s: 0 oom/timeout/crash: 0/0/2 time: 4218s job: 51 dft_time: 0
+#1342: cov: 2387 ft: 5263 corp: 71 exec/s: 0 oom/timeout/crash: 0/0/2 time: 4293s job: 52 dft_time: 0
+#1376: cov: 2387 ft: 5263 corp: 71 exec/s: 0 oom/timeout/crash: 0/0/2 time: 4422s job: 53 dft_time: 0
+#1411: cov: 2404 ft: 5288 corp: 73 exec/s: 0 oom/timeout/crash: 0/0/2 time: 4499s job: 54 dft_time: 0
+  NEW_FUNC: 0x65117d51aee0 in core::ptr::drop_glue::<alloc::vec::into_iter::IntoIter<(u32, [u32; 53], [[u8; 20]; 53])>> /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/ptr/mod.rs:823
+#1423: cov: 2421 ft: 5390 corp: 79 exec/s: 0 oom/timeout/crash: 0/0/2 time: 4640s job: 55 dft_time: 0
+#1441: cov: 2422 ft: 5399 corp: 81 exec/s: 0 oom/timeout/crash: 0/0/2 time: 4742s job: 56 dft_time: 0
+#1454: cov: 2423 ft: 5428 corp: 85 exec/s: 0 oom/timeout/crash: 0/0/2 time: 4846s job: 57 dft_time: 0
+#1481: cov: 2423 ft: 5431 corp: 86 exec/s: 0 oom/timeout/crash: 0/0/2 time: 4946s job: 58 dft_time: 0
+#1491: cov: 2438 ft: 5522 corp: 88 exec/s: 0 oom/timeout/crash: 0/0/2 time: 5085s job: 59 dft_time: 0
+#1501: cov: 2438 ft: 5522 corp: 88 exec/s: 0 oom/timeout/crash: 0/0/2 time: 5173s job: 60 dft_time: 0
+#1515: cov: 2438 ft: 5522 corp: 88 exec/s: 0 oom/timeout/crash: 0/0/2 time: 5231s job: 61 dft_time: 0
+==89898== libFuzzer: run interrupted; exiting
+stat::number_of_executed_units: 0
+stat::average_exec_per_sec:     0
+stat::new_units_added:          0
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              86
+[2026-12-07T07:52:01Z] launching bonsai_otk_grafting_and_canon bin=/var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/bonsai_otk_grafting_and_canon fork=2 rss=2048MB leaks=1 soak_mode=companion
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 3318945040
+INFO: Loaded 1 modules   (16859 inline 8-bit counters): 16859 [0x5995d9bbb0e0, 0x5995d9bbf2bb), 
+INFO: Loaded 1 PC tables (16859 PCs): 16859 [0x5995d9bbf2c0,0x5995d9c01070), 
+INFO: -fork=2: fuzzing in separate process(s)
+INFO: -fork=2: 80 seed inputs, starting to fuzz in /var/lib/pq-fuzz/scratch/bonsai_otk_grafting_and_canon/libFuzzerTemp.FuzzWithFork113892.dir
+#10: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 453s job: 2 dft_time: 0
+#20: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 476s job: 1 dft_time: 0
+#30: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 574s job: 3 dft_time: 0
+#40: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 583s job: 4 dft_time: 0
+#50: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 677s job: 5 dft_time: 0
+#60: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 714s job: 6 dft_time: 0
+#70: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 792s job: 7 dft_time: 0
+#80: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 850s job: 8 dft_time: 0
+#90: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 899s job: 9 dft_time: 0
+#100: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 948s job: 10 dft_time: 0
+#110: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1014s job: 11 dft_time: 0
+#120: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1042s job: 12 dft_time: 0
+#130: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1135s job: 13 dft_time: 0
+#140: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1144s job: 14 dft_time: 0
+#150: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1241s job: 15 dft_time: 0
+#160: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1259s job: 16 dft_time: 0
+#170: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1346s job: 17 dft_time: 0
+#180: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1359s job: 18 dft_time: 0
+#190: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1440s job: 19 dft_time: 0
+#200: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1449s job: 20 dft_time: 0
+#210: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1548s job: 21 dft_time: 0
+#220: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1562s job: 22 dft_time: 0
+#231: cov: 2441 ft: 5516 corp: 80 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1670s job: 24 dft_time: 0
+#241: cov: 2441 ft: 5555 corp: 81 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1741s job: 23 dft_time: 0
+#251: cov: 2441 ft: 5555 corp: 81 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1828s job: 26 dft_time: 0
+#261: cov: 2441 ft: 5555 corp: 81 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1847s job: 25 dft_time: 0
+#271: cov: 2441 ft: 5555 corp: 81 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1934s job: 27 dft_time: 0
+#282: cov: 2441 ft: 5555 corp: 81 exec/s: 0 oom/timeout/crash: 0/0/0 time: 1938s job: 28 dft_time: 0
+#292: cov: 2441 ft: 5556 corp: 82 exec/s: 0 oom/timeout/crash: 0/0/0 time: 2041s job: 29 dft_time: 0
+#302: cov: 2441 ft: 5556 corp: 82 exec/s: 0 oom/timeout/crash: 0/0/0 time: 2111s job: 30 dft_time: 0
+#312: cov: 2441 ft: 5556 corp: 82 exec/s: 0 oom/timeout/crash: 0/0/0 time: 2164s job: 31 dft_time: 0
+#322: cov: 2441 ft: 5556 corp: 82 exec/s: 0 oom/timeout/crash: 0/0/0 time: 2232s job: 32 dft_time: 0
+#332: cov: 2441 ft: 5556 corp: 82 exec/s: 0 oom/timeout/crash: 0/0/0 time: 2281s job: 33 dft_time: 0
+#342: cov: 2441 ft: 5556 corp: 82 exec/s: 0 oom/timeout/crash: 0/0/0 time: 2350s job: 34 dft_time: 0
+#352: cov: 2441 ft: 5556 corp: 82 exec/s: 0 oom/timeout/crash: 0/0/0 time: 2392s job: 35 dft_time: 0
+#362: cov: 2441 ft: 5556 corp: 82 exec/s: 0 oom/timeout/crash: 0/0/0 time: 2463s job: 36 dft_time: 0
+#375: cov: 2441 ft: 5556 corp: 82 exec/s: 0 oom/timeout/crash: 0/0/0 time: 2508s job: 37 dft_time: 0
+#385: cov: 2441 ft: 5556 corp: 82 exec/s: 0 oom/timeout/crash: 0/0/0 time: 2573s job: 38 dft_time: 0
+#395: cov: 2441 ft: 5556 corp: 82 exec/s: 0 oom/timeout/crash: 0/0/0 time: 2624s job: 39 dft_time: 0
+#410: cov: 2441 ft: 5556 corp: 82 exec/s: 0 oom/timeout/crash: 0/0/0 time: 2682s job: 40 dft_time: 0
+#420: cov: 2441 ft: 5561 corp: 83 exec/s: 0 oom/timeout/crash: 0/0/0 time: 2748s job: 41 dft_time: 0
+#442: cov: 2441 ft: 5561 corp: 83 exec/s: 0 oom/timeout/crash: 0/0/0 time: 2848s job: 42 dft_time: 0
+#459: cov: 2441 ft: 5569 corp: 84 exec/s: 0 oom/timeout/crash: 0/0/0 time: 2916s job: 43 dft_time: 0
+  NEW_FUNC: 0x5995d99475f0 in bonsai_otk_grafting_and_canon::watch_alloc::<core::result::Result<[u8; 7812], cand_blake2_040::sign::SignError>, bonsai_otk_grafting_and_canon::_::__libfuzzer_sys_run::{closure#28}> /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:264
+#469: cov: 2457 ft: 5602 corp: 87 exec/s: 0 oom/timeout/crash: 0/0/0 time: 3038s job: 44 dft_time: 0
+#485: cov: 2457 ft: 5602 corp: 87 exec/s: 0 oom/timeout/crash: 0/0/0 time: 3093s job: 45 dft_time: 0
+#495: cov: 2457 ft: 5602 corp: 87 exec/s: 0 oom/timeout/crash: 0/0/0 time: 3154s job: 46 dft_time: 0
+#511: cov: 2457 ft: 5602 corp: 87 exec/s: 0 oom/timeout/crash: 0/0/0 time: 3258s job: 47 dft_time: 0
+#539: cov: 2459 ft: 5614 corp: 92 exec/s: 0 oom/timeout/crash: 0/0/0 time: 3339s job: 48 dft_time: 0
+#555: cov: 2459 ft: 5620 corp: 94 exec/s: 0 oom/timeout/crash: 0/0/0 time: 3470s job: 49 dft_time: 0
+#568: cov: 2462 ft: 5636 corp: 97 exec/s: 0 oom/timeout/crash: 0/0/0 time: 3552s job: 50 dft_time: 0
+#583: cov: 2462 ft: 5639 corp: 98 exec/s: 0 oom/timeout/crash: 0/0/0 time: 3683s job: 51 dft_time: 0
+#594: cov: 2467 ft: 5649 corp: 100 exec/s: 0 oom/timeout/crash: 0/0/0 time: 3758s job: 52 dft_time: 0
+#621: cov: 2467 ft: 5649 corp: 100 exec/s: 0 oom/timeout/crash: 0/0/0 time: 3886s job: 53 dft_time: 0
+#637: cov: 2468 ft: 5669 corp: 103 exec/s: 0 oom/timeout/crash: 0/0/0 time: 3959s job: 54 dft_time: 0
+#649: cov: 2474 ft: 5680 corp: 105 exec/s: 0 oom/timeout/crash: 0/0/0 time: 4088s job: 55 dft_time: 0
+#672: cov: 2474 ft: 5680 corp: 105 exec/s: 0 oom/timeout/crash: 0/0/0 time: 4159s job: 56 dft_time: 0
+#685: cov: 2474 ft: 5694 corp: 106 exec/s: 0 oom/timeout/crash: 0/0/0 time: 4224s job: 57 dft_time: 0
+#697: cov: 2474 ft: 5694 corp: 106 exec/s: 0 oom/timeout/crash: 0/0/0 time: 4343s job: 58 dft_time: 0
+#714: cov: 2474 ft: 5694 corp: 106 exec/s: 0 oom/timeout/crash: 0/0/0 time: 4361s job: 59 dft_time: 0
+#729: cov: 2484 ft: 5727 corp: 111 exec/s: 0 oom/timeout/crash: 0/0/0 time: 4483s job: 60 dft_time: 0
+#743: cov: 2484 ft: 5727 corp: 111 exec/s: 0 oom/timeout/crash: 0/0/0 time: 4604s job: 61 dft_time: 0
+#754: cov: 2488 ft: 5731 corp: 113 exec/s: 0 oom/timeout/crash: 0/0/0 time: 4694s job: 62 dft_time: 0
+#778: cov: 2488 ft: 5731 corp: 113 exec/s: 0 oom/timeout/crash: 0/0/0 time: 4817s job: 63 dft_time: 0
+#812: cov: 2488 ft: 5742 corp: 116 exec/s: 0 oom/timeout/crash: 0/0/0 time: 4891s job: 64 dft_time: 0
+#835: cov: 2488 ft: 5746 corp: 118 exec/s: 0 oom/timeout/crash: 0/0/0 time: 5037s job: 65 dft_time: 0
+  NEW_FUNC: 0x5995d994aa80 in bonsai_otk_grafting_and_canon::watch_alloc::<(core::result::Result<[u8; 7812], cand_blake2_040::sign::SignError>, bool), bonsai_otk_grafting_and_canon::_::__libfuzzer_sys_run::{closure#31}> /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:264
+#869: cov: 2509 ft: 5840 corp: 124 exec/s: 0 oom/timeout/crash: 0/0/0 time: 5128s job: 66 dft_time: 0
+#903: cov: 2515 ft: 5932 corp: 131 exec/s: 0 oom/timeout/crash: 0/0/0 time: 5263s job: 67 dft_time: 0
+  NEW_FUNC: 0x5995d994a0b0 in bonsai_otk_grafting_and_canon::watch_alloc::<core::result::Result<[u8; 7812], cand_blake2_040::sign::SignError>, bonsai_otk_grafting_and_canon::_::__libfuzzer_sys_run::{closure#33}> /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:264
+  NEW_FUNC: 0x5995d99880e0 in <&usize as core::fmt::Debug>::fmt /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/fmt/mod.rs:2872
+  NEW_FUNC: 0x5995d9b359a0 in cand_blake2_040::sign::fuzz_layer_counter /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/sign.rs:40
+  NEW_FUNC: 0x5995d9b3ca20 in <&usize as core::fmt::Display>::fmt /rustc/da80ed0708a09dc096c184345d6eb42cbcd50a1e/library/core/src/fmt/mod.rs:2872
+#922: cov: 2554 ft: 6026 corp: 134 exec/s: 0 oom/timeout/crash: 0/0/0 time: 5360s job: 68 dft_time: 0
+#940: cov: 2555 ft: 6039 corp: 136 exec/s: 0 oom/timeout/crash: 0/0/0 time: 5477s job: 69 dft_time: 0
+#975: cov: 2555 ft: 6039 corp: 136 exec/s: 0 oom/timeout/crash: 0/0/0 time: 5575s job: 70 dft_time: 0
+#988: cov: 2573 ft: 6111 corp: 142 exec/s: 0 oom/timeout/crash: 0/0/0 time: 5663s job: 71 dft_time: 0
+#1012: cov: 2573 ft: 6111 corp: 142 exec/s: 0 oom/timeout/crash: 0/0/0 time: 5821s job: 73 dft_time: 0
+#1031: cov: 2578 ft: 6154 corp: 148 exec/s: 0 oom/timeout/crash: 0/0/0 time: 5911s job: 72 dft_time: 0
+#1059: cov: 2578 ft: 6154 corp: 148 exec/s: 0 oom/timeout/crash: 0/0/0 time: 6048s job: 74 dft_time: 0
+#1077: cov: 2579 ft: 6174 corp: 151 exec/s: 0 oom/timeout/crash: 0/0/0 time: 6121s job: 75 dft_time: 0
+#1099: cov: 2580 ft: 6177 corp: 153 exec/s: 0 oom/timeout/crash: 0/0/0 time: 6261s job: 76 dft_time: 0
+  NEW_FUNC: 0x5995d9946f50 in bonsai_otk_grafting_and_canon::watch_alloc::<core::result::Result<[u8; 7812], cand_blake2_040::sign::SignError>, bonsai_otk_grafting_and_canon::_::__libfuzzer_sys_run::{closure#27}> /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:264
+#1118: cov: 2587 ft: 6189 corp: 156 exec/s: 0 oom/timeout/crash: 0/0/0 time: 6338s job: 77 dft_time: 0
+#1139: cov: 2588 ft: 6202 corp: 158 exec/s: 0 oom/timeout/crash: 0/0/0 time: 6493s job: 78 dft_time: 0
+#1161: cov: 2588 ft: 6203 corp: 159 exec/s: 0 oom/timeout/crash: 0/0/0 time: 6565s job: 79 dft_time: 0
+  NEW_FUNC: 0x5995d994bbc0 in bonsai_otk_grafting_and_canon::watch_alloc::<(core::result::Result<cand_blake2_040::sign::SigningKey, cand_blake2_040::sign::SignError>, bool), bonsai_otk_grafting_and_canon::_::__libfuzzer_sys_run::{closure#34}> /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:264
+  NEW_FUNC: 0x5995d9959e10 in bonsai_otk_grafting_and_canon::derive_fuzzed_seeds /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:481
+  NEW_FUNC: 0x5995d998a490 in <cand_blake2_040::fault::Site as core::cmp::PartialEq>::eq /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/fault.rs:17
+  NEW_FUNC: 0x5995d9ac4640 in k2_w1_fuzz_support::blake2_040_pool_seeds /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/src/lib.rs:93
+  NEW_FUNC: 0x5995d9b13cb0 in cand_blake2_040::sign::derive_secrets::{closure#0} /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:52
+  NEW_FUNC: 0x5995d9b1c560 in <cand_blake2_040::sign::SigningKey>::from_seeds /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:165
+  NEW_FUNC: 0x5995d9b23720 in <cand_blake2_040::sign::SigningKey>::build_derived /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:264
+  NEW_FUNC: 0x5995d9b28910 in <cand_blake2_040::sign::SigningKey>::build /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:243
+  NEW_FUNC: 0x5995d9b35080 in cand_blake2_040::sign::derive_secrets /var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/build/cand-blake2-040-5bf48e5412863821/out/sign_body.rs:43
+  NEW_FUNC: 0x5995d9b35b60 in cand_blake2_040::sign::fuzz_derive_secrets /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/sign.rs:34
+#1188: cov: 2822 ft: 6463 corp: 161 exec/s: 0 oom/timeout/crash: 0/0/0 time: 6726s job: 80 dft_time: 0
+#1203: cov: 2824 ft: 6465 corp: 162 exec/s: 0 oom/timeout/crash: 0/0/0 time: 6807s job: 81 dft_time: 0
+#1240: cov: 2824 ft: 6465 corp: 162 exec/s: 0 oom/timeout/crash: 0/0/0 time: 6932s job: 82 dft_time: 0
+#1275: cov: 2825 ft: 6479 corp: 166 exec/s: 0 oom/timeout/crash: 0/0/0 time: 7006s job: 83 dft_time: 0
+#1314: cov: 2828 ft: 6509 corp: 170 exec/s: 0 oom/timeout/crash: 0/0/0 time: 7155s job: 84 dft_time: 0
+#1329: cov: 2831 ft: 6519 corp: 174 exec/s: 0 oom/timeout/crash: 0/0/0 time: 7228s job: 85 dft_time: 0
+#1382: cov: 2831 ft: 6519 corp: 174 exec/s: 0 oom/timeout/crash: 0/0/0 time: 7395s job: 86 dft_time: 0
+#1408: cov: 2833 ft: 6739 corp: 180 exec/s: 0 oom/timeout/crash: 0/0/0 time: 7483s job: 87 dft_time: 0
+#1428: cov: 2834 ft: 6751 corp: 183 exec/s: 0 oom/timeout/crash: 0/0/0 time: 7653s job: 88 dft_time: 0
+#1448: cov: 2838 ft: 6767 corp: 186 exec/s: 0 oom/timeout/crash: 0/0/0 time: 7737s job: 89 dft_time: 0
+#1484: cov: 2838 ft: 6769 corp: 187 exec/s: 0 oom/timeout/crash: 0/0/0 time: 7908s job: 90 dft_time: 0
+#1521: cov: 2839 ft: 6780 corp: 189 exec/s: 0 oom/timeout/crash: 0/0/0 time: 7979s job: 91 dft_time: 0
+  NEW_FUNC: 0x5995d9b17700 in <cand_blake2_040::sign::SigningKey>::fuzz_check_key_material /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/sign.rs:104
+#1560: cov: 2851 ft: 6798 corp: 193 exec/s: 0 oom/timeout/crash: 0/0/0 time: 8146s job: 92 dft_time: 0
+#1576: cov: 2860 ft: 6814 corp: 196 exec/s: 0 oom/timeout/crash: 0/0/0 time: 8232s job: 93 dft_time: 0
+#1656: cov: 2860 ft: 6814 corp: 196 exec/s: 0 oom/timeout/crash: 0/0/0 time: 8389s job: 94 dft_time: 0
+#1715: cov: 2863 ft: 6838 corp: 205 exec/s: 0 oom/timeout/crash: 0/0/0 time: 8465s job: 95 dft_time: 0
+#1760: cov: 2863 ft: 6838 corp: 205 exec/s: 0 oom/timeout/crash: 0/0/0 time: 8624s job: 96 dft_time: 0
+#1820: cov: 2865 ft: 6866 corp: 215 exec/s: 0 oom/timeout/crash: 0/0/0 time: 8712s job: 97 dft_time: 0
+#1846: cov: 2866 ft: 6886 corp: 221 exec/s: 0 oom/timeout/crash: 0/0/0 time: 8874s job: 98 dft_time: 0
+#1894: cov: 2866 ft: 6890 corp: 222 exec/s: 0 oom/timeout/crash: 0/0/0 time: 8971s job: 99 dft_time: 0
+#1931: cov: 2873 ft: 6912 corp: 229 exec/s: 0 oom/timeout/crash: 0/0/0 time: 9119s job: 100 dft_time: 0
+#1951: cov: 2873 ft: 6915 corp: 231 exec/s: 0 oom/timeout/crash: 0/0/0 time: 9243s job: 101 dft_time: 0
+#1986: cov: 2873 ft: 6915 corp: 231 exec/s: 0 oom/timeout/crash: 0/0/0 time: 9357s job: 102 dft_time: 0
+#2012: cov: 2876 ft: 6929 corp: 234 exec/s: 0 oom/timeout/crash: 0/0/0 time: 9441s job: 103 dft_time: 0
+#2041: cov: 2876 ft: 6932 corp: 237 exec/s: 0 oom/timeout/crash: 0/0/0 time: 9596s job: 104 dft_time: 0
+#2070: cov: 2877 ft: 6955 corp: 239 exec/s: 0 oom/timeout/crash: 0/0/0 time: 9700s job: 105 dft_time: 0
+#2095: cov: 2877 ft: 6969 corp: 243 exec/s: 0 oom/timeout/crash: 0/0/0 time: 9832s job: 106 dft_time: 0
+#2115: cov: 2878 ft: 6971 corp: 244 exec/s: 0 oom/timeout/crash: 0/0/0 time: 9958s job: 107 dft_time: 0
+#2139: cov: 2878 ft: 6971 corp: 244 exec/s: 0 oom/timeout/crash: 0/0/0 time: 10072s job: 108 dft_time: 0
+#2191: cov: 2878 ft: 6971 corp: 244 exec/s: 0 oom/timeout/crash: 0/0/0 time: 10130s job: 109 dft_time: 0
+#2211: cov: 2883 ft: 6993 corp: 248 exec/s: 0 oom/timeout/crash: 0/0/0 time: 10251s job: 110 dft_time: 0
+#2252: cov: 2883 ft: 6993 corp: 248 exec/s: 0 oom/timeout/crash: 0/0/0 time: 10390s job: 111 dft_time: 0
+  NEW_FUNC: 0x5995d9949730 in bonsai_otk_grafting_and_canon::watch_alloc::<core::result::Result<[u8; 7812], cand_blake2_040::sign::SignError>, bonsai_otk_grafting_and_canon::_::__libfuzzer_sys_run::{closure#32}> /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:264
+  NEW_FUNC: 0x5995d9b18790 in <cand_blake2_040::sign::SigningKey>::fuzz_randomizer_counter /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/cand-blake2-040/src/sign.rs:183
+#2344: cov: 2921 ft: 7078 corp: 253 exec/s: 0 oom/timeout/crash: 0/0/0 time: 10464s job: 112 dft_time: 0
+#2369: cov: 2923 ft: 7137 corp: 258 exec/s: 0 oom/timeout/crash: 0/0/0 time: 10640s job: 113 dft_time: 0
+#2399: cov: 2923 ft: 7137 corp: 258 exec/s: 0 oom/timeout/crash: 0/0/0 time: 10722s job: 114 dft_time: 0
+#2434: cov: 2924 ft: 7147 corp: 261 exec/s: 0 oom/timeout/crash: 0/0/0 time: 10821s job: 115 dft_time: 0
+#2455: cov: 2924 ft: 7148 corp: 262 exec/s: 0 oom/timeout/crash: 0/0/0 time: 10979s job: 116 dft_time: 0
+#2499: cov: 2924 ft: 7154 corp: 264 exec/s: 0 oom/timeout/crash: 0/0/0 time: 11090s job: 117 dft_time: 0
+#2541: cov: 2927 ft: 7162 corp: 266 exec/s: 0 oom/timeout/crash: 0/0/0 time: 11245s job: 118 dft_time: 0
+#2564: cov: 2928 ft: 7168 corp: 269 exec/s: 0 oom/timeout/crash: 0/0/0 time: 11353s job: 119 dft_time: 0
+#2623: cov: 2928 ft: 7170 corp: 271 exec/s: 0 oom/timeout/crash: 0/0/0 time: 11505s job: 120 dft_time: 0
+#2667: cov: 2932 ft: 7175 corp: 274 exec/s: 0 oom/timeout/crash: 0/0/0 time: 11608s job: 121 dft_time: 0
+#2715: cov: 2932 ft: 7182 corp: 276 exec/s: 0 oom/timeout/crash: 0/0/0 time: 11758s job: 122 dft_time: 0
+#2742: cov: 2933 ft: 7183 corp: 277 exec/s: 0 oom/timeout/crash: 0/0/0 time: 11873s job: 123 dft_time: 0
+#2780: cov: 2936 ft: 7206 corp: 279 exec/s: 0 oom/timeout/crash: 0/0/0 time: 12017s job: 124 dft_time: 0
+#2827: cov: 2937 ft: 7221 corp: 285 exec/s: 0 oom/timeout/crash: 0/0/0 time: 12134s job: 125 dft_time: 0
+#2864: cov: 2937 ft: 7223 corp: 287 exec/s: 0 oom/timeout/crash: 0/0/0 time: 12293s job: 126 dft_time: 0
+#2909: cov: 2940 ft: 7230 corp: 289 exec/s: 0 oom/timeout/crash: 0/0/0 time: 12409s job: 127 dft_time: 0
+#2951: cov: 2946 ft: 7242 corp: 292 exec/s: 0 oom/timeout/crash: 0/0/0 time: 12554s job: 128 dft_time: 0
+#2979: cov: 2951 ft: 7287 corp: 297 exec/s: 0 oom/timeout/crash: 0/0/0 time: 12669s job: 129 dft_time: 0
+#3029: cov: 2951 ft: 7289 corp: 298 exec/s: 0 oom/timeout/crash: 0/0/0 time: 12825s job: 130 dft_time: 0
+#3065: cov: 2951 ft: 7293 corp: 302 exec/s: 0 oom/timeout/crash: 0/0/0 time: 12933s job: 131 dft_time: 0
+#3126: cov: 2951 ft: 7293 corp: 302 exec/s: 0 oom/timeout/crash: 0/0/0 time: 13101s job: 132 dft_time: 0
+#3175: cov: 2951 ft: 7293 corp: 302 exec/s: 0 oom/timeout/crash: 0/0/0 time: 13207s job: 133 dft_time: 0
+#3231: cov: 2951 ft: 7297 corp: 305 exec/s: 0 oom/timeout/crash: 0/0/0 time: 13297s job: 134 dft_time: 0
+#3314: cov: 2952 ft: 7316 corp: 312 exec/s: 0 oom/timeout/crash: 0/0/0 time: 13479s job: 135 dft_time: 0
+#3382: cov: 2959 ft: 7329 corp: 315 exec/s: 0 oom/timeout/crash: 0/0/0 time: 13577s job: 136 dft_time: 0
+#3417: cov: 2959 ft: 7333 corp: 316 exec/s: 0 oom/timeout/crash: 0/0/0 time: 13771s job: 137 dft_time: 0
+#3482: cov: 2959 ft: 7333 corp: 316 exec/s: 0 oom/timeout/crash: 0/0/0 time: 13863s job: 138 dft_time: 0
+#3561: cov: 2960 ft: 7338 corp: 319 exec/s: 0 oom/timeout/crash: 0/0/0 time: 14044s job: 139 dft_time: 0
+#3656: cov: 2960 ft: 7339 corp: 320 exec/s: 0 oom/timeout/crash: 0/0/0 time: 14132s job: 140 dft_time: 0
+#3694: cov: 2961 ft: 7348 corp: 325 exec/s: 0 oom/timeout/crash: 0/0/0 time: 14278s job: 141 dft_time: 0
+#3763: cov: 2961 ft: 7352 corp: 328 exec/s: 0 oom/timeout/crash: 0/0/0 time: 14389s job: 142 dft_time: 0
+#3793: cov: 2961 ft: 7357 corp: 330 exec/s: 0 oom/timeout/crash: 0/0/0 time: 14561s job: 143 dft_time: 0
+#3859: cov: 2962 ft: 7362 corp: 332 exec/s: 0 oom/timeout/crash: 0/0/0 time: 14676s job: 144 dft_time: 0
+#3894: cov: 2963 ft: 7368 corp: 335 exec/s: 0 oom/timeout/crash: 0/0/0 time: 14843s job: 145 dft_time: 0
+#3934: cov: 2963 ft: 7379 corp: 339 exec/s: 0 oom/timeout/crash: 0/0/0 time: 14966s job: 146 dft_time: 0
+#3968: cov: 2963 ft: 7401 corp: 342 exec/s: 0 oom/timeout/crash: 0/0/0 time: 15134s job: 147 dft_time: 0
+#4050: cov: 2963 ft: 7401 corp: 342 exec/s: 0 oom/timeout/crash: 0/0/0 time: 15251s job: 148 dft_time: 0
+#4186: cov: 2964 ft: 7409 corp: 349 exec/s: 0 oom/timeout/crash: 0/0/0 time: 15345s job: 149 dft_time: 0
+#4216: cov: 2966 ft: 7420 corp: 355 exec/s: 0 oom/timeout/crash: 0/0/0 time: 15572s job: 150 dft_time: 0
+#4292: cov: 2966 ft: 7427 corp: 358 exec/s: 0 oom/timeout/crash: 0/0/0 time: 15659s job: 151 dft_time: 0
+#4333: cov: 2967 ft: 7441 corp: 363 exec/s: 0 oom/timeout/crash: 0/0/0 time: 15887s job: 152 dft_time: 0
+#4387: cov: 2967 ft: 7445 corp: 364 exec/s: 0 oom/timeout/crash: 0/0/0 time: 15967s job: 153 dft_time: 0
+#4435: cov: 2967 ft: 7446 corp: 365 exec/s: 0 oom/timeout/crash: 0/0/0 time: 16194s job: 154 dft_time: 0
+#4492: cov: 2968 ft: 7450 corp: 368 exec/s: 0 oom/timeout/crash: 0/0/0 time: 16273s job: 155 dft_time: 0
+#4554: cov: 2968 ft: 7454 corp: 370 exec/s: 0 oom/timeout/crash: 0/0/0 time: 16508s job: 156 dft_time: 0
+#4613: cov: 2971 ft: 7459 corp: 373 exec/s: 0 oom/timeout/crash: 0/0/0 time: 16579s job: 157 dft_time: 0
+#4682: cov: 2972 ft: 7470 corp: 375 exec/s: 0 oom/timeout/crash: 0/0/0 time: 16803s job: 158 dft_time: 0
+#4739: cov: 2977 ft: 7476 corp: 378 exec/s: 0 oom/timeout/crash: 0/0/0 time: 16874s job: 159 dft_time: 0
+#4775: cov: 2977 ft: 7478 corp: 380 exec/s: 0 oom/timeout/crash: 0/0/0 time: 17125s job: 160 dft_time: 0
+#4817: cov: 2977 ft: 7479 corp: 381 exec/s: 0 oom/timeout/crash: 0/0/0 time: 17205s job: 161 dft_time: 0
+#4906: cov: 2977 ft: 7479 corp: 381 exec/s: 0 oom/timeout/crash: 0/0/0 time: 17435s job: 162 dft_time: 0
+#4964: cov: 2978 ft: 7484 corp: 385 exec/s: 0 oom/timeout/crash: 0/0/0 time: 17507s job: 163 dft_time: 0
+#5022: cov: 2978 ft: 7486 corp: 387 exec/s: 0 oom/timeout/crash: 0/0/0 time: 17736s job: 164 dft_time: 0
+#5086: cov: 2978 ft: 7486 corp: 387 exec/s: 0 oom/timeout/crash: 0/0/0 time: 17814s job: 165 dft_time: 0
+#5167: cov: 2979 ft: 7502 corp: 390 exec/s: 0 oom/timeout/crash: 0/0/0 time: 18043s job: 166 dft_time: 0
+#5249: cov: 2980 ft: 7504 corp: 392 exec/s: 0 oom/timeout/crash: 0/0/0 time: 18134s job: 167 dft_time: 0
+#5332: cov: 2980 ft: 7507 corp: 395 exec/s: 0 oom/timeout/crash: 0/0/0 time: 18319s job: 168 dft_time: 0
+#5446: cov: 2981 ft: 7510 corp: 398 exec/s: 0 oom/timeout/crash: 0/0/0 time: 18438s job: 169 dft_time: 0
+#5502: cov: 2982 ft: 7514 corp: 400 exec/s: 0 oom/timeout/crash: 0/0/0 time: 18618s job: 170 dft_time: 0
+#5552: cov: 2983 ft: 7523 corp: 404 exec/s: 0 oom/timeout/crash: 0/0/0 time: 18741s job: 171 dft_time: 0
+#5620: cov: 2983 ft: 7525 corp: 406 exec/s: 0 oom/timeout/crash: 0/0/0 time: 18927s job: 172 dft_time: 0
+#5688: cov: 2983 ft: 7525 corp: 406 exec/s: 0 oom/timeout/crash: 0/0/0 time: 19062s job: 173 dft_time: 0
+  NEW_FUNC: 0x5995d9948fe0 in bonsai_otk_grafting_and_canon::watch_alloc::<core::result::Result<[u8; 7812], cand_blake2_040::sign::SignError>, bonsai_otk_grafting_and_canon::_::__libfuzzer_sys_run::{closure#30}> /var/lib/pq-fuzz/src/art/inbox/pq-trans/property-testing/local-fuzz/k2-w1/fuzz/fuzz_targets/bonsai_otk_grafting_and_canon.rs:264
+#5738: cov: 2991 ft: 7537 corp: 409 exec/s: 0 oom/timeout/crash: 0/0/0 time: 19224s job: 174 dft_time: 0
+#5829: cov: 2991 ft: 7537 corp: 409 exec/s: 0 oom/timeout/crash: 0/0/0 time: 19369s job: 175 dft_time: 0
+#5883: cov: 2991 ft: 7539 corp: 411 exec/s: 0 oom/timeout/crash: 0/0/0 time: 19449s job: 176 dft_time: 0
+#5938: cov: 2991 ft: 7544 corp: 412 exec/s: 0 oom/timeout/crash: 0/0/0 time: 19704s job: 177 dft_time: 0
+#5990: cov: 2991 ft: 7550 corp: 413 exec/s: 0 oom/timeout/crash: 0/0/0 time: 19778s job: 178 dft_time: 0
+#6032: cov: 2991 ft: 7550 corp: 413 exec/s: 0 oom/timeout/crash: 0/0/0 time: 20024s job: 179 dft_time: 0
+#6105: cov: 2991 ft: 7550 corp: 413 exec/s: 0 oom/timeout/crash: 0/0/0 time: 20039s job: 180 dft_time: 0
+#6189: cov: 2991 ft: 7555 corp: 417 exec/s: 0 oom/timeout/crash: 0/0/0 time: 20288s job: 181 dft_time: 0
+#6251: cov: 2991 ft: 7556 corp: 418 exec/s: 0 oom/timeout/crash: 0/0/0 time: 20382s job: 182 dft_time: 0
+#6337: cov: 2991 ft: 7557 corp: 419 exec/s: 0 oom/timeout/crash: 0/0/0 time: 20607s job: 183 dft_time: 0
+#6387: cov: 2991 ft: 7558 corp: 420 exec/s: 0 oom/timeout/crash: 0/0/0 time: 20713s job: 184 dft_time: 0
+#6460: cov: 2991 ft: 7558 corp: 420 exec/s: 0 oom/timeout/crash: 0/0/0 time: 20935s job: 185 dft_time: 0
+#6531: cov: 2991 ft: 7565 corp: 425 exec/s: 0 oom/timeout/crash: 0/0/0 time: 21025s job: 186 dft_time: 0
+#6609: cov: 2991 ft: 7571 corp: 427 exec/s: 0 oom/timeout/crash: 0/0/0 time: 21279s job: 187 dft_time: 0
+#6832: cov: 2991 ft: 7573 corp: 429 exec/s: 1 oom/timeout/crash: 0/0/0 time: 21322s job: 188 dft_time: 0
+#6901: cov: 2991 ft: 7583 corp: 435 exec/s: 0 oom/timeout/crash: 0/0/0 time: 21595s job: 189 dft_time: 0
+#6969: cov: 2992 ft: 7585 corp: 437 exec/s: 0 oom/timeout/crash: 0/0/0 time: 21671s job: 190 dft_time: 0
+#7033: cov: 2992 ft: 7587 corp: 439 exec/s: 0 oom/timeout/crash: 0/0/0 time: 21912s job: 191 dft_time: 0
+#7122: cov: 2992 ft: 7587 corp: 439 exec/s: 0 oom/timeout/crash: 0/0/0 time: 22002s job: 192 dft_time: 0
+#7203: cov: 2992 ft: 7588 corp: 440 exec/s: 0 oom/timeout/crash: 0/0/0 time: 22244s job: 193 dft_time: 0
+#7274: cov: 2992 ft: 7592 corp: 443 exec/s: 0 oom/timeout/crash: 0/0/0 time: 22340s job: 194 dft_time: 0
+#7410: cov: 2992 ft: 7593 corp: 444 exec/s: 0 oom/timeout/crash: 0/0/0 time: 22579s job: 195 dft_time: 0
+#7545: cov: 2992 ft: 7597 corp: 446 exec/s: 0 oom/timeout/crash: 0/0/0 time: 22639s job: 196 dft_time: 0
+#7613: cov: 2992 ft: 7597 corp: 446 exec/s: 0 oom/timeout/crash: 0/0/0 time: 22902s job: 197 dft_time: 0
+#7726: cov: 2992 ft: 7599 corp: 448 exec/s: 0 oom/timeout/crash: 0/0/0 time: 22976s job: 198 dft_time: 0
+#7787: cov: 2992 ft: 7600 corp: 449 exec/s: 0 oom/timeout/crash: 0/0/0 time: 23260s job: 199 dft_time: 0
+#7892: cov: 2992 ft: 7600 corp: 449 exec/s: 0 oom/timeout/crash: 0/0/0 time: 23320s job: 200 dft_time: 0
+#7996: cov: 2992 ft: 7600 corp: 449 exec/s: 0 oom/timeout/crash: 0/0/0 time: 23515s job: 201 dft_time: 0
+#8058: cov: 2992 ft: 7606 corp: 452 exec/s: 0 oom/timeout/crash: 0/0/0 time: 23606s job: 202 dft_time: 0
+#8139: cov: 2992 ft: 7607 corp: 453 exec/s: 0 oom/timeout/crash: 0/0/0 time: 23850s job: 203 dft_time: 0
+#8182: cov: 2992 ft: 7608 corp: 454 exec/s: 0 oom/timeout/crash: 0/0/0 time: 23952s job: 204 dft_time: 0
+#8352: cov: 2992 ft: 7608 corp: 454 exec/s: 0 oom/timeout/crash: 0/0/0 time: 24196s job: 205 dft_time: 0
+#8408: cov: 2992 ft: 7609 corp: 455 exec/s: 0 oom/timeout/crash: 0/0/0 time: 24261s job: 206 dft_time: 0
+#8489: cov: 2992 ft: 7609 corp: 455 exec/s: 0 oom/timeout/crash: 0/0/0 time: 24533s job: 207 dft_time: 0
+#8616: cov: 2992 ft: 7635 corp: 460 exec/s: 0 oom/timeout/crash: 0/0/0 time: 24633s job: 208 dft_time: 0
+#8716: cov: 2994 ft: 7638 corp: 463 exec/s: 0 oom/timeout/crash: 0/0/0 time: 24923s job: 209 dft_time: 0
+#8817: cov: 2995 ft: 7641 corp: 465 exec/s: 0 oom/timeout/crash: 0/0/0 time: 24991s job: 210 dft_time: 0
+#8945: cov: 2995 ft: 7641 corp: 465 exec/s: 0 oom/timeout/crash: 0/0/0 time: 25283s job: 212 dft_time: 0
+#9057: cov: 2995 ft: 7641 corp: 465 exec/s: 0 oom/timeout/crash: 0/0/0 time: 25288s job: 211 dft_time: 0
+#9126: cov: 3003 ft: 7657 corp: 469 exec/s: 0 oom/timeout/crash: 0/0/0 time: 25575s job: 213 dft_time: 0
+#9210: cov: 3003 ft: 7661 corp: 472 exec/s: 0 oom/timeout/crash: 0/0/0 time: 25665s job: 214 dft_time: 0
+#9275: cov: 3003 ft: 7662 corp: 473 exec/s: 0 oom/timeout/crash: 0/0/0 time: 25945s job: 215 dft_time: 0
+#9357: cov: 3003 ft: 7665 corp: 475 exec/s: 0 oom/timeout/crash: 0/0/0 time: 26024s job: 216 dft_time: 0
+#9445: cov: 3003 ft: 7666 corp: 476 exec/s: 0 oom/timeout/crash: 0/0/0 time: 26304s job: 217 dft_time: 0
+#9661: cov: 3003 ft: 7666 corp: 476 exec/s: 0 oom/timeout/crash: 0/0/0 time: 26355s job: 218 dft_time: 0
+#9841: cov: 3004 ft: 7673 corp: 483 exec/s: 0 oom/timeout/crash: 0/0/0 time: 26576s job: 219 dft_time: 0
+#9962: cov: 3004 ft: 7680 corp: 487 exec/s: 0 oom/timeout/crash: 0/0/0 time: 26707s job: 220 dft_time: 0
+#10094: cov: 3004 ft: 7681 corp: 488 exec/s: 0 oom/timeout/crash: 0/0/0 time: 26913s job: 221 dft_time: 0
+#10165: cov: 3004 ft: 7681 corp: 488 exec/s: 0 oom/timeout/crash: 0/0/0 time: 27038s job: 222 dft_time: 0
+#10226: cov: 3004 ft: 7687 corp: 493 exec/s: 0 oom/timeout/crash: 0/0/0 time: 27277s job: 223 dft_time: 0
+#10312: cov: 3004 ft: 7687 corp: 493 exec/s: 0 oom/timeout/crash: 0/0/0 time: 27408s job: 224 dft_time: 0
+#10375: cov: 3004 ft: 7688 corp: 494 exec/s: 0 oom/timeout/crash: 0/0/0 time: 27628s job: 225 dft_time: 0
+#10426: cov: 3004 ft: 7691 corp: 495 exec/s: 0 oom/timeout/crash: 0/0/0 time: 27764s job: 226 dft_time: 0
+#10482: cov: 3004 ft: 7692 corp: 496 exec/s: 0 oom/timeout/crash: 0/0/0 time: 27985s job: 227 dft_time: 0
+#10580: cov: 3004 ft: 7693 corp: 497 exec/s: 0 oom/timeout/crash: 0/0/0 time: 28116s job: 228 dft_time: 0
+#10689: cov: 3004 ft: 7693 corp: 497 exec/s: 0 oom/timeout/crash: 0/0/0 time: 28343s job: 229 dft_time: 0
+#10892: cov: 3007 ft: 7706 corp: 498 exec/s: 0 oom/timeout/crash: 0/0/0 time: 28404s job: 230 dft_time: 0
+#11019: cov: 3007 ft: 7706 corp: 498 exec/s: 0 oom/timeout/crash: 0/0/0 time: 28703s job: 231 dft_time: 0
+#11127: cov: 3007 ft: 7709 corp: 499 exec/s: 0 oom/timeout/crash: 0/0/0 time: 28770s job: 232 dft_time: 0
+#11206: cov: 3007 ft: 7709 corp: 499 exec/s: 0 oom/timeout/crash: 0/0/0 time: 29088s job: 234 dft_time: 0
+#11289: cov: 3008 ft: 7711 corp: 501 exec/s: 0 oom/timeout/crash: 0/0/0 time: 29162s job: 233 dft_time: 0
+#11370: cov: 3008 ft: 7715 corp: 503 exec/s: 0 oom/timeout/crash: 0/0/0 time: 29498s job: 235 dft_time: 0
+#11442: cov: 3008 ft: 7718 corp: 506 exec/s: 0 oom/timeout/crash: 0/0/0 time: 29569s job: 236 dft_time: 0
+#11586: cov: 3008 ft: 7718 corp: 506 exec/s: 0 oom/timeout/crash: 0/0/0 time: 29865s job: 237 dft_time: 0
+#11687: cov: 3008 ft: 7719 corp: 507 exec/s: 0 oom/timeout/crash: 0/0/0 time: 29936s job: 238 dft_time: 0
+#11811: cov: 3008 ft: 7722 corp: 510 exec/s: 0 oom/timeout/crash: 0/0/0 time: 30266s job: 239 dft_time: 0
+#11881: cov: 3008 ft: 7722 corp: 510 exec/s: 0 oom/timeout/crash: 0/0/0 time: 30332s job: 240 dft_time: 0
+#11948: cov: 3008 ft: 7728 corp: 512 exec/s: 0 oom/timeout/crash: 0/0/0 time: 30638s job: 241 dft_time: 0
+#12009: cov: 3008 ft: 7728 corp: 512 exec/s: 0 oom/timeout/crash: 0/0/0 time: 30706s job: 242 dft_time: 0
+#12136: cov: 3008 ft: 7737 corp: 513 exec/s: 0 oom/timeout/crash: 0/0/0 time: 30949s job: 243 dft_time: 0
+#12208: cov: 3008 ft: 7738 corp: 514 exec/s: 0 oom/timeout/crash: 0/0/0 time: 31084s job: 244 dft_time: 0
+#12292: cov: 3008 ft: 7738 corp: 514 exec/s: 0 oom/timeout/crash: 0/0/0 time: 31321s job: 245 dft_time: 0
+#12381: cov: 3008 ft: 7738 corp: 514 exec/s: 0 oom/timeout/crash: 0/0/0 time: 31430s job: 246 dft_time: 0
+#12494: cov: 3008 ft: 7741 corp: 515 exec/s: 0 oom/timeout/crash: 0/0/0 time: 31632s job: 247 dft_time: 0
+#12559: cov: 3008 ft: 7744 corp: 517 exec/s: 0 oom/timeout/crash: 0/0/0 time: 31780s job: 248 dft_time: 0
+#12642: cov: 3008 ft: 7744 corp: 517 exec/s: 0 oom/timeout/crash: 0/0/0 time: 32015s job: 249 dft_time: 0
+#12738: cov: 3008 ft: 7744 corp: 517 exec/s: 0 oom/timeout/crash: 0/0/0 time: 32092s job: 250 dft_time: 0
+#12799: cov: 3008 ft: 7744 corp: 517 exec/s: 0 oom/timeout/crash: 0/0/0 time: 32329s job: 251 dft_time: 0
+#12881: cov: 3008 ft: 7748 corp: 518 exec/s: 0 oom/timeout/crash: 0/0/0 time: 32472s job: 252 dft_time: 0
+#12955: cov: 3008 ft: 7754 corp: 521 exec/s: 0 oom/timeout/crash: 0/0/0 time: 32705s job: 253 dft_time: 0
+#13069: cov: 3008 ft: 7755 corp: 522 exec/s: 0 oom/timeout/crash: 0/0/0 time: 32864s job: 254 dft_time: 0
+#13162: cov: 3008 ft: 7755 corp: 522 exec/s: 0 oom/timeout/crash: 0/0/0 time: 33088s job: 255 dft_time: 0
+#13255: cov: 3008 ft: 7756 corp: 523 exec/s: 0 oom/timeout/crash: 0/0/0 time: 33184s job: 256 dft_time: 0
+#13344: cov: 3008 ft: 7757 corp: 524 exec/s: 0 oom/timeout/crash: 0/0/0 time: 33492s job: 257 dft_time: 0
+#13432: cov: 3008 ft: 7757 corp: 524 exec/s: 0 oom/timeout/crash: 0/0/0 time: 33583s job: 258 dft_time: 0
+#13564: cov: 3008 ft: 7759 corp: 526 exec/s: 0 oom/timeout/crash: 0/0/0 time: 33815s job: 259 dft_time: 0
+#13666: cov: 3008 ft: 7762 corp: 528 exec/s: 0 oom/timeout/crash: 0/0/0 time: 33978s job: 260 dft_time: 0
+#13749: cov: 3008 ft: 7762 corp: 528 exec/s: 0 oom/timeout/crash: 0/0/0 time: 34206s job: 261 dft_time: 0
+#13951: cov: 3008 ft: 7762 corp: 528 exec/s: 0 oom/timeout/crash: 0/0/0 time: 34367s job: 262 dft_time: 0
+#14113: cov: 3008 ft: 7763 corp: 529 exec/s: 0 oom/timeout/crash: 0/0/0 time: 34529s job: 263 dft_time: 0
+#14231: cov: 3008 ft: 7764 corp: 530 exec/s: 0 oom/timeout/crash: 0/0/0 time: 34743s job: 264 dft_time: 0
+#14310: cov: 3008 ft: 7764 corp: 530 exec/s: 0 oom/timeout/crash: 0/0/0 time: 34901s job: 265 dft_time: 0
+#14425: cov: 3008 ft: 7765 corp: 531 exec/s: 0 oom/timeout/crash: 0/0/0 time: 35073s job: 266 dft_time: 0
+#14547: cov: 3008 ft: 7765 corp: 531 exec/s: 0 oom/timeout/crash: 0/0/0 time: 35303s job: 267 dft_time: 0
+#14659: cov: 3008 ft: 7765 corp: 531 exec/s: 0 oom/timeout/crash: 0/0/0 time: 35404s job: 268 dft_time: 0
+#14818: cov: 3008 ft: 7766 corp: 532 exec/s: 0 oom/timeout/crash: 0/0/0 time: 35671s job: 269 dft_time: 0
+#15032: cov: 3008 ft: 7766 corp: 532 exec/s: 0 oom/timeout/crash: 0/0/0 time: 35768s job: 270 dft_time: 0
+#15134: cov: 3008 ft: 7767 corp: 533 exec/s: 0 oom/timeout/crash: 0/0/0 time: 36002s job: 271 dft_time: 0
+#15244: cov: 3008 ft: 7777 corp: 535 exec/s: 0 oom/timeout/crash: 0/0/0 time: 36170s job: 272 dft_time: 0
+#15368: cov: 3008 ft: 7777 corp: 535 exec/s: 0 oom/timeout/crash: 0/0/0 time: 36409s job: 273 dft_time: 0
+#15494: cov: 3008 ft: 7778 corp: 536 exec/s: 0 oom/timeout/crash: 0/0/0 time: 36570s job: 274 dft_time: 0
+#15648: cov: 3008 ft: 7778 corp: 536 exec/s: 0 oom/timeout/crash: 0/0/0 time: 36821s job: 275 dft_time: 0
+#15898: cov: 3008 ft: 7778 corp: 536 exec/s: 0 oom/timeout/crash: 0/0/0 time: 36946s job: 276 dft_time: 0
+#15989: cov: 3008 ft: 7779 corp: 537 exec/s: 0 oom/timeout/crash: 0/0/0 time: 37155s job: 277 dft_time: 0
+#16078: cov: 3008 ft: 7779 corp: 537 exec/s: 0 oom/timeout/crash: 0/0/0 time: 37330s job: 278 dft_time: 0
+#16223: cov: 3008 ft: 7779 corp: 537 exec/s: 0 oom/timeout/crash: 0/0/0 time: 37555s job: 279 dft_time: 0
+#16400: cov: 3008 ft: 7781 corp: 538 exec/s: 0 oom/timeout/crash: 0/0/0 time: 37671s job: 280 dft_time: 0
+#16493: cov: 3008 ft: 7783 corp: 540 exec/s: 0 oom/timeout/crash: 0/0/0 time: 37925s job: 281 dft_time: 0
+==113892== libFuzzer: run interrupted; exiting
+stat::number_of_executed_units: 0
+stat::average_exec_per_sec:     0
+stat::new_units_added:          0
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              323

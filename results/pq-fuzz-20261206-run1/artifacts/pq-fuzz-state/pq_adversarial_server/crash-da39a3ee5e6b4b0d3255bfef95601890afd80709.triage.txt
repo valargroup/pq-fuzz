@@ -1,0 +1,12 @@
+
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 4143538652
+INFO: Loaded 1 modules   (455465 inline 8-bit counters): 455465 [0x5d6a80c085b0, 0x5d6a80c778d9), 
+INFO: Loaded 1 PC tables (455465 PCs): 455465 [0x5d6a80c778e0,0x5d6a8136ab70), 
+/var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/pq_adversarial_server: Running 1 inputs 1 time(s) each.
+Running: /var/lib/pq-fuzz/artifacts/pq_adversarial_server/crash-da39a3ee5e6b4b0d3255bfef95601890afd80709
+Executed /var/lib/pq-fuzz/artifacts/pq_adversarial_server/crash-da39a3ee5e6b4b0d3255bfef95601890afd80709 in 0 ms
+***
+*** NOTE: fuzzing was not performed, you have only
+***       executed the target code on a fixed set of inputs.
+***

@@ -1,0 +1,18 @@
+[package]
+name = "zips45-ledger-pr28-wrap"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+bench = []
+
+[dependencies]
+ledger_device_sdk = { path = "../ledger-wrap/shim-sdk" }
+hybrid-array = { version = "0.3", features = ["extra-sizes"] }
+typenum = "1"
+zerocopy = { version = "0.7.34", features = ["derive"] }
+sha2 = { version = "0.10", default-features = false }
+hmac = "0.12"
+zeroize = { version = "1.8", default-features = false }
+zpq-sha2-160 = { path = "../../../vendor-pins/bonsai.tf-ledger-pr28", default-features = false, features = ["sign", "std"] }

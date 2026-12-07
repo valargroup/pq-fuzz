@@ -1,0 +1,22 @@
+[Unit]
+Description=Bonsai PQ LibFuzzer Target (%i)
+After=network.target
+
+[Service]
+Type=simple
+User=fuzz
+Group=fuzz
+WorkingDirectory=/var/lib/pq-fuzz
+EnvironmentFile=/var/lib/pq-fuzz/env/%i.env
+# Default safety cap; per-target MemoryMax drop-in overrides for heavy DB targets
+MemoryMax=4500M
+OOMPolicy=kill
+Nice=5
+ExecStart=/var/lib/pq-fuzz/bin/run-one-target.sh %i
+Restart=on-failure
+RestartSec=10
+StandardOutput=append:/var/lib/pq-fuzz/logs/%i.log
+StandardError=append:/var/lib/pq-fuzz/logs/%i.log
+
+[Install]
+WantedBy=multi-user.target

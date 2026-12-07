@@ -1,0 +1,18 @@
+[package]
+name = "bonsai-actual-splice"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[features]
+bench = []
+
+[dependencies]
+blake2 = "0.10.6"
+hybrid-array = { version = "0.3", features = ["extra-sizes"] }
+typenum = "1"
+zerocopy = { version = "0.7.34", features = ["derive"] }
+zpq-blake2-160 = { path = "../../../../../../../../bonsai.port-erase" }
+zpq-blake2-160-v03 = { package = "zpq-blake2-160", version = "=0.3.0" }

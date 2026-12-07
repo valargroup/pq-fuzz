@@ -1,0 +1,76 @@
+[package]
+name = "premerge-script-pairs-r2-fuzz"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+bech32 = "0.11"
+sha2 = "0.10"
+
+premerge-ref-oracles = { path = "../ref-oracles" }
+
+# Lane A: common#830 (aff3fcb0a) closed PQ script body language
+zcash_script = { package = "premerge-closed-zcash-script", path = "../closed-script-crate", default-features = false, features = ["std", "signature-validation"] }
+
+# Lane B: common#831 (9241a4c2c) + zakura#2938 (507d69a07d) height-gated raw PQ (format, scheme) pairs
+zcash_primitives = { package = "zakura-primitives", path = "../../../vendor-pins/common.tf-premerge-pairs/crates/zcash_primitives", default-features = false, features = ["std", "pczt"] }
+zcash_transparent = { package = "zakura-transparent", path = "../../../vendor-pins/common.tf-premerge-pairs/crates/zcash_transparent", default-features = false, features = ["std", "pczt"] }
+zcash_protocol = { package = "zakura-protocol", path = "../../../vendor-pins/common.tf-premerge-pairs/crates/zcash_protocol", default-features = false, features = ["std"] }
+zakura-chain = { path = "../../../vendor-pins/zakura.tf-premerge-pairs/crates/zakura-chain", features = ["nu8-private"] }
+zakura-consensus = { path = "../../../vendor-pins/zakura.tf-premerge-pairs/crates/zakura-consensus" }
+
+# Lane C1: common#848 stacked on common#833 (f8e84376f) R2 UA / UFVK / opaque receiver rules (7.0.0-alpha.3)
+zcash_address_r2 = { package = "zakura-address", path = "../../../vendor-pins/common.tf-premerge-r2/crates/zcash_address", default-features = false, features = ["std"] }
+zcash_protocol_r2 = { package = "zakura-protocol", path = "../../../vendor-pins/common.tf-premerge-r2/crates/zcash_protocol", default-features = false, features = ["std"] }
+
+# Lane C2: common#834 stacked on common#816 (69d648d30) UIVK PqReceivers cap/dedup/import_update (7.0.0-alpha.1)
+zcash_address_uivk = { package = "zakura-address", path = "../../../vendor-pins/common.tf-premerge-uivk/crates/zcash_address", default-features = false, features = ["std"] }
+zcash_protocol_uivk = { package = "zakura-protocol", path = "../../../vendor-pins/common.tf-premerge-uivk/crates/zcash_protocol", default-features = false, features = ["std"] }
+
+# Patch Common 7.0.0-alpha.2 crates used by zakura.tf-premerge-pairs:
+# - zakura-zcash-script -> common#830 (closed PQ script body language)
+# - all other 28 crates -> common#831 (raw PQ pairs by height)
+[patch.crates-io]
+zakura-address = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/zcash_address" }
+zakura-bellman = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/bellman" }
+zakura-bento = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/bento" }
+zakura-bento-core = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/bento-core" }
+zakura-bento-macros = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/bento-macros" }
+zakura-bls12-381 = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/bls12_381" }
+zakura-equihash = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/equihash" }
+zakura-halo2-gadgets = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/halo2_gadgets" }
+zakura-halo2-poseidon = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/halo2_poseidon" }
+zakura-halo2-proofs = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/halo2_proofs" }
+zakura-jubjub = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/jubjub" }
+zakura-note-encryption = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/zcash_note_encryption" }
+zakura-orchard = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/orchard" }
+zakura-orchard-legacy = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/orchard-legacy" }
+zakura-pairing = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/pairing" }
+zakura-pasta-curves = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/pasta_curves" }
+zakura-primitives = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/zcash_primitives" }
+zakura-protocol = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/zcash_protocol" }
+zakura-reddsa = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/reddsa" }
+zakura-redjubjub = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/redjubjub" }
+zakura-sapling-crypto = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/sapling-crypto" }
+zakura-sensei = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/sensei" }
+zakura-sensei-artifacts = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/sensei-artifacts" }
+zakura-sensei-macros = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/sensei-macros" }
+zakura-sensei-shared = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/sensei-shared" }
+zakura-sinsemilla = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/sinsemilla" }
+zakura-transparent = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/zcash_transparent" }
+zakura-udon = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/udon" }
+zakura-zcash-script = { path = "../../../vendor-pins/common.tf-premerge-pairs/crates/zcash_script" }
+
+[[bin]]
+name = "premerge_pq_script_pairs_r2"
+path = "fuzz_targets/premerge_pq_script_pairs_r2.rs"
+test = false
+doc = false
+bench = false

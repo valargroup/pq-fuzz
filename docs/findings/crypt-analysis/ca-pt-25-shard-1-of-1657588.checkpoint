@@ -1,0 +1,10 @@
+CA_PT_25_CHECKPOINT_V2
+manifest_hash=b0458634539ce3c67e11adb7395a9a0f5e9b79e98ca31c1e544fa07b12ff4c3e
+shard_start=102400058
+shard_end=204800116
+next_cell=204800116
+cells_scanned=102400058
+qualifying_counters=24792
+hit_cell=none
+hit_source_index=none
+checksum=b15f6d83599ceee4c146a0ed08ab0aea267c5f390b2de6cbdbf5a531b8879db3

@@ -1,0 +1,12 @@
+
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 3525950031
+INFO: Loaded 1 modules   (376726 inline 8-bit counters): 376726 [0x5562b892b7d0, 0x5562b8987766), 
+INFO: Loaded 1 PC tables (376726 PCs): 376726 [0x5562b8987768,0x5562b8f470c8), 
+/var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/pq_sqlite_state: Running 1 inputs 1 time(s) each.
+Running: /var/lib/pq-fuzz/artifacts/pq_sqlite_state/crash-da39a3ee5e6b4b0d3255bfef95601890afd80709
+Executed /var/lib/pq-fuzz/artifacts/pq_sqlite_state/crash-da39a3ee5e6b4b0d3255bfef95601890afd80709 in 0 ms
+***
+*** NOTE: fuzzing was not performed, you have only
+***       executed the target code on a fixed set of inputs.
+***

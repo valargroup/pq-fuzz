@@ -1,0 +1,72 @@
+warning: unused import: `core::convert::Infallible`
+  --> /home/evan/src/valar/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/builder.rs:55:5
+   |
+55 | use core::convert::Infallible;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zakura-primitives` (lib) generated 1 warning (run `cargo fix --lib -p zakura-primitives` to apply 1 suggestion)
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.06s
+warning: unused import: `core::convert::Infallible`
+  --> /home/evan/src/valar/common.tf-fuzz-pin/crates/zcash_primitives/src/transaction/builder.rs:55:5
+   |
+55 | use core::convert::Infallible;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zakura-primitives` (lib) generated 1 warning (run `cargo fix --lib -p zakura-primitives` to apply 1 suggestion)
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.17s
+     Running `/home/evan/.tmp/target-resource-tf-fuzz-common/x86_64-unknown-linux-gnu/release/ufvk_uivk_decode -artifact_prefix=fuzz/artifacts/ufvk_uivk_decode/ -runs=1 ../artifacts/ufvk_uivk_decode/repro_common5_uivk_sapling_companion.txt`
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 2066480000
+INFO: Loaded 1 modules   (7567 inline 8-bit counters): 7567 [0x560178e4b650, 0x560178e4d3df), 
+INFO: Loaded 1 PC tables (7567 PCs): 7567 [0x560178e4d3e0,0x560178e6acd0), 
+/home/evan/.tmp/target-resource-tf-fuzz-common/x86_64-unknown-linux-gnu/release/ufvk_uivk_decode: Running 1 inputs 1 time(s) each.
+Running: ../artifacts/ufvk_uivk_decode/repro_common5_uivk_sapling_companion.txt
+
+thread '<unnamed>' (2187012) panicked at fuzz_targets/ufvk_uivk_decode.rs:119:25:
+DEFECT common-5 (UIVK 0x04 companion rule): Uivk::decode accepted forbidden companion Ivk::Sapling("...") alongside typecode 0x04 in "uvi1zxx0mhq5ysfl3yvax3snd7e2x3up9nqv6paj2rk3365ct2rlkfnw27uhhtn96x0zwfckuemw7jwr6hqdpcl6xvea9h9znzd2zsw62vnsskwrz9k57ml4dcd6937qcuugg3sry2yyypfkx355w6mgg7zpl560emhn4p2w4srvexcnsg94gg5jxssq34xsqdrpvm"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+==2187012== ERROR: libFuzzer: deadly signal
+    #0 0x560178c25f91 in __sanitizer_print_stack_trace (/home/evan/.tmp/target-resource-tf-fuzz-common/x86_64-unknown-linux-gnu/release/ufvk_uivk_decode+0x27cf91) (BuildId: a265b33215760d2db28ce9d986a360ac1eb0e8db)
+    #1 0x560178cd70a7 in fuzzer::PrintStackTrace() /home/evan/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/libfuzzer/FuzzerUtil.cpp:210:38
+    #2 0x560178d59951 in fuzzer::Fuzzer::CrashCallback() /home/evan/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/libfuzzer/FuzzerLoop.cpp:231:18
+    #3 0x560178d59951 in fuzzer::Fuzzer::CrashCallback() /home/evan/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/libfuzzer/FuzzerLoop.cpp:226:6
+    #4 0x7f1bc1c3e6ef  (/usr/lib/libc.so.6+0x3e6ef) (BuildId: 6961407ef2e7877eabf5ed8c5a39aea9de7194c1)
+    #5 0x7f1bc1c9a11b in __pthread_kill_implementation /usr/src/debug/glibc/glibc/nptl/pthread_kill.c:43:17
+    #6 0x7f1bc1c3e5cf in raise /usr/src/debug/glibc/glibc/signal/../sysdeps/posix/raise.c:26:13
+    #7 0x7f1bc1c25684 in abort /usr/src/debug/glibc/glibc/stdlib/abort.c:77:3
+    #8 0x560178e0ea29 in std::sys::pal::unix::abort_internal /rustc/af3d95584dbddcae597890340995509a7fb47a50/library/std/src/sys/pal/unix/mod.rs:301:14
+    #9 0x560178e0d448 in std::process::abort /rustc/af3d95584dbddcae597890340995509a7fb47a50/library/std/src/process.rs:2638:5
+    #10 0x560178c86064 in libfuzzer_sys::initialize::{closure#0} /home/evan/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs:94:9
+    #11 0x560178e0d6d1 in <alloc::boxed::Box<dyn for<'a, 'b> core::ops::function::Fn<(&'a std::panic::PanicHookInfo<'b>,), Output = ()> + core::marker::Sync + core::marker::Send> as core::ops::function::Fn<(&std::panic::PanicHookInfo,)>>::call /rustc/af3d95584dbddcae597890340995509a7fb47a50/library/alloc/src/boxed.rs:2335:9
+    #12 0x560178e0d6d1 in std::panicking::panic_with_hook /rustc/af3d95584dbddcae597890340995509a7fb47a50/library/std/src/panicking.rs:823:13
+    #13 0x560178dfda01 in std::panicking::panic_handler::{closure#0} /rustc/af3d95584dbddcae597890340995509a7fb47a50/library/std/src/panicking.rs:688:13
+    #14 0x560178df3268 in std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !> /rustc/af3d95584dbddcae597890340995509a7fb47a50/library/std/src/sys/backtrace.rs:182:18
+    #15 0x560178dfe0fc in __rustc::rust_begin_unwind /rustc/af3d95584dbddcae597890340995509a7fb47a50/library/std/src/panicking.rs:679:5
+    #16 0x560178e215cb in core::panicking::panic_fmt /rustc/af3d95584dbddcae597890340995509a7fb47a50/library/core/src/panicking.rs:80:14
+    #17 0x560178c6e318 in ufvk_uivk_decode::check_vk_string /home/evan/src/valar/art/inbox/pq-trans/property-testing/local-fuzz/common/fuzz/fuzz_targets/ufvk_uivk_decode.rs
+    #18 0x560178c72956 in ufvk_uivk_decode::_::__libfuzzer_sys_run /home/evan/src/valar/art/inbox/pq-trans/property-testing/local-fuzz/common/fuzz/fuzz_targets/ufvk_uivk_decode.rs:232:13
+    #19 0x560178c84c96 in rust_fuzzer_test_input /home/evan/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs:276:60
+    #20 0x560178c85bf4 in {closure#0} /home/evan/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs:62:9
+    #21 0x560178c85bf4 in std::panicking::catch_unwind::do_call::<libfuzzer_sys::test_input_wrap::{closure#0}, i32> /rustc/af3d95584dbddcae597890340995509a7fb47a50/library/std/src/panicking.rs:576:43
+    #22 0x560178c86838 in __rust_try libfuzzer_sys.d2ebc5cdbe349cec-cgu.0
+    #23 0x560178c852ed in catch_unwind<i32, libfuzzer_sys::test_input_wrap::{closure_env#0}> /rustc/af3d95584dbddcae597890340995509a7fb47a50/library/std/src/panicking.rs:544:19
+    #24 0x560178c852ed in catch_unwind<libfuzzer_sys::test_input_wrap::{closure_env#0}, i32> /rustc/af3d95584dbddcae597890340995509a7fb47a50/library/std/src/panic.rs:359:14
+    #25 0x560178c852ed in LLVMFuzzerTestOneInput /home/evan/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/src/lib.rs:60:22
+    #26 0x560178d5a8dc in fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long) /home/evan/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/libfuzzer/FuzzerLoop.cpp:619:15
+    #27 0x560178c8da0f in fuzzer::RunOneTest(fuzzer::Fuzzer*, char const*, unsigned long) /home/evan/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/libfuzzer/FuzzerDriver.cpp:335:21
+    #28 0x560178cbdffe in fuzzer::FuzzerDriver(int*, char***, int (*)(unsigned char const*, unsigned long)) /home/evan/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/libfuzzer/FuzzerDriver.cpp:871:19
+    #29 0x560178c868de in main /home/evan/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libfuzzer-sys-0.4.13/libfuzzer/FuzzerMain.cpp:20:30
+    #30 0x7f1bc1c27780 in __libc_start_call_main /usr/src/debug/glibc/glibc/csu/../sysdeps/nptl/libc_start_call_main.h:59:16
+    #31 0x7f1bc1c278b8 in __libc_start_main /usr/src/debug/glibc/glibc/csu/../csu/libc-start.c:372:3
+    #32 0x560178b90324 in _start (/home/evan/.tmp/target-resource-tf-fuzz-common/x86_64-unknown-linux-gnu/release/ufvk_uivk_decode+0x1e7324) (BuildId: a265b33215760d2db28ce9d986a360ac1eb0e8db)
+
+NOTE: libFuzzer has rudimentary signal handlers.
+      Combine libFuzzer with AddressSanitizer or similar for better crash reports.
+SUMMARY: libFuzzer: deadly signal
+────────────────────────────────────────────────────────────────────────────────
+
+Error: Fuzz target exited with exit status: 77

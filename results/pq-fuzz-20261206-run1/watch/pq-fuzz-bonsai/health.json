@@ -1,0 +1,105 @@
+{
+  "hostname": "pq-fuzz-bonsai",
+  "checked_at": "2026-12-07T18:26:19Z",
+  "loadavg": [
+    "12.82",
+    "17.06",
+    "17.81"
+  ],
+  "disk_total_gb": 386.4,
+  "disk_used_pct": 1.8,
+  "units": [
+    {
+      "target": "apdu_state_machine",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              373",
+      "artifact_count": 0
+    },
+    {
+      "target": "device_host_byte_exposure",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              453",
+      "artifact_count": 0
+    },
+    {
+      "target": "primitives_diff",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              194",
+      "artifact_count": 0
+    },
+    {
+      "target": "regrind_verify",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              351",
+      "artifact_count": 0
+    },
+    {
+      "target": "sign_roundtrip",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              392",
+      "artifact_count": 0
+    },
+    {
+      "target": "signer_rules",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "#46862: cov: 1456 ft: 4692 corp: 346 exec/s: 0 oom/timeout/crash: 0/0/1 time: 43401s job: 414 dft_time: 0",
+      "artifact_count": 0
+    },
+    {
+      "target": "uivk_context_and_device_host",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "#42337: cov: 17706 ft: 47864 corp: 725 exec/s: 0 oom/timeout/crash: 0/0/0 time: 43401s job: 382 dft_time: 0",
+      "artifact_count": 0
+    },
+    {
+      "target": "verify_raw",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              102",
+      "artifact_count": 0
+    },
+    {
+      "target": "verify_structured",
+      "active": "failed",
+      "sub": "failed",
+      "restarts": 0,
+      "memory_bytes": 0,
+      "log_age_secs": 24.3,
+      "last_stat": "stat::peak_rss_mb:              376",
+      "artifact_count": 2
+    }
+  ],
+  "total_artifacts": 2,
+  "unique_signatures": 2
+}

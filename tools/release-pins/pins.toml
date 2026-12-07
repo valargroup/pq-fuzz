@@ -1,0 +1,105 @@
+# Candidate release manifest for the PQ transparent release (release-testing-1).
+#
+# audit.py compares every repository with the values below. Each value cites its oracle.
+# The manifest is a draft: nobody has reviewed it, and it is not a release decision.
+
+[manifest]
+schema = "release-pins-v1"
+candidate = "bonsai-0.4.0"
+status = "draft, unreviewed"
+
+# The Bonsai scheme of the release: zpq-blake2-160 0.4.0, BLAKE2s parents (valargroup/bonsai 54bf462).
+[scheme]
+crate = "zpq-blake2-160"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+bonsai_revision = "54bf46204dba57f6b770d19ab0916c6980230eb1"
+# SHA-256 of the 182-byte parameter block P that docs/spec.md publishes at 54bf462 (table
+# "P is 182 bytes", five labels ending in BLAKE2s-256). test_audit.py rebuilds P from that table
+# and checks the spec's BLAKE2b-512(P) before it checks this digest.
+parameter_block_sha256 = "3d2e8644c8f3098d9f9b31bbb779624fb4d7c5db8b627003a3815b4c7e0cbf34"
+# vectors/SHA256SUMS at 54bf462 lists this digest for 130.sig.
+vector_130_sig_sha256 = "c06d51c4458ce4af918adcc7404b1e0b9050f0299952b347566cc4958dd8479c"
+# SHA-256 of vectors/pk.bin at 54bf462 (SHA256SUMS does not list pk.bin).
+vector_pk_bin_sha256 = "bbc2b013cc37430905213886e3658a9f9246f789e6ce66c3998e0a7e0281c569"
+
+# The Bonsai revision whose vectors stand for each published version (comparison 3). The
+# crates.io packages record their source commit in .cargo_vcs_info.json; 0.4.0 is unpublished.
+[[releases]]
+crate = "zpq-sha2-160"
+version = "0.2.0"
+bonsai_revision = "f5b15c5b446bb03704fb98623d856ebf9e69dd71"
+
+[[releases]]
+crate = "zpq-blake2-160"
+version = "0.3.0"
+bonsai_revision = "0586ab1e776a26ae64183954785c61117c2a7c9e"
+
+[[releases]]
+crate = "zpq-blake2-160"
+version = "0.4.0-rc.1"
+bonsai_revision = "ee1a5e4cdfe1bf5ea086030b26a60e6fb11d2c7f"
+
+[[releases]]
+crate = "zpq-blake2-160"
+version = "0.4.0"
+bonsai_revision = "54bf46204dba57f6b770d19ab0916c6980230eb1"
+
+# The Common revision that every consumer must resolve: Common main as the inventory read it
+# (7.0.0-alpha.4). Nobody has chosen a Common revision with the 0.4.0 scheme yet.
+[common]
+revision = "28a1c5ae5da427c5a674859481df64b29e44b42b"
+
+# zcash/zips#1519 assigns 0x8787A320 to v7 in ZIP 248: the first four bytes of SHA-256("zip248").
+[v7]
+version_group_id = "0x8787A320"
+
+# The draft ZIP "Post-Quantum Transparent Key and Address Derivation" (zcash/zips branch
+# pq-transparent-address-derivation, 9f54163e): ContextString is the 25 ASCII bytes below, and the
+# receiver is the scheme byte followed by the 32-byte commitment.
+[derivation]
+context_string = "Zcash PQ transparent keys"
+receiver_bytes = 33
+
+# The Ledger app hash per device (release-testing-6, reproducible_ledger.sh). No reviewed build
+# exists yet, so the values are empty and the script checks only that two builds agree.
+[ledger]
+nanosplus_app_hash = ""
+flex_app_hash = ""
+
+# The repositories of the release. `ref` is what a default run audits (its current head);
+# `revision` is what the inventory read, audited with --pinned.
+[repositories.bonsai]
+repository = "valargroup/bonsai"
+ref = "main"
+revision = "54bf46204dba57f6b770d19ab0916c6980230eb1"
+
+[repositories.common]
+repository = "zakura-core/common"
+ref = "main"
+revision = "28a1c5ae5da427c5a674859481df64b29e44b42b"
+locks = ["Cargo.lock"]
+
+[repositories.wallet]
+repository = "zakura-core/wallet-libraries"
+ref = "main"
+revision = "1d39fed4aa4721e43ba2b95d214a5a76cf0ec619"
+locks = ["Cargo.lock"]
+
+[repositories.zakura]
+repository = "zakura-core/zakura"
+ref = "main"
+revision = "8e37f7d7352ac20202ddb8145ad1a5741d556311"
+locks = ["Cargo.lock"]
+
+# keystone3-firmware#43, the Bonsai signer branch.
+[repositories.keystone]
+repository = "valargroup/keystone3-firmware"
+ref = "refs/pull/43/head"
+revision = "cb55636a9e6c0638a2f00613e320590c18879a7f"
+locks = ["rust/Cargo.lock", "bonsai-regtest-signer/Cargo.lock"]
+
+[repositories.lightwalletd]
+repository = "zcashlabs/lightwalletd"
+ref = "feat/pq-transparent-serving"
+revision = "5230218adad424ebc8b96868233cc3ea00b0d275"

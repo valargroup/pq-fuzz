@@ -1,0 +1,70 @@
+[package]
+name = "k2-w1-local-fuzz"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+arbitrary = "1.4"
+libfuzzer-sys = "0.4"
+k2-w1-fuzz-support = { path = ".." }
+sha2 = { version = "0.10.9", default-features = false }
+zeroize = { version = "1.8", default-features = false }
+
+[profile.release]
+opt-level = 3
+debug = 1
+
+[[bin]]
+name = "k2_w1_candidate_diff"
+path = "fuzz_targets/k2_w1_candidate_diff.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "w1_fault_injection"
+path = "fuzz_targets/w1_fault_injection.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "canonical_and_common_faults"
+path = "fuzz_targets/canonical_and_common_faults.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "firmware_release_barrier"
+path = "fuzz_targets/firmware_release_barrier.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "attack_oracle_controls"
+path = "fuzz_targets/attack_oracle_controls.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "blake2_w1_checked_and_erase"
+path = "fuzz_targets/blake2_w1_checked_and_erase.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bonsai_otk_grafting_and_canon"
+path = "fuzz_targets/bonsai_otk_grafting_and_canon.rs"
+test = false
+doc = false
+bench = false

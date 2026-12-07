@@ -1,0 +1,11 @@
+{
+  "all_fixed_targets_exact_two": false,
+  "all_forged": false,
+  "context_count": 3,
+  "predeclared_target": {"kind":1,"site":127,"bit":36},
+  "contexts": [
+    {"label":"K0/A0","key_iteration":0,"top_leaf":357,"public_base_iteration":834,"source_iterations":[0,551],"target_iteration":3281,"target_fault":{"kind":1,"site":127,"occurrence":127,"bit":36},"distinct_source_roots":40960,"duplicate_source_roots":0,"source_counter_probes":168989329,"target_counter_probes":225,"target_root_aliases_excluded":1,"minimum_source_transcripts":2,"selected":[{"kind":2,"site":54,"occurrence":54,"bit":58,"iteration":0},{"kind":1,"site":74,"occurrence":74,"bit":24,"iteration":551}],"invalid_selected_sources":0,"composition_faulted_operations":3,"forgery_verified":true},
+    {"label":"K0/A1","key_iteration":0,"top_leaf":83,"public_base_iteration":43,"source_iterations":[152,177],"target_iteration":259,"target_fault":{"kind":1,"site":127,"occurrence":127,"bit":36},"distinct_source_roots":40960,"duplicate_source_roots":0,"source_counter_probes":170292902,"target_counter_probes":11952,"target_root_aliases_excluded":1,"minimum_source_transcripts":null,"selected":[],"invalid_selected_sources":0,"composition_faulted_operations":null,"forgery_verified":false},
+    {"label":"K1/A0","key_iteration":1,"top_leaf":357,"public_base_iteration":30,"source_iterations":[85,1047],"target_iteration":1110,"target_fault":{"kind":1,"site":127,"occurrence":127,"bit":36},"distinct_source_roots":40960,"duplicate_source_roots":0,"source_counter_probes":170664981,"target_counter_probes":3602,"target_root_aliases_excluded":1,"minimum_source_transcripts":null,"selected":[],"invalid_selected_sources":0,"composition_faulted_operations":null,"forgery_verified":false}
+  ]
+}

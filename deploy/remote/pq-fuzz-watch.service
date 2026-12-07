@@ -1,0 +1,11 @@
+[Unit]
+Description=Bonsai PQ Fuzz Crash Watcher & Deduplicator
+After=network.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/var/lib/pq-fuzz
+EnvironmentFile=-/var/lib/pq-fuzz/env/watch.env
+ExecStart=/usr/bin/python3 /var/lib/pq-fuzz/bin/pq-fuzz-watch.py
+Nice=10

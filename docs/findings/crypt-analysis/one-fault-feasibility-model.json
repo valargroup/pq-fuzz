@@ -1,0 +1,54 @@
+{
+  "constants": {
+    "chains": 53,
+    "counters_per_target_root": 4294967296,
+    "digit_sum": 232,
+    "fault_sources": 40960,
+    "max_digit": 7,
+    "samples": 10000,
+    "seed": "0x6a09e667f3bcc909",
+    "target_roots": 40960
+  },
+  "fixed_sum_space": {
+    "count": 352966617337546878494264511422461867248257216,
+    "log2_count": 147.98436791865663,
+    "mean_raw_counters_per_qualifying_vector": 4140.622839505665,
+    "qualifying_probability": 0.00024150955997706534
+  },
+  "full_grid_estimate": {
+    "cells": 175921860444160,
+    "expected_counters_per_root_to_first_hit": 47715456.653649844,
+    "expected_full_grid_hits": 90.01207569227927,
+    "expected_raw_cells_to_first_hit": 1954425104533.4976,
+    "log2_expected_counters_per_root_to_first_hit": 25.507953343973558,
+    "log2_expected_raw_cells_to_first_hit": 40.82988143886092,
+    "log2_raw_hit_probability": -40.82988143886092
+  },
+  "honest_plus_one_fault": {
+    "conditional_coverage_log2_mean_probability": -43.859047109009644,
+    "conditional_coverage_log2_median": -49.36548735453615,
+    "conditional_coverage_log2_p10": -55.365762695903555,
+    "conditional_coverage_log2_p90": -43.90940031832833,
+    "median_raw_counter_work_log2": 61.381119435879526,
+    "shared_honest_40960_source_union_probability": 2.1185886478336e-09,
+    "shared_honest_40960_source_union_probability_log2": -28.814249357517546
+  },
+  "model": {
+    "digit_vectors": "uniform among fixed-sum vectors",
+    "fault_sources": "independent conditioned digit vectors sharing one honest transcript",
+    "hash_outputs": "independent across roots and counters",
+    "union_estimator": "mean of 1-(1-q(h,t))^40960 with q counted exactly"
+  },
+  "one_source_condition": {
+    "coordinatewise_cover_and_equal_sum_implies_identical": true,
+    "full_grid_exact_digit_collision_expectation": 4.930380657631324e-30,
+    "full_grid_exact_digit_collision_expectation_log2": -97.35614381022528,
+    "proof": "s_i <= t_i and sum(s)=sum(t)=232 imply sum(t_i-s_i)=0, so every t_i-s_i=0",
+    "strict_one_source_cover_exists": false
+  },
+  "sampling": {
+    "generator": "SplitMix64 with unbiased rejection sampling",
+    "percentile_index": "floor(p*(samples-1))",
+    "vectors_per_sample": 3
+  }
+}

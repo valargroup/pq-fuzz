@@ -1,0 +1,41 @@
+{
+  "canonical_counter": 3559,
+  "counter_limit": 4294967295,
+  "device_fault_count": 2,
+  "distinct_source_roots": 40960,
+  "duplicate_source_roots": 0,
+  "forgery_verified": true,
+  "honest_target_prefix_bytes": 6428,
+  "honest_target_root": true,
+  "invalid_selected_sources": 0,
+  "one_source_covered_counters_before_hit": 0,
+  "parallel_counter_evaluations": 8388608,
+  "path_mutation_count": 0,
+  "qualifying_counters": 1952,
+  "raw_counter_probes": 8320978,
+  "selected": [
+    {
+      "kind": 1,
+      "site": 5,
+      "occurrence": 6,
+      "bit": 25,
+      "iteration": 0
+    },
+    {
+      "kind": 1,
+      "site": 55,
+      "occurrence": 55,
+      "bit": 134,
+      "iteration": 551
+    }
+  ],
+  "selected_counter": 8320977,
+  "signature_canonical": false,
+  "source_counter_probes": 168989329,
+  "source_device_faults": 2,
+  "source_root_schedules": 40960,
+  "source_signatures_verify": true,
+  "target_device_faults": 0,
+  "target_path_mutations": 0,
+  "two_source_counter_found": true
+}

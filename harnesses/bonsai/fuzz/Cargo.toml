@@ -1,0 +1,65 @@
+[package]
+name = "bonsai-local-fuzz"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+arbitrary = "1.4"
+libfuzzer-sys = "0.4"
+bonsai-fuzz-support = { path = ".." }
+zpq-blake2-160 = { path = "../../../vendor-pins/bonsai.tf-pin", default-features = false, features = ["sign", "std", "trace"] }
+blake2 = { version = "0.10.6", default-features = false }
+blake2b_simd = "1.0"
+blake2s_simd = "1.0"
+
+[profile.release]
+opt-level = 3
+debug = 1
+
+[[bin]]
+name = "verify_raw"
+path = "fuzz_targets/verify_raw.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "verify_structured"
+path = "fuzz_targets/verify_structured.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "regrind_verify"
+path = "fuzz_targets/regrind_verify.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sign_roundtrip"
+path = "fuzz_targets/sign_roundtrip.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "signer_rules"
+path = "fuzz_targets/signer_rules.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "primitives_diff"
+path = "fuzz_targets/primitives_diff.rs"
+test = false
+doc = false
+bench = false

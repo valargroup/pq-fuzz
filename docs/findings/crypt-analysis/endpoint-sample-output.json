@@ -1,0 +1,24 @@
+{
+  "attack_start_calls": 5802,
+  "covering_transcripts": 4,
+  "discovery_fault_attempts": 20,
+  "duplicate_internal_messages": 0,
+  "endpoint_schedules": 20,
+  "expanded_all_bits": false,
+  "exact_minimum_within_enumerated_pool": true,
+  "forgery_verified": true,
+  "invalid_selected_transcripts": 1,
+  "position_screening_apdu_calls_exercised": false,
+  "position_screening_computations": 5797,
+  "public_counter_probes": 98307,
+  "selected": [
+    {"kind": 2, "occurrence": 0, "bit": 40, "iteration": 551},
+    {"kind": 1, "occurrence": 0, "bit": 120, "iteration": 2968},
+    {"kind": 1, "occurrence": 127, "bit": 40, "iteration": 5105},
+    {"kind": 1, "occurrence": 127, "bit": 120, "iteration": 5634}
+  ],
+  "selected_replay_calls": 4,
+  "target_fault": {"kind": 2, "occurrence": 64, "bit": 20, "iteration": 3281},
+  "total_attack_fault_attempts": 25,
+  "unique_changed_messages": 20
+}

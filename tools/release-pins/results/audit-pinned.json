@@ -1,0 +1,418 @@
+{
+  "checks": [
+    {
+      "repository": "valargroup/bonsai",
+      "revision": "54bf46204dba57f6b770d19ab0916c6980230eb1",
+      "comparison": 1,
+      "item": "crate in Cargo.toml",
+      "observed": "zpq-blake2-160 0.4.0",
+      "expected": "zpq-blake2-160 0.4.0",
+      "ok": true
+    },
+    {
+      "repository": "valargroup/bonsai",
+      "revision": "54bf46204dba57f6b770d19ab0916c6980230eb1",
+      "comparison": 2,
+      "item": "crate parameter block SHA-256",
+      "observed": "3d2e8644c8f3098d9f9b31bbb779624fb4d7c5db8b627003a3815b4c7e0cbf34",
+      "expected": "3d2e8644c8f3098d9f9b31bbb779624fb4d7c5db8b627003a3815b4c7e0cbf34",
+      "ok": true
+    },
+    {
+      "repository": "valargroup/bonsai",
+      "revision": "54bf46204dba57f6b770d19ab0916c6980230eb1",
+      "comparison": 3,
+      "item": "crate vectors/130.sig SHA-256 (valargroup/bonsai@54bf46204)",
+      "observed": "c06d51c4458ce4af918adcc7404b1e0b9050f0299952b347566cc4958dd8479c",
+      "expected": "c06d51c4458ce4af918adcc7404b1e0b9050f0299952b347566cc4958dd8479c",
+      "ok": true
+    },
+    {
+      "repository": "valargroup/bonsai",
+      "revision": "54bf46204dba57f6b770d19ab0916c6980230eb1",
+      "comparison": 3,
+      "item": "crate vectors/pk.bin SHA-256 (valargroup/bonsai@54bf46204)",
+      "observed": "bbc2b013cc37430905213886e3658a9f9246f789e6ce66c3998e0a7e0281c569",
+      "expected": "bbc2b013cc37430905213886e3658a9f9246f789e6ce66c3998e0a7e0281c569",
+      "ok": true
+    },
+    {
+      "repository": "valargroup/bonsai",
+      "revision": "54bf46204dba57f6b770d19ab0916c6980230eb1",
+      "comparison": 2,
+      "item": "Ledger firmware ledger/src/scheme.rs parameter block SHA-256",
+      "observed": "3d2e8644c8f3098d9f9b31bbb779624fb4d7c5db8b627003a3815b4c7e0cbf34",
+      "expected": "3d2e8644c8f3098d9f9b31bbb779624fb4d7c5db8b627003a3815b4c7e0cbf34",
+      "ok": true
+    },
+    {
+      "repository": "zakura-core/common",
+      "revision": "28a1c5ae5da427c5a674859481df64b29e44b42b",
+      "comparison": 1,
+      "item": "Cargo.lock Bonsai package",
+      "observed": "zpq-blake2-160 0.3.0 (registry+https://github.com/rust-lang/crates.io-index)",
+      "expected": "zpq-blake2-160 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
+      "ok": false
+    },
+    {
+      "repository": "zakura-core/common",
+      "revision": "28a1c5ae5da427c5a674859481df64b29e44b42b",
+      "comparison": 2,
+      "item": "Cargo.lock zpq-blake2-160 0.3.0 parameter block SHA-256",
+      "observed": "5e06a8de2d37925774202720ad3d429a5c5de9d0bc74caebd142b5dec73c23b1",
+      "expected": "3d2e8644c8f3098d9f9b31bbb779624fb4d7c5db8b627003a3815b4c7e0cbf34",
+      "ok": false
+    },
+    {
+      "repository": "zakura-core/common",
+      "revision": "28a1c5ae5da427c5a674859481df64b29e44b42b",
+      "comparison": 3,
+      "item": "Cargo.lock zpq-blake2-160 0.3.0 vectors/130.sig SHA-256 (valargroup/bonsai@0586ab1e7)",
+      "observed": "185189e7dde1400b46679456acdb93f17934c351217b9ece22c318a16997c70a",
+      "expected": "c06d51c4458ce4af918adcc7404b1e0b9050f0299952b347566cc4958dd8479c",
+      "ok": false
+    },
+    {
+      "repository": "zakura-core/common",
+      "revision": "28a1c5ae5da427c5a674859481df64b29e44b42b",
+      "comparison": 3,
+      "item": "Cargo.lock zpq-blake2-160 0.3.0 vectors/pk.bin SHA-256 (valargroup/bonsai@0586ab1e7)",
+      "observed": "a3d37557d9750a8744514ea40685023d24a063abafde5fb1ef00781117732ca0",
+      "expected": "bbc2b013cc37430905213886e3658a9f9246f789e6ce66c3998e0a7e0281c569",
+      "ok": false
+    },
+    {
+      "repository": "zakura-core/wallet-libraries",
+      "revision": "1d39fed4aa4721e43ba2b95d214a5a76cf0ec619",
+      "comparison": 1,
+      "item": "Cargo.lock Bonsai package",
+      "observed": "zpq-blake2-160 0.3.0 (registry+https://github.com/rust-lang/crates.io-index)",
+      "expected": "zpq-blake2-160 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
+      "ok": false
+    },
+    {
+      "repository": "zakura-core/wallet-libraries",
+      "revision": "1d39fed4aa4721e43ba2b95d214a5a76cf0ec619",
+      "comparison": 2,
+      "item": "Cargo.lock zpq-blake2-160 0.3.0 parameter block SHA-256",
+      "observed": "5e06a8de2d37925774202720ad3d429a5c5de9d0bc74caebd142b5dec73c23b1",
+      "expected": "3d2e8644c8f3098d9f9b31bbb779624fb4d7c5db8b627003a3815b4c7e0cbf34",
+      "ok": false
+    },
+    {
+      "repository": "zakura-core/wallet-libraries",
+      "revision": "1d39fed4aa4721e43ba2b95d214a5a76cf0ec619",
+      "comparison": 3,
+      "item": "Cargo.lock zpq-blake2-160 0.3.0 vectors/130.sig SHA-256 (valargroup/bonsai@0586ab1e7)",
+      "observed": "185189e7dde1400b46679456acdb93f17934c351217b9ece22c318a16997c70a",
+      "expected": "c06d51c4458ce4af918adcc7404b1e0b9050f0299952b347566cc4958dd8479c",
+      "ok": false
+    },
+    {
+      "repository": "zakura-core/wallet-libraries",
+      "revision": "1d39fed4aa4721e43ba2b95d214a5a76cf0ec619",
+      "comparison": 3,
+      "item": "Cargo.lock zpq-blake2-160 0.3.0 vectors/pk.bin SHA-256 (valargroup/bonsai@0586ab1e7)",
+      "observed": "a3d37557d9750a8744514ea40685023d24a063abafde5fb1ef00781117732ca0",
+      "expected": "bbc2b013cc37430905213886e3658a9f9246f789e6ce66c3998e0a7e0281c569",
+      "ok": false
+    },
+    {
+      "repository": "zakura-core/wallet-libraries",
+      "revision": "1d39fed4aa4721e43ba2b95d214a5a76cf0ec619",
+      "comparison": 4,
+      "item": "Cargo.lock Common git source",
+      "observed": "3ac49081e1d51a99acb64d160f0eba12ba7040e7",
+      "expected": "28a1c5ae5da427c5a674859481df64b29e44b42b",
+      "ok": false
+    },
+    {
+      "repository": "zakura-core/zakura",
+      "revision": "8e37f7d7352ac20202ddb8145ad1a5741d556311",
+      "comparison": 1,
+      "item": "Cargo.lock Bonsai package",
+      "observed": "zpq-sha2-160 0.2.0 (registry+https://github.com/rust-lang/crates.io-index)",
+      "expected": "zpq-blake2-160 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
+      "ok": false
+    },
+    {
+      "repository": "zakura-core/zakura",
+      "revision": "8e37f7d7352ac20202ddb8145ad1a5741d556311",
+      "comparison": 2,
+      "item": "Cargo.lock zpq-sha2-160 0.2.0 parameter block SHA-256",
+      "observed": "6d309a538d6f5d503e914408f18a8e43a773727860d69213bd6890ac2a52da34",
+      "expected": "3d2e8644c8f3098d9f9b31bbb779624fb4d7c5db8b627003a3815b4c7e0cbf34",
+      "ok": false
+    },
+    {
+      "repository": "zakura-core/zakura",
+      "revision": "8e37f7d7352ac20202ddb8145ad1a5741d556311",
+      "comparison": 3,
+      "item": "Cargo.lock zpq-sha2-160 0.2.0 vectors/130.sig SHA-256 (valargroup/bonsai@f5b15c5b4)",
+      "observed": "5e7f00d5508af9a36c7e6724cf5c6160c03facf0bc7eb6e780ed06c4225fa61e",
+      "expected": "c06d51c4458ce4af918adcc7404b1e0b9050f0299952b347566cc4958dd8479c",
+      "ok": false
+    },
+    {
+      "repository": "zakura-core/zakura",
+      "revision": "8e37f7d7352ac20202ddb8145ad1a5741d556311",
+      "comparison": 3,
+      "item": "Cargo.lock zpq-sha2-160 0.2.0 vectors/pk.bin SHA-256 (valargroup/bonsai@f5b15c5b4)",
+      "observed": "b27c332a42681f512d6818bf66908c85b9ccad59eee1eb8e423ebe8b6e53edcf",
+      "expected": "bbc2b013cc37430905213886e3658a9f9246f789e6ce66c3998e0a7e0281c569",
+      "ok": false
+    },
+    {
+      "repository": "zakura-core/zakura",
+      "revision": "8e37f7d7352ac20202ddb8145ad1a5741d556311",
+      "comparison": 4,
+      "item": "Cargo.lock Common git source",
+      "observed": "ae5f68ebefe38b8f7381b55741a487f0827295d6",
+      "expected": "28a1c5ae5da427c5a674859481df64b29e44b42b",
+      "ok": false
+    },
+    {
+      "repository": "valargroup/keystone3-firmware",
+      "revision": "cb55636a9e6c0638a2f00613e320590c18879a7f",
+      "comparison": 1,
+      "item": "rust/Cargo.lock Bonsai package",
+      "observed": "zpq-sha2-160 0.2.0 (registry+https://github.com/rust-lang/crates.io-index)",
+      "expected": "zpq-blake2-160 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
+      "ok": false
+    },
+    {
+      "repository": "valargroup/keystone3-firmware",
+      "revision": "cb55636a9e6c0638a2f00613e320590c18879a7f",
+      "comparison": 2,
+      "item": "rust/Cargo.lock zpq-sha2-160 0.2.0 parameter block SHA-256",
+      "observed": "6d309a538d6f5d503e914408f18a8e43a773727860d69213bd6890ac2a52da34",
+      "expected": "3d2e8644c8f3098d9f9b31bbb779624fb4d7c5db8b627003a3815b4c7e0cbf34",
+      "ok": false
+    },
+    {
+      "repository": "valargroup/keystone3-firmware",
+      "revision": "cb55636a9e6c0638a2f00613e320590c18879a7f",
+      "comparison": 3,
+      "item": "rust/Cargo.lock zpq-sha2-160 0.2.0 vectors/130.sig SHA-256 (valargroup/bonsai@f5b15c5b4)",
+      "observed": "5e7f00d5508af9a36c7e6724cf5c6160c03facf0bc7eb6e780ed06c4225fa61e",
+      "expected": "c06d51c4458ce4af918adcc7404b1e0b9050f0299952b347566cc4958dd8479c",
+      "ok": false
+    },
+    {
+      "repository": "valargroup/keystone3-firmware",
+      "revision": "cb55636a9e6c0638a2f00613e320590c18879a7f",
+      "comparison": 3,
+      "item": "rust/Cargo.lock zpq-sha2-160 0.2.0 vectors/pk.bin SHA-256 (valargroup/bonsai@f5b15c5b4)",
+      "observed": "b27c332a42681f512d6818bf66908c85b9ccad59eee1eb8e423ebe8b6e53edcf",
+      "expected": "bbc2b013cc37430905213886e3658a9f9246f789e6ce66c3998e0a7e0281c569",
+      "ok": false
+    },
+    {
+      "repository": "valargroup/keystone3-firmware",
+      "revision": "cb55636a9e6c0638a2f00613e320590c18879a7f",
+      "comparison": 4,
+      "item": "rust/Cargo.lock Common git source",
+      "observed": "ae5f68ebefe38b8f7381b55741a487f0827295d6",
+      "expected": "28a1c5ae5da427c5a674859481df64b29e44b42b",
+      "ok": false
+    },
+    {
+      "repository": "valargroup/keystone3-firmware",
+      "revision": "cb55636a9e6c0638a2f00613e320590c18879a7f",
+      "comparison": 1,
+      "item": "bonsai-regtest-signer/Cargo.lock Bonsai package",
+      "observed": "zpq-sha2-160 0.2.0 (registry+https://github.com/rust-lang/crates.io-index)",
+      "expected": "zpq-blake2-160 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
+      "ok": false
+    },
+    {
+      "repository": "valargroup/keystone3-firmware",
+      "revision": "cb55636a9e6c0638a2f00613e320590c18879a7f",
+      "comparison": 2,
+      "item": "bonsai-regtest-signer/Cargo.lock zpq-sha2-160 0.2.0 parameter block SHA-256",
+      "observed": "6d309a538d6f5d503e914408f18a8e43a773727860d69213bd6890ac2a52da34",
+      "expected": "3d2e8644c8f3098d9f9b31bbb779624fb4d7c5db8b627003a3815b4c7e0cbf34",
+      "ok": false
+    },
+    {
+      "repository": "valargroup/keystone3-firmware",
+      "revision": "cb55636a9e6c0638a2f00613e320590c18879a7f",
+      "comparison": 3,
+      "item": "bonsai-regtest-signer/Cargo.lock zpq-sha2-160 0.2.0 vectors/130.sig SHA-256 (valargroup/bonsai@f5b15c5b4)",
+      "observed": "5e7f00d5508af9a36c7e6724cf5c6160c03facf0bc7eb6e780ed06c4225fa61e",
+      "expected": "c06d51c4458ce4af918adcc7404b1e0b9050f0299952b347566cc4958dd8479c",
+      "ok": false
+    },
+    {
+      "repository": "valargroup/keystone3-firmware",
+      "revision": "cb55636a9e6c0638a2f00613e320590c18879a7f",
+      "comparison": 3,
+      "item": "bonsai-regtest-signer/Cargo.lock zpq-sha2-160 0.2.0 vectors/pk.bin SHA-256 (valargroup/bonsai@f5b15c5b4)",
+      "observed": "b27c332a42681f512d6818bf66908c85b9ccad59eee1eb8e423ebe8b6e53edcf",
+      "expected": "bbc2b013cc37430905213886e3658a9f9246f789e6ce66c3998e0a7e0281c569",
+      "ok": false
+    },
+    {
+      "repository": "valargroup/keystone3-firmware",
+      "revision": "cb55636a9e6c0638a2f00613e320590c18879a7f",
+      "comparison": 4,
+      "item": "bonsai-regtest-signer/Cargo.lock Common git source",
+      "observed": "ae5f68ebefe38b8f7381b55741a487f0827295d6",
+      "expected": "28a1c5ae5da427c5a674859481df64b29e44b42b",
+      "ok": false
+    },
+    {
+      "repository": "zakura-core/common",
+      "revision": "28a1c5ae5da427c5a674859481df64b29e44b42b",
+      "comparison": 4,
+      "item": "audited Common revision",
+      "observed": "28a1c5ae5da427c5a674859481df64b29e44b42b",
+      "expected": "28a1c5ae5da427c5a674859481df64b29e44b42b",
+      "ok": true
+    },
+    {
+      "repository": "zakura-core/common",
+      "revision": "28a1c5ae5da427c5a674859481df64b29e44b42b",
+      "comparison": 5,
+      "item": "V7_VERSION_GROUP_ID (used by zakura-core/common (audited revision))",
+      "observed": "0xFFFFFFF7",
+      "expected": "0x8787A320",
+      "ok": false
+    },
+    {
+      "repository": "zakura-core/common",
+      "revision": "28a1c5ae5da427c5a674859481df64b29e44b42b",
+      "comparison": 6,
+      "item": "PQ_RECEIVER_BYTES (used by zakura-core/common (audited revision))",
+      "observed": "33",
+      "expected": "33",
+      "ok": true
+    },
+    {
+      "repository": "zakura-core/common",
+      "revision": "3ac49081e1d51a99acb64d160f0eba12ba7040e7",
+      "comparison": 5,
+      "item": "V7_VERSION_GROUP_ID (used by zakura-core/wallet-libraries:Cargo.lock)",
+      "observed": "0xFFFFFFF7",
+      "expected": "0x8787A320",
+      "ok": false
+    },
+    {
+      "repository": "zakura-core/common",
+      "revision": "3ac49081e1d51a99acb64d160f0eba12ba7040e7",
+      "comparison": 6,
+      "item": "PQ_RECEIVER_BYTES (used by zakura-core/wallet-libraries:Cargo.lock)",
+      "observed": "33",
+      "expected": "33",
+      "ok": true
+    },
+    {
+      "repository": "zakura-core/common",
+      "revision": "ae5f68ebefe38b8f7381b55741a487f0827295d6",
+      "comparison": 5,
+      "item": "V7_VERSION_GROUP_ID (used by valargroup/keystone3-firmware:bonsai-regtest-signer/Cargo.lock, valargroup/keystone3-firmware:rust/Cargo.lock, zakura-core/zakura:Cargo.lock)",
+      "observed": "0xFFFFFFF7",
+      "expected": "0x8787A320",
+      "ok": false
+    },
+    {
+      "repository": "zakura-core/common",
+      "revision": "ae5f68ebefe38b8f7381b55741a487f0827295d6",
+      "comparison": 6,
+      "item": "PQ_RECEIVER_BYTES (used by valargroup/keystone3-firmware:bonsai-regtest-signer/Cargo.lock, valargroup/keystone3-firmware:rust/Cargo.lock, zakura-core/zakura:Cargo.lock)",
+      "observed": "33",
+      "expected": "33",
+      "ok": true
+    },
+    {
+      "repository": "zcashlabs/lightwalletd",
+      "revision": "5230218adad424ebc8b96868233cc3ea00b0d275",
+      "comparison": 5,
+      "item": "ZIP248_VERSION_GROUP_ID",
+      "observed": "0x8787A320",
+      "expected": "0x8787A320",
+      "ok": true
+    },
+    {
+      "repository": "zcashlabs/lightwalletd",
+      "revision": "5230218adad424ebc8b96868233cc3ea00b0d275",
+      "comparison": 6,
+      "item": "pqReceiverLen",
+      "observed": "33",
+      "expected": "33",
+      "ok": true
+    },
+    {
+      "repository": "zakura-core/wallet-libraries",
+      "revision": "1d39fed4aa4721e43ba2b95d214a5a76cf0ec619",
+      "comparison": 6,
+      "item": "zakura/pq-keys/src/derivation.rs derivation context string",
+      "observed": "Zakura PQ transparent keys PROVISIONAL",
+      "expected": "Zcash PQ transparent keys",
+      "ok": false
+    },
+    {
+      "repository": "valargroup/keystone3-firmware",
+      "revision": "cb55636a9e6c0638a2f00613e320590c18879a7f",
+      "comparison": 6,
+      "item": "rust/apps/zcash_bonsai/src/lib.rs derivation context string",
+      "observed": "Zakura PQ transparent keys PROVISIONAL",
+      "expected": "Zcash PQ transparent keys",
+      "ok": false
+    }
+  ],
+  "summary": {
+    "revisions": {
+      "valargroup/bonsai": "54bf46204dba57f6b770d19ab0916c6980230eb1",
+      "zakura-core/common": "28a1c5ae5da427c5a674859481df64b29e44b42b",
+      "zakura-core/wallet-libraries": "1d39fed4aa4721e43ba2b95d214a5a76cf0ec619",
+      "zakura-core/zakura": "8e37f7d7352ac20202ddb8145ad1a5741d556311",
+      "valargroup/keystone3-firmware": "cb55636a9e6c0638a2f00613e320590c18879a7f",
+      "zcashlabs/lightwalletd": "5230218adad424ebc8b96868233cc3ea00b0d275"
+    },
+    "parameter_blocks_in_use": {
+      "3d2e8644c8f3098d9f9b31bbb779624fb4d7c5db8b627003a3815b4c7e0cbf34": [
+        "valargroup/bonsai@54bf46204"
+      ],
+      "5e06a8de2d37925774202720ad3d429a5c5de9d0bc74caebd142b5dec73c23b1": [
+        "zakura-core/common@28a1c5ae5",
+        "zakura-core/wallet-libraries@1d39fed4a"
+      ],
+      "6d309a538d6f5d503e914408f18a8e43a773727860d69213bd6890ac2a52da34": [
+        "valargroup/keystone3-firmware@cb55636a9",
+        "zakura-core/zakura@8e37f7d73"
+      ]
+    },
+    "common_revisions_in_use": {
+      "3ac49081e1d51a99acb64d160f0eba12ba7040e7": [
+        "zakura-core/wallet-libraries:Cargo.lock"
+      ],
+      "ae5f68ebefe38b8f7381b55741a487f0827295d6": [
+        "valargroup/keystone3-firmware:bonsai-regtest-signer/Cargo.lock",
+        "valargroup/keystone3-firmware:rust/Cargo.lock",
+        "zakura-core/zakura:Cargo.lock"
+      ],
+      "28a1c5ae5da427c5a674859481df64b29e44b42b": [
+        "zakura-core/common (audited revision)"
+      ]
+    },
+    "v7_group_ids_in_use": {
+      "0xFFFFFFF7": [
+        "zakura-core/common@28a1c5ae5",
+        "zakura-core/common@3ac49081e",
+        "zakura-core/common@ae5f68ebe"
+      ],
+      "0x8787A320": [
+        "zcashlabs/lightwalletd@5230218ad"
+      ]
+    },
+    "receiver_lengths_in_use": {
+      "33": [
+        "zakura-core/common@28a1c5ae5",
+        "zakura-core/common@3ac49081e",
+        "zakura-core/common@ae5f68ebe",
+        "zcashlabs/lightwalletd@5230218ad"
+      ]
+    }
+  }
+}

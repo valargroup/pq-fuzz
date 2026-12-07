@@ -1,0 +1,618 @@
+# Machine-Readable DigitalOcean Fuzz Campaign Manifest Template
+# Fleet: Deep Pre-Freeze (4 x c2-16vcpu-32gb = 64 dedicated vCPUs, 128 GiB RAM, 1.6 TB NVMe, $2.24/hr)
+# Scope: 38 active Rust libFuzzer targets (#1-#22 + #25-#40), 60 parallel workers (15/droplet, 4 OS headroom vCPUs), ZERO rotation.
+# Deferred: #23 (FuzzPqAddressParse) and #24 (FuzzV7TxParse) for lightwalletd Go.
+
+schema = "bonsai-do-fuzz-campaign-v2"
+provider = "digitalocean"
+regions_priority = ["nyc3", "nyc1", "sfo3"]
+image = "ubuntu-24-04-x64"
+ssh_key_fp = "be:60:7e:f6:51:d6:e1:c3:aa:47:e0:b1:c6:d4:a8:66"
+droplet_tag = "pq-fuzz-campaign"
+droplet_name_prefix = "pq-fuzz-"
+rust_nightly = "nightly-2026-07-15"
+cargo_fuzz_version = "0.13.2"
+require_cpu_flags = ["sha_ni"]
+state_root = "/var/lib/pq-fuzz" # NVMe root disk; never /tmp or tmpfs (tool-6)
+
+[defaults]
+campaign_seconds = 0            # 0 = run continuously until explicitly stopped/harvested
+strict_gate_seconds = 30        # pre-soak strict verification gate
+rss_limit_mb = 2048
+max_len = 0                     # 0 = libFuzzer adaptive
+detect_leaks = 1
+fork_workers = 1
+timeout_seconds = 60            # per-unit timeout for libFuzzer
+
+# ---------------------------------------------------------------------------
+# Deep Pre-Freeze 4-Droplet Zero-Rotation Fleet (64 dedicated vCPUs, $2.24/hr)
+# 60 libFuzzer workers across 38 active targets (4 vCPUs OS/watch/SSH headroom)
+# ---------------------------------------------------------------------------
+
+[droplets.pq-fuzz-bonsai]
+size = "c2-16vcpu-32gb"         # 16 dedicated vCPU, 32 GiB RAM, 400 GiB NVMe ($0.56/hr)
+lanes = ["bonsai", "ledger", "zips45-edge"]
+sync_repos = ["bonsai.tf-pin", "bonsai.tf-ledger-pr28", "common.tf-fuzz-pin", "wallet-libraries.tf-zips45-guards", "keystone3-firmware.bf"]
+build_jobs = 12
+memory_max = "28G"
+
+[droplets.pq-fuzz-k2w1]
+size = "c2-16vcpu-32gb"         # 16 dedicated vCPU, 32 GiB RAM, 400 GiB NVMe ($0.56/hr)
+lanes = ["k2-w1", "premerge-consensus"]
+sync_repos = ["bonsai.tf-pin", "bonsai.tf-zips45-checked", "common.tf-fuzz-pin", "bonsai.crypto-w1", "bonsai.crypto-cs-k2-w1", "bonsai.crypto-top-k2-w1", "keystone3-firmware.bf", "wallet-libraries.tf-fuzz-pin", "common.tf-premerge-s4b", "zakura.tf-premerge-s4b"]
+build_jobs = 12
+memory_max = "28G"
+cxxflags = "-include cstdint"
+
+[droplets.pq-fuzz-common]
+size = "c2-16vcpu-32gb"         # 16 dedicated vCPU, 32 GiB RAM, 400 GiB NVMe ($0.56/hr)
+lanes = ["common", "zips45-pczt", "premerge-consensus"]
+sync_repos = ["common.tf-fuzz-pin", "bonsai.tf-pin", "common.tf-zips45-signer", "wallet-libraries.tf-zips45-signer", "common.tf-premerge-script", "common.tf-premerge-pairs", "zakura.tf-premerge-pairs", "common.tf-premerge-r2", "common.tf-premerge-uivk"]
+build_jobs = 12
+memory_max = "28G"
+cxxflags = "-include cstdint"
+
+[droplets.pq-fuzz-state]
+size = "c2-16vcpu-32gb"         # 16 dedicated vCPU, 32 GiB RAM, 400 GiB NVMe ($0.56/hr)
+lanes = ["zakura", "wallet", "zips45-settle", "zips45-budget"]
+sync_repos = ["zakura.tf-fuzz-pin", "wallet-libraries.tf-fuzz-pin", "common.tf-fuzz-pin", "wallet-libraries.tf-zips45-settle", "wallet-libraries.tf-zips45-budget"]
+build_jobs = 12
+memory_max = "28G"
+cxxflags = "-include cstdint"
+
+# ---------------------------------------------------------------------------
+# Active Targets: 1-7 (Bonsai 0.3.0 BLAKE2 + Real Ledger Firmware) -> 14 workers
+# ---------------------------------------------------------------------------
+
+[[targets]]
+id = 1
+name = "verify_raw"
+droplet = "pq-fuzz-bonsai"
+fuzz_dir = "harnesses/bonsai/fuzz"
+class = "fast-cpu"
+status = "implemented+pr45-blake2b"
+fork_workers = 1
+allowed_cpus = "0"
+rss_limit_mb = 1536
+unit_memory_max = "3G"
+soak_mode = "strict"
+
+[[targets]]
+id = 2
+name = "verify_structured"
+droplet = "pq-fuzz-bonsai"
+fuzz_dir = "harnesses/bonsai/fuzz"
+class = "fast-cpu"
+status = "implemented+wpt08+pr45-blake2b"
+fork_workers = 1
+allowed_cpus = "3"
+rss_limit_mb = 1536
+unit_memory_max = "3G"
+soak_mode = "strict"
+
+[[targets]]
+id = 3
+name = "regrind_verify"
+droplet = "pq-fuzz-bonsai"
+fuzz_dir = "harnesses/bonsai/fuzz"
+class = "fast-cpu"
+status = "implemented"
+fork_workers = 2
+allowed_cpus = "4-5"
+rss_limit_mb = 1536
+unit_memory_max = "4G"
+soak_mode = "strict"
+
+[[targets]]
+id = 4
+name = "sign_roundtrip"
+droplet = "pq-fuzz-bonsai"
+fuzz_dir = "harnesses/bonsai/fuzz"
+class = "crypto"
+status = "implemented"
+fork_workers = 2
+allowed_cpus = "6-7"
+rss_limit_mb = 2048
+unit_memory_max = "4500M"
+soak_mode = "strict"
+
+[[targets]]
+id = 5
+name = "signer_rules"
+droplet = "pq-fuzz-bonsai"
+fuzz_dir = "harnesses/bonsai/fuzz"
+class = "crypto"
+status = "implemented"
+fork_workers = 2
+allowed_cpus = "8-9"
+rss_limit_mb = 2048
+unit_memory_max = "4500M"
+soak_mode = "strict"
+
+[[targets]]
+id = 6
+name = "primitives_diff"
+droplet = "pq-fuzz-bonsai"
+fuzz_dir = "harnesses/bonsai/fuzz"
+class = "fast-cpu"
+status = "implemented"
+fork_workers = 1
+allowed_cpus = "10"
+rss_limit_mb = 1536
+unit_memory_max = "3G"
+soak_mode = "strict"
+
+[[targets]]
+id = 7
+name = "apdu_state_machine"
+droplet = "pq-fuzz-bonsai"
+fuzz_dir = "harnesses/ledger/fuzz"
+class = "crypto"
+status = "implemented+wpt09-12-13-upgrade"
+fork_workers = 2
+allowed_cpus = "11-12"
+rss_limit_mb = 2048
+unit_memory_max = "4500M"
+soak_mode = "companion"
+companion_env = { FUZZ_DEFER_KNOWN_BUGS = "1" }
+
+[[targets]]
+id = 36
+name = "uivk_context_and_device_host"
+droplet = "pq-fuzz-bonsai"
+fuzz_dir = "harnesses/zips45-edge"
+class = "crypto"
+status = "implemented+otk-canon-upgrade"
+properties = ["context-2..3", "key-4..6", "address-9..11", "device-1..2", "device-4..5", "bonsai#42", "bonsai#47"]
+fork_workers = 2
+allowed_cpus = "13-14"
+rss_limit_mb = 2048
+timeout_seconds = 180
+unit_memory_max = "5G"
+soak_mode = "companion"
+companion_env = { FUZZ_DEFER_KNOWN_BUGS = "1" } # defers confirmed wl#463/Keystone/Ledger shipping gaps while hunting new bugs
+
+[[targets]]
+id = 38
+name = "device_host_byte_exposure"
+droplet = "pq-fuzz-bonsai"
+fuzz_dir = "harnesses/zips45-edge"
+class = "crypto"
+status = "implemented"
+properties = ["release-12..13", "device-1..5", "transaction-3", "transaction-6..7", "bonsai#42", "bonsai#47"]
+fork_workers = 2
+allowed_cpus = "1-2"
+rss_limit_mb = 2048
+timeout_seconds = 60
+unit_memory_max = "5G"
+soak_mode = "companion"
+companion_env = { FUZZ_DEFER_KNOWN_BUGS = "1" } # defers FF-FW-01/02/03, FF-LEDGER-PR28-01..04, PR28-HE-B2, WPT-12 while hunting new device-to-host OTK leaks
+
+# ---------------------------------------------------------------------------
+# Active Targets: 8-17 (Common 7.0.0-alpha.4 Protocol, Script, Address, PCZT) -> 15 workers
+# ---------------------------------------------------------------------------
+
+[[targets]]
+id = 8
+name = "pq_script_eval"
+droplet = "pq-fuzz-common"
+fuzz_dir = "harnesses/common/fuzz"
+class = "fast-cpu"
+status = "implemented"
+fork_workers = 1
+rss_limit_mb = 1536
+unit_memory_max = "2500M"
+soak_mode = "strict"
+
+[[targets]]
+id = 9
+name = "pq_vs_legacy"
+droplet = "pq-fuzz-common"
+fuzz_dir = "harnesses/common/fuzz"
+class = "fast-cpu"
+status = "implemented"
+fork_workers = 1
+rss_limit_mb = 1536
+unit_memory_max = "2500M"
+soak_mode = "strict"
+
+[[targets]]
+id = 10
+name = "pq_model"
+droplet = "pq-fuzz-common"
+fuzz_dir = "harnesses/common/fuzz"
+class = "fast-cpu"
+status = "implemented"
+fork_workers = 2
+rss_limit_mb = 1536
+unit_memory_max = "3500M"
+soak_mode = "strict"
+
+[[targets]]
+id = 11
+name = "pq_spending_input_scan"
+droplet = "pq-fuzz-common"
+fuzz_dir = "harnesses/common/fuzz"
+class = "fast-cpu"
+status = "implemented"
+fork_workers = 1
+rss_limit_mb = 1024
+unit_memory_max = "2G"
+soak_mode = "strict"
+
+[[targets]]
+id = 12
+name = "pq_context_framing"
+droplet = "pq-fuzz-common"
+fuzz_dir = "harnesses/common/fuzz"
+class = "crypto"
+status = "implemented"
+fork_workers = 1
+rss_limit_mb = 1536
+unit_memory_max = "2500M"
+soak_mode = "strict"
+
+[[targets]]
+id = 13
+name = "v7_tx_roundtrip"
+droplet = "pq-fuzz-common"
+fuzz_dir = "harnesses/common/fuzz"
+class = "fast-cpu"
+status = "implemented"
+fork_workers = 1
+rss_limit_mb = 1536
+unit_memory_max = "2500M"
+soak_mode = "strict"
+
+[[targets]]
+id = 14
+name = "v7_pq_sighash_diff"
+droplet = "pq-fuzz-common"
+fuzz_dir = "harnesses/common/fuzz"
+class = "fast-cpu"
+status = "implemented"
+fork_workers = 1
+rss_limit_mb = 1536
+unit_memory_max = "2500M"
+soak_mode = "strict"
+
+[[targets]]
+id = 15
+name = "unified_address_pq"
+droplet = "pq-fuzz-common"
+fuzz_dir = "harnesses/common/fuzz"
+class = "fast-cpu"
+status = "implemented"
+fork_workers = 1
+rss_limit_mb = 1536
+unit_memory_max = "2500M"
+soak_mode = "companion"
+companion_env = { FUZZ_DEFER_KNOWN_BUGS = "1" } # defers common-7, common-10 until fixed
+
+[[targets]]
+id = 16
+name = "ufvk_uivk_decode"
+droplet = "pq-fuzz-common"
+fuzz_dir = "harnesses/common/fuzz"
+class = "fast-cpu"
+status = "implemented"
+fork_workers = 1
+rss_limit_mb = 1536
+unit_memory_max = "2500M"
+soak_mode = "companion"
+companion_env = { FUZZ_DEFER_KNOWN_BUGS = "1" } # defers common-5 until #816 lands
+
+[[targets]]
+id = 17
+name = "pczt_pq_roles"
+droplet = "pq-fuzz-common"
+fuzz_dir = "harnesses/common/fuzz"
+class = "fast-cpu"
+status = "implemented"
+fork_workers = 1
+rss_limit_mb = 1536
+unit_memory_max = "2500M"
+soak_mode = "companion"
+companion_env = { FUZZ_DEFER_KNOWN_BUGS = "1" } # defers common-2, common-3 until fixed
+
+[[targets]]
+id = 32
+name = "pczt_hostile_host_signer"
+droplet = "pq-fuzz-common"
+fuzz_dir = "harnesses/zips45-pczt"
+class = "crypto"
+status = "implemented+otk-ledger-upgrade"
+properties = ["transaction-1..11", "bonsai#42", "bonsai#47"]
+fork_workers = 2
+allowed_cpus = "13-14"
+rss_limit_mb = 2560
+timeout_seconds = 180
+unit_memory_max = "6G"
+soak_mode = "companion"
+companion_env = { FUZZ_DEFER_KNOWN_BUGS = "1" } # defers FF-COMMON-02..06 on common#828/wl#465 while hunting new bugs
+
+[[targets]]
+id = 40
+name = "premerge_pq_script_pairs_r2"
+droplet = "pq-fuzz-common"
+fuzz_dir = "harnesses/premerge-consensus/script-pairs-r2"
+class = "fast-cpu"
+status = "implemented"
+properties = ["common#830", "common#831", "zakura#2938", "common#833", "common#834", "common#848"]
+fork_workers = 2
+allowed_cpus = "11-12"
+rss_limit_mb = 2048
+timeout_seconds = 60
+unit_memory_max = "5G"
+soak_mode = "companion"
+companion_env = { FUZZ_DEFER_KNOWN_BUGS = "1" } # defers FF-COMMON-07 (common#848 UFVK/UIVK opaque known typecode) while hunting new consensus/R2 bugs
+
+# ---------------------------------------------------------------------------
+# Active Targets: 18-22, 29-30 (Zakura Node + Wallet-Libraries + Budget/Grants) -> 15 workers
+# ---------------------------------------------------------------------------
+
+[[targets]]
+id = 18
+name = "pq_tx_diff"
+droplet = "pq-fuzz-state"
+fuzz_dir = "harnesses/zakura"
+class = "fast-cpu"
+status = "implemented"
+fork_workers = 1
+allowed_cpus = "0"
+rss_limit_mb = 2048
+unit_memory_max = "3G"
+soak_mode = "strict"
+
+[[targets]]
+id = 19
+name = "pq_consensus_check"
+droplet = "pq-fuzz-state"
+fuzz_dir = "harnesses/zakura"
+class = "fast-cpu"
+status = "implemented"
+fork_workers = 1
+allowed_cpus = "1"
+rss_limit_mb = 2048
+unit_memory_max = "3G"
+soak_mode = "strict"
+
+[[targets]]
+id = 20
+name = "pq_index_reorg"
+droplet = "pq-fuzz-state"
+fuzz_dir = "harnesses/zakura"
+class = "heavy-stateful-db"
+status = "implemented"
+fork_workers = 3
+allowed_cpus = "2-4"
+rss_limit_mb = 3072
+unit_memory_max = "7G"
+detect_leaks = 0                # RocksDB C FFI rocksdb_list_column_families 1B LSan leak
+soak_mode = "strict"            # N-B1 fixed in zakura#2927; strict mode verified!
+
+[[targets]]
+id = 21
+name = "pool_and_deriv"
+droplet = "pq-fuzz-state"
+fuzz_dir = "harnesses/wallet"
+class = "fast-cpu"
+status = "implemented+wpt01-02-upgrade"
+fork_workers = 1
+allowed_cpus = "5"
+rss_limit_mb = 1536
+unit_memory_max = "2500M"
+soak_mode = "companion"
+companion_env = { FUZZ_DEFER_KNOWN_BUGS = "1" }
+
+[[targets]]
+id = 22
+name = "pq_sqlite_state"
+droplet = "pq-fuzz-state"
+fuzz_dir = "harnesses/wallet"
+class = "heavy-stateful-db"
+status = "implemented+wpt14-15-16-upgrade"
+fork_workers = 3
+allowed_cpus = "6-8"
+rss_limit_mb = 2560
+unit_memory_max = "6G"
+soak_mode = "companion"
+companion_env = { FUZZ_DEFER_KNOWN_BUGS = "1" }
+
+[[targets]]
+id = 29
+name = "signing_budget_owner"
+droplet = "pq-fuzz-state"
+fuzz_dir = "harnesses/wallet"
+class = "fast-cpu"
+status = "implemented"
+properties = ["WPT-14", "WPT-15", "WPT-16", "budget-8..12"]
+fork_workers = 1
+allowed_cpus = "9"
+rss_limit_mb = 1536
+unit_memory_max = "2500M"
+soak_mode = "companion"
+companion_env = { FUZZ_DEFER_KNOWN_BUGS = "1" } # defers missing shipping monotonic anchor on WalletDb
+
+[[targets]]
+id = 30
+name = "offline_grants_and_traces"
+droplet = "pq-fuzz-state"
+fuzz_dir = "harnesses/wallet"
+class = "fast-cpu"
+status = "implemented"
+properties = ["WPT-17", "WPT-18"]
+fork_workers = 1
+allowed_cpus = "10"
+rss_limit_mb = 1536
+unit_memory_max = "2500M"
+soak_mode = "strict"
+
+[[targets]]
+id = 34
+name = "pq_adversarial_server"
+droplet = "pq-fuzz-state"
+fuzz_dir = "harnesses/zips45-settle"
+class = "heavy-stateful-db"
+status = "implemented+wl05-defer-upgrade"
+properties = ["settlement-1..6", "budget-10"]
+fork_workers = 2
+allowed_cpus = "11-12"
+rss_limit_mb = 2560
+timeout_seconds = 180
+unit_memory_max = "5G"
+soak_mode = "companion"
+companion_env = { FUZZ_DEFER_KNOWN_BUGS = "1" } # defers confirmed FF-WL-02, FF-WL-03, FF-WL-05, and Gap #3 on wl#470 while hunting Bug #5+
+
+[[targets]]
+id = 35
+name = "wallet_budget_real"
+droplet = "pq-fuzz-state"
+fuzz_dir = "harnesses/zips45-budget"
+class = "heavy-stateful-db"
+status = "implemented+sqlite-wal-otk-upgrade"
+properties = ["budget-1..12", "bonsai#42"]
+fork_workers = 2
+allowed_cpus = "13-14"
+rss_limit_mb = 2560
+timeout_seconds = 180
+unit_memory_max = "5G"
+soak_mode = "companion"
+companion_env = { FUZZ_DEFER_KNOWN_BUGS = "1" } # defers confirmed FF-WL-01 & documented wl#469 gaps while testing SQLite crash/WAL/trigger durability & 16-copy conservation
+
+# ---------------------------------------------------------------------------
+# Active Targets: 25-28, 31 (Stage E K2/W1 Candidates & Firmware Barrier) -> 14 workers
+# ---------------------------------------------------------------------------
+
+[[targets]]
+id = 25
+name = "k2_w1_candidate_diff"
+droplet = "pq-fuzz-k2w1"
+fuzz_dir = "harnesses/k2-w1/fuzz"
+class = "sha-ni-crypto"
+status = "implemented"
+properties = ["WPT-01", "WPT-02", "WPT-07"]
+fork_workers = 2
+allowed_cpus = "0-1"
+rss_limit_mb = 2048
+unit_memory_max = "5G"
+soak_mode = "companion"
+companion_env = { FUZZ_DEFER_KNOWN_BUGS = "1" } # defers current wallet/Keystone 60B from_seeds gap
+
+[[targets]]
+id = 26
+name = "w1_fault_injection"
+droplet = "pq-fuzz-k2w1"
+fuzz_dir = "harnesses/k2-w1/fuzz"
+class = "sha-ni-crypto"
+status = "implemented"
+properties = ["WPT-03", "WPT-04", "WPT-05", "WPT-06"]
+fork_workers = 2
+allowed_cpus = "2-3"
+rss_limit_mb = 2048
+unit_memory_max = "5G"
+soak_mode = "strict"
+
+[[targets]]
+id = 27
+name = "canonical_and_common_faults"
+droplet = "pq-fuzz-k2w1"
+fuzz_dir = "harnesses/k2-w1/fuzz"
+class = "sha-ni-crypto"
+status = "implemented"
+properties = ["WPT-08", "WPT-09", "WPT-10"]
+fork_workers = 2
+allowed_cpus = "5-6"
+rss_limit_mb = 2048
+unit_memory_max = "5G"
+soak_mode = "companion"
+companion_env = { FUZZ_DEFER_KNOWN_BUGS = "1" } # defers unauthenticated top-tree / coherent shared-fault exclusions
+
+[[targets]]
+id = 28
+name = "firmware_release_barrier"
+droplet = "pq-fuzz-k2w1"
+fuzz_dir = "harnesses/k2-w1/fuzz"
+class = "sha-ni-crypto"
+status = "implemented"
+properties = ["WPT-02", "WPT-11", "WPT-12", "WPT-13"]
+fork_workers = 2
+allowed_cpus = "7-8"
+rss_limit_mb = 2048
+unit_memory_max = "5G"
+soak_mode = "companion"
+companion_env = { FUZZ_DEFER_KNOWN_BUGS = "1" } # defers Ledger early-stream & Keystone unchecked-sign gaps
+
+[[targets]]
+id = 31
+name = "attack_oracle_controls"
+droplet = "pq-fuzz-k2w1"
+fuzz_dir = "harnesses/k2-w1/fuzz"
+class = "fast-cpu"
+status = "implemented"
+properties = ["WPT-19"]
+fork_workers = 1
+allowed_cpus = "9"
+rss_limit_mb = 1536
+unit_memory_max = "3G"
+soak_mode = "strict"
+
+[[targets]]
+id = 33
+name = "blake2_w1_checked_and_erase"
+droplet = "pq-fuzz-k2w1"
+fuzz_dir = "harnesses/k2-w1/fuzz"
+class = "crypto"
+status = "implemented+bonsai47-upgrade"
+properties = ["release-1..15", "key-7", "bonsai#47"]
+fork_workers = 2
+allowed_cpus = "11-12"
+rss_limit_mb = 2048
+unit_memory_max = "5G"
+soak_mode = "companion"
+companion_env = { FUZZ_DEFER_KNOWN_BUGS = "1" } # defers FF-BONSAI-04/05 & release-10 on 7cc87e82 (FF-BONSAI-01/02/03 fixed strictly)
+
+[[targets]]
+id = 37
+name = "bonsai_otk_grafting_and_canon"
+droplet = "pq-fuzz-k2w1"
+fuzz_dir = "harnesses/k2-w1/fuzz"
+class = "crypto"
+status = "implemented"
+properties = ["release-1..15", "key-7", "bonsai#42", "bonsai#47"]
+fork_workers = 2
+allowed_cpus = "13-14"
+rss_limit_mb = 2048
+timeout_seconds = 60
+unit_memory_max = "5G"
+soak_mode = "companion"
+companion_env = { FUZZ_DEFER_KNOWN_BUGS = "1" } # defers FF-BONSAI-04 (Regular/Custody self.top), FF-BONSAI-05, release-10 on 7cc87e82
+
+[[targets]]
+id = 39
+name = "premerge_nu8_consensus_diff"
+droplet = "pq-fuzz-k2w1"
+fuzz_dir = "harnesses/premerge-consensus/s4b"
+class = "fast-cpu"
+status = "implemented"
+properties = ["common#829", "zakura#2935", "S.4b"]
+fork_workers = 2
+allowed_cpus = "4,10"
+rss_limit_mb = 2048
+timeout_seconds = 60
+unit_memory_max = "5G"
+soak_mode = "strict" # 3-way S.4b parity (common#829 == zakura#2935 == clean-room oracle); 0 known bugs
+
+# ---------------------------------------------------------------------------
+# Deferred Targets: 23-24 (Lightwalletd Go — excluded from active campaigns)
+# ---------------------------------------------------------------------------
+
+[[deferred_targets]]
+id = 23
+name = "FuzzPqAddressParse"
+reason = "Deferred per user direction until lightwalletd.pq updates to 33B typecode 0x04"
+
+[[deferred_targets]]
+id = 24
+name = "FuzzV7TxParse"
+reason = "Deferred per user direction until lightwalletd.pq updates past zip248-pre765 header layout"

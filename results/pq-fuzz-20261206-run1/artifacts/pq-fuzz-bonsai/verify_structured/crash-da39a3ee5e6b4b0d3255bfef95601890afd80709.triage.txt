@@ -1,0 +1,13 @@
+
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 163816424
+INFO: Loaded 1 modules   (10385 inline 8-bit counters): 10385 [0x5df80b4b5800, 0x5df80b4b8091), 
+INFO: Loaded 1 PC tables (10385 PCs): 10385 [0x5df80b4b8098,0x5df80b4e09a8), 
+/var/lib/pq-fuzz/target/x86_64-unknown-linux-gnu/release/verify_structured: Running 1 inputs 1 time(s) each.
+Running: /var/lib/pq-fuzz/artifacts/verify_structured/crash-da39a3ee5e6b4b0d3255bfef95601890afd80709
+Executed /var/lib/pq-fuzz/artifacts/verify_structured/crash-da39a3ee5e6b4b0d3255bfef95601890afd80709 in 5291 ms
+***
+*** NOTE: fuzzing was not performed, you have only
+***       executed the target code on a fixed set of inputs.
+***
+[reachability] verify_structured total=0 regular=0 custody=0 nonminimal_kat=0 canonical_accepted=0 nonminimal_valid_accepted=0 rej_len=0 rej_l0=0 rej_l1=0 rej_l2=0 rej_root=0 counter_advance_ops=0 resign_nonminimal_ops=0 regrind_ops=0

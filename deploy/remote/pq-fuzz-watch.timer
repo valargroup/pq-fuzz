@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Bonsai PQ Fuzz Watcher every 60 seconds
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=pq-fuzz-watch.service
+
+[Install]
+WantedBy=timers.target

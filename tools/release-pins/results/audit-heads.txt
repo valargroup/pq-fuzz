@@ -1,0 +1,60 @@
+manifest: bonsai-0.4.0 (draft, unreviewed)
+  valargroup/bonsai @ ee1a5e4cdfe1bf5ea086030b26a60e6fb11d2c7f
+  zakura-core/common @ f5805b7c12ed3b83f3a758103091cefb2eb5fe82
+  zakura-core/wallet-libraries @ 3a4f48cc5d30193669de11c62212cdfa999363c7
+  zakura-core/zakura @ 6810370ecad4185ec2a5e307268e3917f397ba6e
+  valargroup/keystone3-firmware @ cb55636a9e6c0638a2f00613e320590c18879a7f
+  zcashlabs/lightwalletd @ 5230218adad424ebc8b96868233cc3ea00b0d275
+
+FAIL  [1] valargroup/bonsai@ee1a5e4cd  crate in Cargo.toml: zpq-blake2-160 0.4.0-rc.1  (expected zpq-blake2-160 0.4.0)
+pass  [2] valargroup/bonsai@ee1a5e4cd  crate parameter block SHA-256: 3d2e8644c8f3098d9f9b31bbb779624fb4d7c5db8b627003a3815b4c7e0cbf34
+pass  [3] valargroup/bonsai@ee1a5e4cd  crate vectors/130.sig SHA-256 (valargroup/bonsai@ee1a5e4cd): c06d51c4458ce4af918adcc7404b1e0b9050f0299952b347566cc4958dd8479c
+pass  [3] valargroup/bonsai@ee1a5e4cd  crate vectors/pk.bin SHA-256 (valargroup/bonsai@ee1a5e4cd): bbc2b013cc37430905213886e3658a9f9246f789e6ce66c3998e0a7e0281c569
+pass  [2] valargroup/bonsai@ee1a5e4cd  Ledger firmware ledger/src/scheme.rs parameter block SHA-256: 3d2e8644c8f3098d9f9b31bbb779624fb4d7c5db8b627003a3815b4c7e0cbf34
+FAIL  [1] zakura-core/common@f5805b7c1  Cargo.lock Bonsai package: zpq-blake2-160 0.4.0-rc.1 (registry+https://github.com/rust-lang/crates.io-index)  (expected zpq-blake2-160 0.4.0 (registry+https://github.com/rust-lang/crates.io-index))
+pass  [2] zakura-core/common@f5805b7c1  Cargo.lock zpq-blake2-160 0.4.0-rc.1 parameter block SHA-256: 3d2e8644c8f3098d9f9b31bbb779624fb4d7c5db8b627003a3815b4c7e0cbf34
+pass  [3] zakura-core/common@f5805b7c1  Cargo.lock zpq-blake2-160 0.4.0-rc.1 vectors/130.sig SHA-256 (valargroup/bonsai@ee1a5e4cd): c06d51c4458ce4af918adcc7404b1e0b9050f0299952b347566cc4958dd8479c
+pass  [3] zakura-core/common@f5805b7c1  Cargo.lock zpq-blake2-160 0.4.0-rc.1 vectors/pk.bin SHA-256 (valargroup/bonsai@ee1a5e4cd): bbc2b013cc37430905213886e3658a9f9246f789e6ce66c3998e0a7e0281c569
+FAIL  [1] zakura-core/wallet-libraries@3a4f48cc5  Cargo.lock Bonsai package: zpq-blake2-160 0.4.0-rc.1 (registry+https://github.com/rust-lang/crates.io-index)  (expected zpq-blake2-160 0.4.0 (registry+https://github.com/rust-lang/crates.io-index))
+pass  [2] zakura-core/wallet-libraries@3a4f48cc5  Cargo.lock zpq-blake2-160 0.4.0-rc.1 parameter block SHA-256: 3d2e8644c8f3098d9f9b31bbb779624fb4d7c5db8b627003a3815b4c7e0cbf34
+pass  [3] zakura-core/wallet-libraries@3a4f48cc5  Cargo.lock zpq-blake2-160 0.4.0-rc.1 vectors/130.sig SHA-256 (valargroup/bonsai@ee1a5e4cd): c06d51c4458ce4af918adcc7404b1e0b9050f0299952b347566cc4958dd8479c
+pass  [3] zakura-core/wallet-libraries@3a4f48cc5  Cargo.lock zpq-blake2-160 0.4.0-rc.1 vectors/pk.bin SHA-256 (valargroup/bonsai@ee1a5e4cd): bbc2b013cc37430905213886e3658a9f9246f789e6ce66c3998e0a7e0281c569
+FAIL  [4] zakura-core/wallet-libraries@3a4f48cc5  Cargo.lock Common git source: none  (expected 28a1c5ae5da427c5a674859481df64b29e44b42b)
+FAIL  [1] zakura-core/zakura@6810370ec  Cargo.lock Bonsai package: zpq-blake2-160 0.4.0-rc.1 (registry+https://github.com/rust-lang/crates.io-index)  (expected zpq-blake2-160 0.4.0 (registry+https://github.com/rust-lang/crates.io-index))
+pass  [2] zakura-core/zakura@6810370ec  Cargo.lock zpq-blake2-160 0.4.0-rc.1 parameter block SHA-256: 3d2e8644c8f3098d9f9b31bbb779624fb4d7c5db8b627003a3815b4c7e0cbf34
+pass  [3] zakura-core/zakura@6810370ec  Cargo.lock zpq-blake2-160 0.4.0-rc.1 vectors/130.sig SHA-256 (valargroup/bonsai@ee1a5e4cd): c06d51c4458ce4af918adcc7404b1e0b9050f0299952b347566cc4958dd8479c
+pass  [3] zakura-core/zakura@6810370ec  Cargo.lock zpq-blake2-160 0.4.0-rc.1 vectors/pk.bin SHA-256 (valargroup/bonsai@ee1a5e4cd): bbc2b013cc37430905213886e3658a9f9246f789e6ce66c3998e0a7e0281c569
+FAIL  [4] zakura-core/zakura@6810370ec  Cargo.lock Common git source: f5805b7c12ed3b83f3a758103091cefb2eb5fe82  (expected 28a1c5ae5da427c5a674859481df64b29e44b42b)
+FAIL  [1] valargroup/keystone3-firmware@cb55636a9  rust/Cargo.lock Bonsai package: zpq-sha2-160 0.2.0 (registry+https://github.com/rust-lang/crates.io-index)  (expected zpq-blake2-160 0.4.0 (registry+https://github.com/rust-lang/crates.io-index))
+FAIL  [2] valargroup/keystone3-firmware@cb55636a9  rust/Cargo.lock zpq-sha2-160 0.2.0 parameter block SHA-256: 6d309a538d6f5d503e914408f18a8e43a773727860d69213bd6890ac2a52da34  (expected 3d2e8644c8f3098d9f9b31bbb779624fb4d7c5db8b627003a3815b4c7e0cbf34)
+FAIL  [3] valargroup/keystone3-firmware@cb55636a9  rust/Cargo.lock zpq-sha2-160 0.2.0 vectors/130.sig SHA-256 (valargroup/bonsai@f5b15c5b4): 5e7f00d5508af9a36c7e6724cf5c6160c03facf0bc7eb6e780ed06c4225fa61e  (expected c06d51c4458ce4af918adcc7404b1e0b9050f0299952b347566cc4958dd8479c)
+FAIL  [3] valargroup/keystone3-firmware@cb55636a9  rust/Cargo.lock zpq-sha2-160 0.2.0 vectors/pk.bin SHA-256 (valargroup/bonsai@f5b15c5b4): b27c332a42681f512d6818bf66908c85b9ccad59eee1eb8e423ebe8b6e53edcf  (expected bbc2b013cc37430905213886e3658a9f9246f789e6ce66c3998e0a7e0281c569)
+FAIL  [4] valargroup/keystone3-firmware@cb55636a9  rust/Cargo.lock Common git source: ae5f68ebefe38b8f7381b55741a487f0827295d6  (expected 28a1c5ae5da427c5a674859481df64b29e44b42b)
+FAIL  [1] valargroup/keystone3-firmware@cb55636a9  bonsai-regtest-signer/Cargo.lock Bonsai package: zpq-sha2-160 0.2.0 (registry+https://github.com/rust-lang/crates.io-index)  (expected zpq-blake2-160 0.4.0 (registry+https://github.com/rust-lang/crates.io-index))
+FAIL  [2] valargroup/keystone3-firmware@cb55636a9  bonsai-regtest-signer/Cargo.lock zpq-sha2-160 0.2.0 parameter block SHA-256: 6d309a538d6f5d503e914408f18a8e43a773727860d69213bd6890ac2a52da34  (expected 3d2e8644c8f3098d9f9b31bbb779624fb4d7c5db8b627003a3815b4c7e0cbf34)
+FAIL  [3] valargroup/keystone3-firmware@cb55636a9  bonsai-regtest-signer/Cargo.lock zpq-sha2-160 0.2.0 vectors/130.sig SHA-256 (valargroup/bonsai@f5b15c5b4): 5e7f00d5508af9a36c7e6724cf5c6160c03facf0bc7eb6e780ed06c4225fa61e  (expected c06d51c4458ce4af918adcc7404b1e0b9050f0299952b347566cc4958dd8479c)
+FAIL  [3] valargroup/keystone3-firmware@cb55636a9  bonsai-regtest-signer/Cargo.lock zpq-sha2-160 0.2.0 vectors/pk.bin SHA-256 (valargroup/bonsai@f5b15c5b4): b27c332a42681f512d6818bf66908c85b9ccad59eee1eb8e423ebe8b6e53edcf  (expected bbc2b013cc37430905213886e3658a9f9246f789e6ce66c3998e0a7e0281c569)
+FAIL  [4] valargroup/keystone3-firmware@cb55636a9  bonsai-regtest-signer/Cargo.lock Common git source: ae5f68ebefe38b8f7381b55741a487f0827295d6  (expected 28a1c5ae5da427c5a674859481df64b29e44b42b)
+FAIL  [4] zakura-core/common@f5805b7c1  audited Common revision: f5805b7c12ed3b83f3a758103091cefb2eb5fe82  (expected 28a1c5ae5da427c5a674859481df64b29e44b42b)
+FAIL  [5] zakura-core/common@ae5f68ebe  V7_VERSION_GROUP_ID (used by valargroup/keystone3-firmware:bonsai-regtest-signer/Cargo.lock, valargroup/keystone3-firmware:rust/Cargo.lock): 0xFFFFFFF7  (expected 0x8787A320)
+pass  [6] zakura-core/common@ae5f68ebe  PQ_RECEIVER_BYTES (used by valargroup/keystone3-firmware:bonsai-regtest-signer/Cargo.lock, valargroup/keystone3-firmware:rust/Cargo.lock): 33
+FAIL  [5] zakura-core/common@f5805b7c1  V7_VERSION_GROUP_ID (used by zakura-core/common (audited revision), zakura-core/zakura:Cargo.lock): 0xFFFFFFF7  (expected 0x8787A320)
+pass  [6] zakura-core/common@f5805b7c1  PQ_RECEIVER_BYTES (used by zakura-core/common (audited revision), zakura-core/zakura:Cargo.lock): 33
+pass  [5] zcashlabs/lightwalletd@5230218ad  ZIP248_VERSION_GROUP_ID: 0x8787A320
+pass  [6] zcashlabs/lightwalletd@5230218ad  pqReceiverLen: 33
+pass  [6] zakura-core/wallet-libraries@3a4f48cc5  zakura/pq-keys/src/derivation.rs derivation context string: Zcash PQ transparent keys
+FAIL  [6] valargroup/keystone3-firmware@cb55636a9  rust/apps/zcash_bonsai/src/lib.rs derivation context string: Zakura PQ transparent keys PROVISIONAL  (expected Zcash PQ transparent keys)
+
+2 parameter blocks in use:
+  the manifest's block: valargroup/bonsai@ee1a5e4cd, zakura-core/common@f5805b7c1, zakura-core/wallet-libraries@3a4f48cc5, zakura-core/zakura@6810370ec
+  6d309a538d6f5d503e914408f18a8e43a773727860d69213bd6890ac2a52da34: valargroup/keystone3-firmware@cb55636a9
+2 Common revisions in use:
+  f5805b7c12ed3b83f3a758103091cefb2eb5fe82: zakura-core/common (audited revision), zakura-core/zakura:Cargo.lock
+  ae5f68ebefe38b8f7381b55741a487f0827295d6: valargroup/keystone3-firmware:bonsai-regtest-signer/Cargo.lock, valargroup/keystone3-firmware:rust/Cargo.lock
+2 v7 group IDs in use:
+  0xFFFFFFF7: zakura-core/common@ae5f68ebe, zakura-core/common@f5805b7c1
+  0x8787A320: zcashlabs/lightwalletd@5230218ad
+1 receiver lengths in use:
+  33: zakura-core/common@ae5f68ebe, zakura-core/common@f5805b7c1, zcashlabs/lightwalletd@5230218ad
+
+20 of 38 comparisons fail

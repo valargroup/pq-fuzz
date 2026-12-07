@@ -1,0 +1,45 @@
+{
+  "assumptions": {
+    "base_cost": "one operation per retained complete signature",
+    "bucket_model": "independent uniform live position bits",
+    "target_cost": "one Start operation per fresh target"
+  },
+  "cases": {
+    "exact_position": {
+      "bits": 23,
+      "buckets": 8388608,
+      "expected_birthday_sessions": 3630.652189,
+      "fixed_base_expected_start_probes": 8388608,
+      "fixed_pool_complete_bases": 2896,
+      "fixed_pool_expected_total_operations": 5793.118641,
+      "fixed_pool_fresh_target_match_probability": 0.000345170538,
+      "median_birthday_sessions": 3411,
+      "observed_collision_cumulative_probability": 0.771142146313,
+      "observed_first_collision_session": 4974
+    },
+    "top_leaf": {
+      "bits": 9,
+      "buckets": 512,
+      "expected_birthday_sessions": 29.030487,
+      "fixed_base_expected_start_probes": 512,
+      "fixed_pool_complete_bases": 23,
+      "fixed_pool_expected_total_operations": 45.74287,
+      "fixed_pool_fresh_target_match_probability": 0.043969823664,
+      "median_birthday_sessions": 27,
+      "observed_collision_cumulative_probability": 0.260877862691,
+      "observed_first_collision_session": 18
+    },
+    "upper_position": {
+      "bits": 16,
+      "buckets": 65536,
+      "expected_birthday_sessions": 321.515493,
+      "fixed_base_expected_start_probes": 65536,
+      "fixed_pool_complete_bases": 256,
+      "fixed_pool_expected_total_operations": 512.498372,
+      "fixed_pool_fresh_target_match_probability": 0.003898660216,
+      "median_birthday_sessions": 302,
+      "observed_collision_cumulative_probability": 0.305558969914,
+      "observed_first_collision_session": 219
+    }
+  }
+}

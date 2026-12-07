@@ -1,0 +1,50 @@
+[package]
+name = "zips45-settle-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+arbitrary = { version = "1", features = ["derive"] }
+bytes = "1"
+hex = "0.4"
+http = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http2", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+libfuzzer-sys = "0.4"
+pczt = { path = "../../vendor-pins/wallet-libraries.tf-zips45-settle/librustzcash/pczt", package = "zakura-pczt", features = ["tx-extractor"] }
+prost = "0.14"
+rand = { version = "0.10", default-features = false, features = ["std_rng"] }
+rusqlite = { version = "0.37", features = ["bundled", "backup", "array"] }
+secrecy = "0.8"
+sha2 = "0.10"
+tokio = { version = "1", features = ["io-util", "macros", "rt", "sync"] }
+tonic = { version = "0.14", default-features = false, features = ["transport"] }
+tower = "0.5"
+transparent = { package = "zakura-transparent", version = "7.0.0-alpha.2", default-features = false, features = ["transparent-inputs"], git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
+uuid = "1"
+zakura-pq-keys = { path = "../../vendor-pins/wallet-libraries.tf-zips45-settle/zakura/pq-keys", features = ["test-dependencies"] }
+zcash_address = { package = "zakura-address", version = "7.0.0-alpha.2", default-features = false, git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
+zcash_client_backend = { path = "../../vendor-pins/wallet-libraries.tf-zips45-settle/librustzcash/zcash_client_backend", package = "zakura-client-backend", features = ["orchard", "transparent-inputs", "lightwalletd-tonic-transport", "test-dependencies"] }
+zcash_client_sqlite = { path = "../../vendor-pins/wallet-libraries.tf-zips45-settle/librustzcash/zcash_client_sqlite", package = "zakura-client-sqlite", features = ["orchard", "transparent-inputs", "test-dependencies"] }
+zcash_keys = { package = "zakura-keys", version = "7.0.0-alpha.2", default-features = false, features = ["std", "sapling", "orchard", "zip32-addresses", "transparent-inputs"], git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
+zcash_primitives = { package = "zakura-primitives", version = "7.0.0-alpha.2", default-features = false, features = ["std", "circuits", "wallet", "transparent-inputs"], git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
+zcash_protocol = { package = "zakura-protocol", version = "7.0.0-alpha.2", default-features = false, features = ["local-consensus"], git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
+zip32 = { version = "0.2", default-features = false }
+zpq-sha2-160 = { version = "0.2.0", default-features = false, features = ["sign", "std"] }
+
+[[bin]]
+name = "pq_adversarial_server"
+path = "fuzz_targets/pq_adversarial_server.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
+
+[profile.dev.package.zpq-sha2-160]
+opt-level = 3

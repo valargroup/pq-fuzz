@@ -1,0 +1,95 @@
+[package]
+name = "zips45-edge-fuzz"
+version = "0.1.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+arbitrary = { version = "1", features = ["derive"] }
+blake2 = { version = "0.10.6", default-features = false }
+hex = "0.4"
+hmac = "0.12"
+libc = "0.2"
+libfuzzer-sys = "0.4"
+rand_chacha = { version = "0.10", default-features = false }
+rusqlite = { version = "0.37", features = ["bundled", "backup", "array"] }
+secp256k1 = { version = "0.33", default-features = false, features = ["alloc"] }
+secrecy = "0.8"
+sha2 = "0.10"
+zeroize = "1.8"
+zip32 = { version = "0.2", default-features = false }
+
+# REAL wallet-libraries#463 (wallet-libraries.tf-zips45-guards@46059325)
+zakura-pq-keys = { path = "../../vendor-pins/wallet-libraries.tf-zips45-guards/zakura/pq-keys", features = ["test-dependencies"] }
+zcash_client_backend = { path = "../../vendor-pins/wallet-libraries.tf-zips45-guards/librustzcash/zcash_client_backend", package = "zakura-client-backend", features = ["orchard", "transparent-inputs", "lightwalletd-tonic-transport", "test-dependencies", "non-standard-fees"] }
+zcash_client_sqlite = { path = "../../vendor-pins/wallet-libraries.tf-zips45-guards/librustzcash/zcash_client_sqlite", package = "zakura-client-sqlite", features = ["orchard", "transparent-inputs", "test-dependencies"] }
+pczt = { path = "../../vendor-pins/wallet-libraries.tf-zips45-guards/librustzcash/pczt", package = "zakura-pczt", features = ["v3"] }
+
+# Common rev pinned by wallet-libraries.tf-zips45-guards (7e8cd8a, cached in ~/.cargo)
+wl_address = { package = "zakura-address", version = "7.0.0-alpha.2", default-features = false, git = "https://github.com/zakura-core/common.git", rev = "7e8cd8abe6f29a340f36248d90f32fb1bde6b047" }
+wl_keys = { package = "zakura-keys", version = "7.0.0-alpha.2", default-features = false, features = ["std", "sapling", "orchard", "zip32-addresses", "transparent-inputs"], git = "https://github.com/zakura-core/common.git", rev = "7e8cd8abe6f29a340f36248d90f32fb1bde6b047" }
+wl_primitives = { package = "zakura-primitives", version = "7.0.0-alpha.2", default-features = false, features = ["std", "circuits", "wallet", "transparent-inputs", "non-standard-fees"], git = "https://github.com/zakura-core/common.git", rev = "7e8cd8abe6f29a340f36248d90f32fb1bde6b047" }
+wl_protocol = { package = "zakura-protocol", version = "7.0.0-alpha.2", default-features = false, features = ["local-consensus"], git = "https://github.com/zakura-core/common.git", rev = "7e8cd8abe6f29a340f36248d90f32fb1bde6b047" }
+wl_transparent = { package = "zakura-transparent", version = "7.0.0-alpha.2", default-features = false, features = ["transparent-inputs"], git = "https://github.com/zakura-core/common.git", rev = "7e8cd8abe6f29a340f36248d90f32fb1bde6b047" }
+wl_orchard = { package = "zakura-orchard", version = "7.0.0-alpha.2", default-features = false, features = ["wallet"], git = "https://github.com/zakura-core/common.git", rev = "7e8cd8abe6f29a340f36248d90f32fb1bde6b047" }
+
+# REAL common.tf-fuzz-pin@28a1c5ae5 (7.0.0-alpha.4, zpq-blake2-160 0.3.0)
+common_address = { package = "zakura-address", path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_address", default-features = false, features = ["std"] }
+common_keys = { package = "zakura-keys", path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_keys", default-features = false, features = ["std", "sapling", "orchard", "zip32-addresses", "transparent-inputs"] }
+common_primitives = { package = "zakura-primitives", path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_primitives", default-features = false, features = ["backend-halo2", "std", "wallet", "transparent-inputs", "non-standard-fees"] }
+common_protocol = { package = "zakura-protocol", path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_protocol", default-features = false, features = ["local-consensus"] }
+common_transparent = { package = "zakura-transparent", path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_transparent", default-features = false, features = ["transparent-inputs"] }
+
+# REAL Bonsai 0.3.0 + Ledger firmware (bonsai.tf-pin@3b823a81) + Bonsai PR #28 Ledger (bonsai.tf-ledger-pr28@7902870) + Keystone firmware (keystone3-firmware.bf@5d275ae3)
+zpq-blake2-160 = { path = "../../vendor-pins/bonsai.tf-pin", default-features = false, features = ["sign", "std"] }
+zpq-sha2-160 = { version = "0.2.0", default-features = false, features = ["sign", "std"] }
+zips45-ledger-wrap = { path = "ledger-wrap" }
+zips45-ledger-pr28-wrap = { path = "ledger-pr28-wrap" }
+zips45-keystone-bonsai-wrap = { path = "keystone-bonsai-wrap" }
+zips45-keystone-signer-wrap = { path = "keystone-signer-wrap" }
+
+[[bin]]
+name = "uivk_context_and_device_host"
+path = "fuzz_targets/uivk_context_and_device_host.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "device_host_byte_exposure"
+path = "fuzz_targets/device_host_byte_exposure.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
+
+[profile.dev.package.zpq-blake2-160]
+opt-level = 3
+
+[profile.dev.package.zpq-sha2-160]
+opt-level = 3
+
+[profile.dev.package.zips45-ledger-wrap]
+opt-level = 3
+
+[profile.dev.package.zips45-ledger-pr28-wrap]
+opt-level = 3
+
+[profile.dev.package.zips45-keystone-bonsai-wrap]
+opt-level = 3
+
+[profile.dev.package.zips45-keystone-signer-wrap]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.hmac]
+opt-level = 3
