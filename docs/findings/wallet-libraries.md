@@ -64,6 +64,11 @@ Pinned checkouts fuzzed:
 - **Reproducer (4B):** [repro_03_key3_signer_seed_len.bin](../../../local-fuzz/zips45-edge/artifacts/reproducers/repro_03_key3_signer_seed_len.bin)
 - **Suggested fix:** Validate `32..=252` inside `SeedPqSigner::new`.
 
+### `FF-WL-R1` — Legacy Change Search Paid Issued Indices Beyond a Withdrawn Settlement Window — **FIXED in `wallet-libraries#489` (`a77fdf60`)**
+- **Severity:** Medium (found during fix PR review after merging `main`; `zips#45` `settlement-3`)
+- **Root cause:** `main`'s legacy-change search (`current_receiver`) scanned up to `issued_end`. After an `FF-WL-03` settlement withdrawal lowered `discovery_end` while retaining `issued_end`, legacy change paid an issued index beyond the lowered window (out of a restore's reach until re-settled).
+- **Fix (`wallet-libraries#489` `a77fdf60`):** Caps legacy-change index search at `discovery_end`.
+
 ---
 
 ## Confirmed Pre-Merge Gaps Across `wl#469`, `wl#470`, `wl#463`, and `zips#45`
@@ -82,5 +87,7 @@ Pinned checkouts fuzzed:
    - **No dual-`PK.root` confirmation before export (`key-5`, [repro_01](../../../local-fuzz/zips45-edge/artifacts/reproducers/repro_01_key5_no_dual_pk.bin)).**
    - **No PQ UIVK export/re-export or public `import_account_uivk` on `WalletWrite` (`address-9`/`10`, [repro_04](../../../local-fuzz/zips45-edge/artifacts/reproducers/repro_04_uivk04_unimplemented.bin)).**
    - **`address-11` unknown scheme `0x7f` & mixed-expiry ordering:** `Destination::from_payment_address` rejects valid `0x7f` receivers ([repro_05](../../../local-fuzz/zips45-edge/artifacts/reproducers/repro_05_addr11_scheme_7f.bin)), and `payment.rs:196-201` checks `has_payable_shielded_receiver` before `expiry_height()`/`expiry_time()` ([repro_06](../../../local-fuzz/zips45-edge/artifacts/reproducers/repro_06_addr11_mixed_expiry.bin)).
-4. **`FF-SPEC-01` — Spec contradiction in `valargroup/zips#45`:**
-   - Line 1921 (`budget-12` pass condition) still says *"The restored wallet makes at most the copy share minus $k$ signatures"*, contradicting line 714, `budget-8` (lines 1837-1846), and commit `386885a5` (*"Start a restored copy at zero, as wallet-libraries#469 does"*).
+4. **`FF-SPEC-01`, `FF-SPEC-R1`, `FF-SPEC-R2` — Spec contradictions & missing test cases in `valargroup/zips#45` (fixed in [`zips#52`](https://github.com/valargroup/zips/pull/52)):**
+   - **`FF-SPEC-01` (`c2d81714`):** Line 1965 at `93a9d924` (L1921 at `386885a5`, `budget-12` pass condition) said *"The restored wallet makes at most the copy share minus $k$ signatures"*, contradicting line 714, `budget-8` (lines 1837-1846), and commit `386885a5` (*"Start a restored copy at zero, as wallet-libraries#469 does"*).
+   - **`FF-SPEC-R1` (`5d48c728`, normative):** Tightened the "Settlement" MUST rule to require parent-hash links all the way from the payment's block up to `tip` (closing the spec gap behind `FF-WL-02`).
+   - **`FF-SPEC-R2` (`f9eb9ba0`):** Added the fuzz-found edge cases to `key-3`, `budget-8`, `transaction-7`, `transaction-9`, `settlement-3`, and the fault selector.

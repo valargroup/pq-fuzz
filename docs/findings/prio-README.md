@@ -2,9 +2,13 @@
 
 Start with the [ranked campaign draft PRs](draft-pr-queue.md) to choose the next review.
 
-Use the [manual coverage tracker](../manually-covered/README.md) for findings Evan and a reviewer have discussed and filed. The test index below retains the evidence for each finding. For cloud fuzzing, Stage E `WPT-01`..`WPT-20` expansion, and remaining cross-audit release-gate TODOs, see [fuzz-and-predeployment-todos.md](fuzz-and-predeployment-todos.md). For all concrete bugs, minimized reproducers, and gaps surfaced by the 34-target local & cloud fuzzing campaign, see [fuzz-findings/README.md](fuzz-findings/README.md).
+The [consensus-breaking tracker](consensus_breaking.md) lists every finding that changes block or transaction validity, with its merge state in Common, Zakura and the ZIPs.
 
-The [implementation-focused cryptanalysis](crypt-analysis-findings/README.md) found that the
+Work through every failing test and fuzz finding from the December 6–7 run with the [failure and fuzz TODOs](failures-and-fuzz-todos.md). That list has one checkbox per item, with its fix PR or issue.
+
+Use the manual coverage tracker (`../manually-covered/README.md` in the planning workspace) for findings Evan and a reviewer have discussed and filed. The test index below retains the evidence for each finding. For cloud fuzzing, Stage E `WPT-01`..`WPT-20` expansion, and remaining cross-audit release-gate TODOs, see [fuzz-and-predeployment-todos.md](fuzz-and-predeployment-todos.md). For all concrete bugs, minimized reproducers, and gaps surfaced by the 38-target local & cloud fuzzing campaign, see [README.md](README.md).
+
+The [implementation-focused cryptanalysis](crypt-analysis/README.md) found that the
 Ledger fixture's `Start` and partial-stream protocol would create an uncharged position-selection
 and FORS exposure oracle if production reused it with real keys. It also records why the current
 copy-share ledger does not enforce the key-wide lifetime budget across unlimited restore and clone.

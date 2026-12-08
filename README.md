@@ -76,7 +76,7 @@ Full breakdown and watcher triage notes live in [results/pq-fuzz-20261206-run1/S
 
 ## Key Findings Summary
 
-Complete severity-ranked catalog, root causes, and fix PR tracking live in [docs/findings/README.md](docs/findings/README.md) and [docs/findings/fixes.md](docs/findings/fixes.md). Every reproducer is indexed in [reproducers/README.md](reproducers/README.md).
+Complete severity-ranked catalog, root causes, and live fix PR tracking live in [docs/findings/README.md](docs/findings/README.md), [docs/findings/fixes.md](docs/findings/fixes.md), and [docs/findings/failures-and-fuzz-todos.md](docs/findings/failures-and-fuzz-todos.md). Every reproducer is indexed in [reproducers/README.md](reproducers/README.md).
 
 - **1 CRITICAL finding:**
   - `FF-FW-03` (`keystone3-firmware @ 5d275ae3`, `#38`): **Hidden Ironwood shielding drain** — `Request::authorize` builds the trusted review screen only from `legacy.outputs()` and `pq.outputs()` while `pczt.fee()` includes `ironwood_value_balance()`, hiding 1,847,000 zat shielded to an attacker output while signing.
@@ -85,10 +85,10 @@ Complete severity-ranked catalog, root causes, and fix PR tracking live in [docs
   - `FF-COMMON-01` (`common @ 28a1c5ae5`, `#13` cloud): `read_v6_bundle` omits `check_v6_bundle_version()`, accepting v6/v7 Orchard bundles under pre-NU6.3 branch IDs before failing serialization.
   - `FF-COMMON-02`, `FF-COMMON-05`, `FF-COMMON-06` (`common#828 @ 675518a5f`, `#32`): Spoofed/negative fee display without `check_v7_transaction_rules()`, in-place partial-batch signature leak on input 1 failure, and missing `is_canonical()` in `SigningRequest::check`.
   - `FF-WL-01` (`wallet-libraries#469 @ 1fc8dcca`, `#35`): `delete_account` + `import_account_hd` resets `signatures_charged` back to `0` on the same SQLite DB.
-  - `FF-WL-02`, `FF-WL-03`, `FF-WL-05` (`wallet-libraries#470 @ 9a360d7d`, `#34` local & cloud): disconnected tip settlement, sticky `highest_settled` across reorgs, and stale `scanned_height` freezing settlement (`+` SQLite `CHECK (highest_settled <= highest_used)` violation captured in cloud).
+  - `FF-WL-02`, `FF-WL-03`, `FF-WL-05` (`wallet-libraries#470 @ 9a360d7d`, `#34` local & cloud): disconnected tip settlement, sticky `highest_settled` across reorgs, and stale `scanned_height` freezing settlement.
   - `FF-FW-01` (`keystone3-firmware @ 5d275ae3`, `#36`/`#38`): `Request::authorize` skips verifying pre-existing PQ signatures and finalized `script_sig`, burning a signing unit.
   - **Confirmed FIXED by strict fuzzing:** `FF-BONSAI-01` (`bonsai#47` canonical counters), `FF-BONSAI-02`, `FF-BONSAI-03` (on `0.3.0`/`0.4.0 @ 7cc87e82`), `zakura` `N-B1` (`zakura#2927`), and `bonsai` PR `#45` BLAKE2b parent alignment (`3b823a81`).
-- **Additional MEDIUM / LOW findings & pre-existing shipping gaps:** `FF-COMMON-03`, `FF-COMMON-04`, `FF-COMMON-07` (`common#848`), `FF-COMMON-08` (`#18` cloud), `FF-FW-02`, `FF-BONSAI-04`, `FF-BONSAI-05`, `FF-WL-04`, `FF-LEDGER-PR28-02..04`, `FF-SPEC-01`, and `PR28-HE-B2` lower-cache tree-grafting.
+- **Additional MEDIUM / LOW findings, review-round findings & pre-existing shipping gaps:** `FF-COMMON-03`, `FF-COMMON-04`, `FF-COMMON-07` (`common#848`), `FF-COMMON-08` (`#18` cloud), `FF-FW-02`, `FF-BONSAI-04`, `FF-BONSAI-05`, `FF-WL-04`, `FF-LEDGER-PR28-02..04`, `FF-SPEC-01`, review-round `FF-WL-R1`, `FF-FW-R1`, `FF-BONSAI-R1`, `FF-SPEC-R1`/`R2`, and `PR28-HE-B2` lower-cache tree-grafting.
 - **Companion Cryptanalysis:** Paired-fault release matrix, Ledger stream-splicing (`CA-02` / `CA-08`), and verification scripts live under [docs/findings/crypt-analysis/README.md](docs/findings/crypt-analysis/README.md).
 
 ---

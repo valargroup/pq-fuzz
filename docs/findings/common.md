@@ -44,14 +44,14 @@ Pinned checkouts fuzzed:
 - **Reproducer (4B):** [repro_defect4_partial_batch_inplace_leak.bin](../../../local-fuzz/zips45-pczt/artifacts/repro_defect4_partial_batch_inplace_leak.bin)
 - **Suggested fix:** Validate every `(request, signature)` pair (including length, signature verification, and canonicality) in a first read-only pass, and only commit `self.inputs[i].signature = Some(sig)` after every signature in the batch passes.
 
-### `FF-COMMON-06` — `SigningRequest::check` / `apply_signatures` Accepts Non-Canonical Bonsai Signatures (`DEFECT-PCZT-5`)
+### `FF-COMMON-06` — `PqSigningRequest::check` / `apply_signatures` Accepts Non-Canonical Bonsai Signatures (`DEFECT-PCZT-5`) — **UNFIXED / BLOCKED in `common#852`**
 - **Severity:** High (`zips#45` `release-6`, `transaction-7`)
 - **Found by:** Target `#32` (`pczt_hostile_host_signer`, Selector 11)
 - **Repo / Revision:** `zakura-core/common#828` (`675518a5ff943505165278c2e875158bb65b34ac`)
-- **Location:** `crates/zcash_primitives/src/transaction/pq/pczt/signer.rs:197, 263` (`SigningRequest::check`, called by `Bundle::apply_signatures`)
-- **Root cause:** `SigningRequest::check` verifies signatures via `zpq_sha2_160::verify(&self.public_key, &self.sighash, &signature)` without checking `is_canonical()` (smallest valid WOTS+C counter). A malicious or faulted signer returning a valid non-canonical Bonsai signature (e.g., Layer-0 counter advanced to the second valid counter) is accepted by `apply_signatures` (`Ok(())`), attaching a non-canonical signature that consensus / canonicality-enforcing verifiers reject or that leaks faulted counter search state.
+- **Location:** `crates/zcash_primitives/src/transaction/builder/pq_signing.rs:148` (`PqSigningRequest::check`) and `crates/zcash_primitives/src/transaction/pq/pczt/signer.rs:197, 263`
+- **Root cause:** `PqSigningRequest::check` (and the existing-signature path in `signing_requests`) verifies signatures via `bonsai::verify(...)` without checking `is_canonical()` (smallest valid WOTS+C counter). *(Note: the original harness targeted `zpq_sha2_160`; Common now pins `zpq-blake2-160 0.3.0`, which exports only `verify`, `params`, `SigningKey`, and `KeyMode`.)* A malicious or faulted signer returning a valid non-canonical Bonsai signature (e.g., Layer-0 counter advanced to the second valid counter) is accepted by `apply_signatures` (`Ok(())`), attaching a non-canonical signature that leaks faulted counter search state.
 - **Reproducer (4B):** [repro_defect5_noncanonical_l0_sig_accepted.bin](../../../local-fuzz/zips45-pczt/artifacts/repro_defect5_noncanonical_l0_sig_accepted.bin)
-- **Suggested fix:** Enforce `is_canonical()` (or `verify_canonical`) alongside `verify` in `SigningRequest::check` (and reject non-canonical pre-existing signatures in `Bundle::checked_signer`).
+- **Status / Suggested fix:** **No commit in [common#852](https://github.com/zakura-core/common/pull/852).** Blocked on a published `zpq-blake2-160` release exporting `is_canonical` (currently only on deferred `valargroup/bonsai#23`) plus a policy call on whether `checked_signer` should also refuse consensus-valid non-canonical pre-existing signatures. Once unblocked, enforce `is_canonical()` alongside `verify` in `PqSigningRequest::check` (not in consensus verification).
 
 ### `FF-COMMON-03` — `Builder::check_pq_prevout` Misses PQ-Then-Legacy Duplicate `OutPoint`
 - **Severity:** Medium (`zips#45` `transaction-2`)
@@ -90,6 +90,7 @@ Pinned checkouts fuzzed:
   - `zakura-core/zakura` (`8e37f7d735` & `51f36925d2`): `crates/zakura-chain/src/transaction/v7/fields.rs:253` (`CoinbaseBundle::new`) rejects `height.0 == 0 || height > block::Height::MAX` (`u32::MAX / 2 = 2,147,483,647`) at parse time with `Parse("coinbase blockHeight is out of range")`.
 - **Impact:** Cannot cause a consensus split on valid blocks (consensus requires `coinbase.blockHeight == block.height <= Height::MAX`), but standalone v7 transaction decoders in `common` and `zakura` disagree on canonical raw coinbase transactions carrying `blockHeight in (Height::MAX + 1)..=u32::MAX` (e.g., `0xa4a4a4a4 = 2,762,253,476` in the 100B live artifact).
 - **Reproducer (100B):** [v7_coinbase_height_gt_i32max_boundary_100b.bin](../../../local-fuzz/zakura/reproducers/v7_coinbase_height_gt_i32max_boundary_100b.bin)
+- **Status:** No issue or fix commit yet (not in [common#852](https://github.com/zakura-core/common/pull/852)).
 - **Suggested fix:** Align `common::v7::coinbase::validate_fields` and `zakura-chain::v7::CoinbaseBundle::new` (either both enforce `<= u32::MAX / 2` matching legacy BIP34/Zebra `Height::MAX`, or document the parser-vs-consensus boundary explicitly in ZIP 248).
 
 ---

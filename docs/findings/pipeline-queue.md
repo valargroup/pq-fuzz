@@ -10,13 +10,14 @@ Each step lists what to run, the inputs, and the expected result on the fix head
 |---|---|---|---|
 | zakura-core/common#852 | `evan/fuzz-fixes` | `7fb3fb790` | main `28a1c5ae5` + #828 + #848 + FF-COMMON-01..05, 07 |
 | zakura-core/wallet-libraries#489 | `evan-forbes:evan/fuzz-fixes` | `a77fdf60` | main `3a4f48cc` + #469 + #470 + FF-WL-01..05, FF-COMMON-04 (wallet half), FF-WL-R1 |
-| valargroup/bonsai#57 | `evan/fuzz-fixes` | `38fbf14` | #25 + #28 (ported to BLAKE2) + FF-BONSAI-04, 05, R1 + FF-LEDGER-PR28-01..04 |
+| valargroup/bonsai#57 | `evan/fuzz-fixes` (restacked onto `#28`) | `726b7fc` | `#28` (`ca56c40`, BLAKE2 Ledger) + `FF-LEDGER-PR28-01..04` |
+| valargroup/bonsai (deferred `#23`) | `evan/fuzz-fixes-checked` | `38fbf14` | `#25` + `#23` + `FF-BONSAI-04`, `05`, `R1` (split off `#57` when `#23` was deferred post-launch) |
 | valargroup/keystone3-firmware#47 | `evan/fuzz-fixes` | `4da6307` | #45 + FF-FW-01..03, FF-FW-R1 |
 | valargroup/zips#52 | `evan/fuzz-fixes-spec` | `f9eb9ba0` | spec text only; nothing to replay |
 
 ## Step 1: host and pins
 
-1. Host: Evan chose on 2026-12-07 to leave this queued for him to run later. The 2026-12-06 fleet `pq-fuzz-20261206-run1` (4 droplets in nyc3, no teardown in `local-fuzz/deploy/state/audit.jsonl`) was still up then; using it was offered and declined.
+1. Host: Evan chose on 2026-12-07 to leave this queued for him to run later. The 2026-12-06 fleet `pq-fuzz-20261206-run1` (4 droplets in `nyc3`) completed its final harvest (`FINAL-20261207`) and was cleanly torn down at `2026-12-07T18:31Z` (recorded in `local-fuzz/deploy/state/audit.jsonl`), so a fresh remote host will need to be provisioned (after asking Evan) when running this queue.
 2. On the host, add worktrees at the fix heads and point `pins.toml` at them, in a copy of the harness tree, so the running campaign's pins stay intact:
 
 | `pins.toml` entry | Targets | New rev |
@@ -25,8 +26,8 @@ Each step lists what to run, the inputs, and the expected result on the fix head
 | `repos.common_checked_signer` | #32 | common `7fb3fb790` |
 | `repos.common_premerge_r2` | #40 Lane C1 | common `7fb3fb790` |
 | `repos.wallet_checked_signer`, `wallet_guards`, `wallet_budget`, `wallet_settle` | #32, #36, #35, #34 | wallet `a77fdf60` |
-| `repos.bonsai_checked_040` | #33, #37 | bonsai `38fbf14` |
-| `repos.bonsai_ledger_pr28` | #38 | bonsai `38fbf14` (`ledger/`) |
+| `repos.bonsai_checked_040` | #33, #37 | bonsai `38fbf14` (`evan/fuzz-fixes-checked`) |
+| `repos.bonsai_ledger_pr28` | #38 | bonsai `726b7fc` (`bonsai#57`, `ledger/`) |
 | `repos.keystone` | #36, #38 | keystone `4da6307` |
 
 ## Step 2: harness updates (compile only)

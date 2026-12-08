@@ -12,26 +12,28 @@ The buggy code sits on open PR branches, not on main, so each batched PR needs a
 |---|---|---|---|
 | `zakura-core/common` | `FF-COMMON-01`..`07` | `agent/fuzz-fixes-base` (renamed from `evan/fuzz-fixes-base` so CI runs) = main `28a1c5ae5` + #828 `675518a5f` + #848 `f8e84376f` (#833 below it). Both merge cleanly. | `agent/fuzz-fixes-base`, so the diff shows the fixes only. Retarget to main after #828, #833 and #848 merge. |
 | `zakura-core/wallet-libraries` | `FF-WL-01`..`05`, wallet half of `FF-COMMON-04` | main `1d39fed4` + #469 + #470. #463 and #465 were not needed: `SeedPqSigner::new` and `Pczt::from_parts` exist on main. | main, from the `evan-forbes` fork. evan-forbes cannot push a base branch upstream. The diff includes the merged PRs until they land. |
-| `valargroup/bonsai` | `FF-BONSAI-04`, `FF-BONSAI-05`, `FF-LEDGER-PR28-01`..`04` | `evan/fuzz-fixes-base` = #25 `78ead4e` (includes #23) + #28 `7902870`, ported to BLAKE2 from the `67122a7` evaluation candidate (see `art/reviews/bonsai/pr28/evaluation.md`). | `evan/fuzz-fixes-base`. |
+| `valargroup/bonsai` | `FF-LEDGER-PR28-01`..`04` (in `#57`); `FF-BONSAI-04`, `FF-BONSAI-05`, `FF-BONSAI-R1` (split to `evan/fuzz-fixes-checked`) | `#28` `ca56c40` (`evan/bf-s12-ledger-real-messages`). Previously `evan/fuzz-fixes-base` (#25 + #28); restacked at 21:08 UTC after `#23` was deferred post-launch and `#25` was closed/replaced by `#70` (**merged** `2026-12-08T01:42Z`). | `evan/bf-s12-ledger-real-messages` (`#28`); retarget to `main` after `#28` merges. |
 | `valargroup/keystone3-firmware` | `FF-FW-01`..`03` | #45 `adam/bonsai-keystone-qr-signing` `0936a55`: #45 rewrote `Request::authorize` into `review`/`sign`, so fixes against #43 would not apply. All three bugs also exist on #43. | #45's branch. |
 | `valargroup/zips` | `FF-SPEC-01` | #45 `evan/pq-wallet-zip`. | `evan/pq-wallet-zip`. |
 
 Each fix commit is self-contained, so it can also be cherry-picked onto its source PR if Evan prefers to fold the fixes in.
 
-## Status
+## Status (re-checked live 2026-12-08 01:46 UTC)
+
+Open work for every finding is in [failures-and-fuzz-todos.md](failures-and-fuzz-todos.md).
 
 | Repository | Branch | PR | State |
 |---|---|---|---|
-| common | `evan/fuzz-fixes` (`7fb3fb790`, on `agent/fuzz-fixes-base` `cab2186ff`) | [zakura-core/common#852](https://github.com/zakura-core/common/pull/852) | draft open, inline comments posted; FF-COMMON-06 blocked; review round found no new bug |
-| wallet-libraries | `evan-forbes:evan/fuzz-fixes` (`a77fdf60`: fixes on main + #469 + #470, then a merge of main `3a4f48cc`, then FF-WL-R1) | [zakura-core/wallet-libraries#489](https://github.com/zakura-core/wallet-libraries/pull/489) | draft open, inline comments posted; mergeable, Verify CI green; review round added FF-WL-R1 |
-| bonsai | `evan/fuzz-fixes` (`38fbf14`, on `evan/fuzz-fixes-base` `3d308fe`) | [valargroup/bonsai#57](https://github.com/valargroup/bonsai/pull/57) | draft open, inline comments posted; review round added FF-BONSAI-R1 and fixed FF-04's check order |
-| keystone3-firmware | `evan/fuzz-fixes` (`4da6307`, on #45 `0936a55`) | [valargroup/keystone3-firmware#47](https://github.com/valargroup/keystone3-firmware/pull/47) | draft open, inline comments posted; review round added FF-FW-R1 |
-| zips | `evan/fuzz-fixes-spec` (`f9eb9ba0`) | [valargroup/zips#52](https://github.com/valargroup/zips/pull/52) | draft open, inline comments posted; review round added R1/R2 |
+| common | `evan/fuzz-fixes` (`7fb3fb790`, on `agent/fuzz-fixes-base` `cab2186ff`) | [zakura-core/common#852](https://github.com/zakura-core/common/pull/852) | draft open, `MERGEABLE`, inline comments posted; FF-COMMON-06 blocked; rerun `47936691793` (`22:41Z`) failed `test success` due to a 60m timeout on `thumbv7em-none-eabihf` (previous run on identical SHA was green) |
+| wallet-libraries | `evan-forbes:evan/fuzz-fixes` (`a77fdf60`: fixes on main + #469 + #470, then merge of main `3a4f48cc`, then FF-WL-R1) | [zakura-core/wallet-libraries#489](https://github.com/zakura-core/wallet-libraries/pull/489) | draft open, **`CONFLICTING` (`DIRTY`)** again after `main` merged `#482`, `#496`, `#497`, `#504`, `#505`, `#507`; Verify CI was green on `a77fdf60` |
+| bonsai | `evan/fuzz-fixes` (`726b7fc`, restacked onto `#28` `ca56c40`); checked-signer fixes preserved on `evan/fuzz-fixes-checked` (`38fbf14`) | [valargroup/bonsai#57](https://github.com/valargroup/bonsai/pull/57) | open (marked ready), `MERGEABLE`, CI all green; now contains **only** Ledger `FF-LEDGER-PR28-01..04` (`#23` deferred post-launch; `#25` closed & replaced by `#70`, **merged** `2026-12-08T01:42Z`) |
+| keystone3-firmware | `evan/fuzz-fixes` (`4da6307`, on #45 `0936a55`) | [valargroup/keystone3-firmware#47](https://github.com/valargroup/keystone3-firmware/pull/47) | **merged** into `#45`'s branch on 2026-12-07 (`17:54 UTC`); `#45` remains draft/open (`CLEAN`/`MERGEABLE`) |
+| zips | `evan/fuzz-fixes-spec` (`f9eb9ba0`) | [valargroup/zips#52](https://github.com/valargroup/zips/pull/52) | draft open, `MERGEABLE`, inline comments posted; review round added R1/R2; `render` still fails on `#45` apt timeout (`#50` open) |
 
-## CI on the posted heads (checked 2026-12-07)
+## CI on the posted heads (re-checked 2026-12-08 01:46 UTC)
 
-- common#852: CI and changelog runs pass (the cancelled pair came from a relabel used to start CI after the base moved under `agent/**`).
-- bonsai#57: all three jobs pass, including "Firmware matches the reference signer".
+- common#852: run `47779411168` (`08:21Z`) passed all CI and changelog checks; later rerun `47936691793` (`22:41Z`) on the identical commit `7fb3fb790` failed `test success` only because `librustzcash subset / Build thumbv7em-none-eabihf` hit a 60m runner timeout (`CANCELLED` at `23:41Z`).
+- bonsai#57 (`726b7fc`, restacked onto `#28` at `21:08Z`): all 10 CI jobs and Socket checks pass (`MERGEABLE`/`CLEAN`), including "Firmware matches the reference signer" and "Thumb-2 matches Rust BLAKE2s before truncation".
 - keystone#47: fmt and Socket checks pass; the repository runs no Rust test job on this PR.
 - zips#52: `render` fails in "Export Nix store for caching" (apt solver timeout); #45 fails the same way, and #50 restores the cache guard.
 - wallet#489 at `a77fdf60`: "Verify wallet libraries" passes (43 checks, including test-sqlite and test-pq-keys). `check-published-wallet-upgrades` fails because the probe builds the published `zakura-pczt` 0.2.0-alpha.1 against Common alpha.5 crates from main's lockfile; main fails the same way (run 47780880155; fix in draft #499, where the check passes in run 47864958041; see pipeline-queue.md).
@@ -85,7 +87,7 @@ Evan asked to review each PR for further test cases, debug any failure to its ro
 7. FF-SPEC-R1 is normative: it tightens the Settlement MUST to what the FF-WL-02 fix implements.
 8. Window after a withdrawn settlement (FF-WL-03 vs. settlement-3): receivers issued under the larger window can lie at or beyond the lowered end until discovery settles again. Either the ZIP allows that, or the wallet must not lower the window. FF-WL-R1 already stops the wallet from paying change to such an index; the question is only whether they may exist while the settlement is withdrawn.
 
-## Finding-text corrections found while fixing
+## Finding-text corrections found while fixing (back-ported into finding files 2026-12-08)
 
 - FF-BONSAI-05 drops 96/256 selectors (37.5%), not 68.75%; its cloud reproducer is 14 bytes, not 10.
 - FF-BONSAI-04's 131,071-node tree is custody only; a regular tree has 1,037 nodes. The top-tree half is not a release-9 violation; only the prepared-state half was.

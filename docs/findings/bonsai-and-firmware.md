@@ -11,7 +11,9 @@ Pinned checkouts fuzzed:
 
 ## `valargroup/bonsai` (`#23`/`#25`/`#47` on `zpq-blake2-160 0.3.0 @ 7cc87e82` & K2/W1 Candidates)
 
-> **Re-verified on `7cc87e82` (`evan/bf-s05-erase-key-state` = merged `#23` + `#25` + `#47` on `#45` BLAKE2b parents):** Commits `b99ca0e` and `7c862f6` **FIXED `FF-BONSAI-01` (CRITICAL, `bonsai#47`)** by adding `SignError::NotCanonical`, `Site::CanonicalCounters`, and `check_signature_for_release()` (enforcing `smallest_counters()` across L0/L1/L2 in both `Regular` & `Custody` with 0 leaked candidate bytes). `release-1`, `FF-BONSAI-02`, and `FF-BONSAI-03` (both `Regular → Custody` and `Custody → Regular`) remain **CONFIRMED FIXED**. **`FF-BONSAI-04` (MEDIUM, Regular & Custody `self.top`) and `FF-BONSAI-05` (LOW, `Site::Secret` 64B tail drop) STILL REPRODUCE on `7cc87e82`.**
+> **Live PR status (2026-12-08 01:46 UTC):** `bonsai#23` (checked dual-pass signing) was deferred post-launch; `bonsai#25` was closed and replaced by [`bonsai#70`](https://github.com/valargroup/bonsai/pull/70) (**merged** `2026-12-08T01:42Z`, single-pass secret erasure). [`bonsai#57`](https://github.com/valargroup/bonsai/pull/57) was restacked onto `#28` (`726b7fc`) with **only** the 4 Ledger fixes (`FF-LEDGER-PR28-01..04`); `FF-BONSAI-04`, `FF-BONSAI-05`, and `FF-BONSAI-R1` sit on `evan/fuzz-fixes-checked` (`38fbf14`, base of draft `#63`) and return with `#23`.
+>
+> **Re-verified on `7cc87e82` (`evan/bf-s05-erase-key-state` = merged `#23` + `#25` + `#47` on `#45` BLAKE2b parents):** Commits `b99ca0e` and `7c862f6` **FIXED `FF-BONSAI-01` (CRITICAL, `bonsai#47`)** by adding `SignError::NotCanonical`, `Site::CanonicalCounters`, and `check_signature_for_release()` (enforcing `smallest_counters()` across L0/L1/L2 in both `Regular` & `Custody` with 0 leaked candidate bytes). `release-1`, `FF-BONSAI-02`, and `FF-BONSAI-03` (both `Regular → Custody` and `Custody → Regular`) remain **CONFIRMED FIXED** on `#23`. **`FF-BONSAI-04` and `FF-BONSAI-05` reproduced on `7cc87e82` and are fixed on `evan/fuzz-fixes-checked` (`38fbf14`).**
 
 ### `FF-BONSAI-01` — `SigningKey::sign()` Omits `is_canonical()` (Releases Non-Canonical Signatures) — **CONFIRMED FIXED in `7cc87e82` (`b99ca0e`)**
 - **Severity:** **CRITICAL** (`zips#45` `release-6`, `bonsai#47`) — **FIXED on `7cc87e82`**
@@ -36,25 +38,30 @@ Pinned checkouts fuzzed:
   - Custody → Regular regression (`#37`, 9B): [pass_custody_to_regular_midsign_flip_9b](../../../local-fuzz/k2-w1/artifacts/bonsai_otk_grafting_and_canon/pass_custody_to_regular_midsign_flip_9b)
   - K2/W1 review candidates: [crash-646dca...](../../../local-fuzz/k2-w1/artifacts/canonical_and_common_faults/crash-646dca250e2a2331e38b69e1db009efac8d36e8b)
 
-### `FF-BONSAI-04` — Unauthenticated `self.top` Tree Cache & Prepared `self.hashes` States — **STILL OPEN on `7cc87e82`**
-- **Severity:** Medium (`zips#45` `release-9`)
+### `FF-BONSAI-04` — Unauthenticated Prepared `self.hashes` States (and `self.top` Tree Cache Analysis) — **FIXED on `evan/fuzz-fixes-checked` (`f0d731a`, deferred with `#23`)**
+- **Severity:** Medium as filed; Low for the prepared-state defect (`zips#45` `release-9`)
 - **Found by:** Targets `#27`, `#33`, & `#37`
 - **Location:** `bonsai.tf-zips45-checked/src/sign.rs:399` (`material_digest`)
-- **Root cause:** `material_digest()` still omits `self.top` and prepared `self.hashes.{short,long}`. Pre-sign mutation of `self.top` passes `check_key_material() == Ok(())`, and off-path node corruptions (~97% of nodes for a given message) still release `Ok(sig)` undetected in BOTH `Regular` and `Custody` (17-level, 131,071-node `self.top` tree).
+- **Root cause (refined during fixing):** `material_digest()` omitted prepared `self.hashes.{short,long}` states and `self.top`. A corrupted prepared state passed `check_key_material()` and was caught only by verification (`DoesNotVerify` instead of `KeyMaterialChanged`), violating `release-9`'s pass condition (which accepts verification only for top-tree nodes). The `self.top` half (1,037 nodes Regular / 131,071 nodes Custody) is **not** a `release-9` violation: on-path sibling changes fail verification (`DoesNotVerify`), and off-path node changes never reach the signature.
 - **Reproducers (8B each):**
   - Regular (`#33`): [repro_release9_unauth_top_tree_mutation_8b](../../../local-fuzz/k2-w1/artifacts/blake2_w1_checked_and_erase/repro_release9_unauth_top_tree_mutation_8b)
   - Custody (`#37`): [repro_ff_bonsai_04_custody_top_tree_unauth_8b](../../../local-fuzz/k2-w1/artifacts/bonsai_otk_grafting_and_canon/repro_ff_bonsai_04_custody_top_tree_unauth_8b)
-- **Suggested fix:** Include a digest of `self.top` (or authenticate each path/level before use) and prepared hash states in `material_digest()`.
+- **Fix (`evan/fuzz-fixes-checked` `f0d731a`, deferred with `#23`):** Includes `Hashes::prepared_outputs()` in `material_digest()` (~0.7 µs/check) and moves the second `check_key_material()` before `check_signature_for_release()`. Leaves `self.top` out of the digest on purpose (full custody-tree digest would cost ~33 ms/check; open decision for Evan).
 
-### `FF-BONSAI-05` — `tap!(Secret, *tag)[..N]` Drops 68.75% of `Site::Secret` Fault Injections — **STILL OPEN on `7cc87e82`**
+### `FF-BONSAI-05` — `tap!(Secret, *tag)[..N]` Drops 37.5% of `Site::Secret` Fault Injections — **FIXED on `evan/fuzz-fixes-checked` (`613d11d`, deferred with `#23`)**
 - **Severity:** Low (fault-injection test coverage bug)
 - **Found by:** Targets `#33` (`blake2_w1_checked_and_erase`, live on `pq-fuzz-k2w1`) & `#37` (`bonsai_otk_grafting_and_canon`)
 - **Location:** `bonsai.tf-zips45-checked/src/sign.rs:58`
-- **Root cause:** `tap!(Secret, *tag)[..N]` still invokes the fault hook on the full 64-byte BLAKE2b-512 output `*tag` *before* slicing `[..20]`, so bit indices `160..255` flip discarded tail bytes `tag[20..64]` and leave the derived 20B secret completely unchanged.
+- **Root cause:** `tap!(Secret, *tag)[..N]` invoked the fault hook on the full 64-byte BLAKE2b-512 output `*tag` *before* slicing `[..20]`. Because `Flip for [u8; 64]` flips byte `bit / 8` (bytes `0..32`), selectors `160..=255` (96/256 = **37.5%**, not 68.75%) flipped discarded tail bytes `tag[20..32]` and left the derived 20B secret completely unchanged.
 - **Reproducers:**
-  - Live cloud `#33` (10B): [crash-b8510f...](../../../local-fuzz/cloud-results/pq-fuzz-20261206-run1/20261207T011038Z/pq-fuzz-k2w1/artifacts/blake2_w1_checked_and_erase/crash-b8510fc2252a890719d2e9a796202621eb27f4f0)
+  - Live cloud `#33` (14B raw, 10B `.min`): [crash-b8510f...](../../../local-fuzz/cloud-results/pq-fuzz-20261206-run1/20261207T011038Z/pq-fuzz-k2w1/artifacts/blake2_w1_checked_and_erase/crash-b8510fc2252a890719d2e9a796202621eb27f4f0)
   - Target `#37` (8B): [repro_ff_bonsai_05_secret_tap_tail_drop_8b](../../../local-fuzz/k2-w1/artifacts/bonsai_otk_grafting_and_canon/repro_ff_bonsai_05_secret_tap_tail_drop_8b)
-- **Suggested fix:** Slice first (`let mut raw = [0u8; N]; raw.copy_from_slice(&tag[..N]); secret.copy_from_slice(&tap!(Secret, raw));`).
+- **Fix (`evan/fuzz-fixes-checked` `613d11d`, deferred with `#23`):** Slice first (`*secret = tap!(Secret, *kept)` from `tag.first_chunk()`), avoiding any unzeroized stack copy in production builds.
+
+### `FF-BONSAI-R1` — `Site::Digits` Tapped Raw Hash Words (`[u32; 5]`), Dropping Unused Leading Bit — **FIXED on `evan/fuzz-fixes-checked` (`31c06bb`, deferred with `#23`)**
+- **Severity:** Low (fault-injection test coverage bug, found during fix PR review)
+- **Root cause:** `Site::Digits` tapped raw hash words `[u32; 5]`, so selectors `31` and `191` flipped the leading bit that no WOTS+C digit reads.
+- **Fix (`evan/fuzz-fixes-checked` `31c06bb`, deferred with `#23`):** `Flip for Digits` now flips bit `bit % 3` of digit `bit % 53` directly (`159` distinct `(digit, bit)` pairs).
 
 ### Additional `bonsai` Notes (`7cc87e82` & `3b823a81`)
 - **`release-1` (public unchecked API):** **FIXED** in `38fbc32` (`SigningKey::from_seeds` and `SigningKey::sign` are checked by default; `build` and `sign_once` are non-public).
@@ -66,13 +73,13 @@ Pinned checkouts fuzzed:
 
 ## Keystone Firmware (`keystone3-firmware.bf @ 5d275ae3` / `#43`–`#45`)
 
-### `FF-FW-03` — `Request::authorize` Hides Ironwood Shielded Outputs from Trusted Screen (Shielding Drain) — **NEW CRITICAL**
-- **Severity:** **CRITICAL** (`zips#45` `transaction-6`, `transaction-3`)
+### `FF-FW-03` — `Request::authorize` / `review` Hides Ironwood Shielded Value Balance from Trusted Screen — **FIXED in `keystone#47` (`6b0b29c`, merged into `#45`)**
+- **Severity:** **CRITICAL** as fuzzed on `5d275ae3`; **HIGH** for the forged-`value_sum` variant left on `#43`/`#45` (`zips#45` `transaction-6`, `transaction-3`)
 - **Found by:** Target `#38` (`device_host_byte_exposure`)
-- **Location:** `keystone3-firmware.bf/bonsai-regtest-signer/src/lib.rs:167-219` (`Request::authorize`)
-- **Root cause:** `Pczt::parse` accepts v3/v7 PCZTs containing an Ironwood shielded bundle, and line 215 computes `fee_zat = pczt.fee()` (which incorporates `ironwood_value_balance()`). However, lines 169–211 populate `Review.outputs` **strictly from `legacy.outputs()` and `pq.outputs()`**, never inspecting or displaying `pczt.ironwood_outputs()` or `pczt.ironwood_value_balance()`. A hostile host spending a user's `2,000,000 zat` PQ coin with `100,000 zat` visible output + `53,000 zat` fee + **`1,847,000 zat` attacker Ironwood output** displays ONLY `100,000 zat + 53,000 zat fee` on Keystone's trusted screen, signs the PQ input, and returns `Ok(12,545B signed PCZT)`.
+- **Location:** `keystone3-firmware.bf/bonsai-regtest-signer/src/lib.rs:167-219` (`Request::authorize` on `5d275ae3`; `Request::review` on `#45`)
+- **Root cause (refined during fixing):** On `5d275ae3`, `Request::authorize` populated `Review.outputs` strictly from `legacy.outputs()` and `pq.outputs()` while `fee_zat = pczt.fee()` incorporated `ironwood_value_balance()`, hiding `1,847,000 zat` shielded to an attacker's Ironwood output. On `#43`/`#45`, Adam's `7cf1c99` already refused funded Ironwood spends/outputs, **but** a zero-value Ironwood bundle carrying a forged `value_sum` (`1,000,000 zat`) still misstated the shown fee and signed (`Ok(12,551B)`).
 - **Reproducer (8B):** [repro_01_ff_fw_03_keystone_hidden_ironwood.bin](../../../local-fuzz/zips45-edge/artifacts/device_host_byte_exposure/repro_01_ff_fw_03_keystone_hidden_ironwood.bin)
-- **Suggested fix:** Reject any PCZT with non-empty shielded actions / non-zero shielded value balance (returning `Error::Output` / `Error::Envelope` before `Review`), OR decode, validate, and display every shielded output & net balance on the trusted review screen.
+- **Fix (`keystone#47` `6b0b29c`, merged into `#45`):** Refuses every PCZT carrying an Ironwood bundle before review (`Err(Error::Output)`). *(Note: `#43` still has both bugs; `#45` is still open.)*
 
 ### `FF-FW-01` — `Request::authorize` Skips Verifying Pre-Existing PQ Signatures & Finalized `script_sig`
 - **Severity:** High (`zips#45` `device-5`, `transaction-7`)
@@ -84,13 +91,18 @@ Pinned checkouts fuzzed:
   - Corrupt finalized `script_sig` (4B `#36`): [repro_11_dev5_tx7_keystone_badfin.bin](../../../local-fuzz/zips45-edge/artifacts/reproducers/repro_11_dev5_tx7_keystone_badfin.bin)
 - **Suggested fix:** Verify every existing PQ signature and finalized `script_sig` against the transaction sighash & coin commitment *before* signing any input (`transaction-7`/`transaction-8`).
 
-### `FF-FW-02` — `reply_bound` Over-Reserves by +2 Bytes per Unsigned PQ Input (`7816` vs `7814`)
+### `FF-FW-02` — `reply_bound` Over-Reserves by +2 Bytes per Unsigned PQ Input (`7816` vs `7814`) — **FIXED in `keystone#47` (`68cf60c`, merged into `#45`)**
 - **Severity:** Medium (`zips#45` `device-5`)
 - **Found by:** Targets `#36` & `#38`
 - **Location:** `keystone3-firmware.bf/bonsai-regtest-signer/src/lib.rs:112`
-- **Root cause:** `reply_bound` computes `unsigned_pq_inputs * 7816`, whereas postcard encoding of `Option::None` (1B `0x00`) → `Option::Some(7812B)` (`1B 0x01 + 2B LEB128(7812) + 7812B = 7815B`) adds **7,814 bytes** (`7815 - 1`), not `7,816`. At exact reply capacity (`15,969B`), Keystone erroneously rejects with `Err(Error::Capacity)` (`+4B` over on 2 unsigned inputs, `+2B` on 1). (`approval.rs:271` masked this by computing `smallest_capacity` from its own `7816` constant instead of `reply.len()`.)
+- **Root cause:** `reply_bound` computes `unsigned_pq_inputs * 7816`, whereas postcard encoding of `Option::None` (1B `0x00`) → `Option::Some(7812B)` (`1B 0x01 + 2B LEB128(7812) + 7812B = 7815B`) adds **7,814 bytes** (`7815 - 1`), not `7,816`. At exact reply capacity (`15,969B`), Keystone erroneously rejects with `Err(Error::Capacity)` (`+4B` over on 2 unsigned inputs, `+2B` on 1). (`approval.rs:271` on local `5d275ae3` masked this by computing `smallest_capacity` from its own `7816` constant instead of `reply.len()`.)
 - **Reproducer (4B):** [repro_09_dev5_keystone_7816_overest.bin](../../../local-fuzz/zips45-edge/artifacts/reproducers/repro_09_dev5_keystone_7816_overest.bin)
-- **Suggested fix:** Change `7816` → `7814` and test `approval.rs` against actual serialized `reply.len()`.
+- **Fix (`keystone#47` `68cf60c`, merged into `#45`):** Computes exact delta with postcard's `Size` flavor and tests exact reply capacity across all states.
+
+### `FF-FW-R1` — `Reviewed::sign` Signed Earlier Inputs Before Checking Later PQ Input Keys/Coins — **FIXED in `keystone#47` (`4da6307`, merged into `#45`)**
+- **Severity:** Low (found during fix PR review; `zips#45` `transaction-8`)
+- **Root cause:** `Reviewed::sign` signed every legacy input and earlier PQ inputs before checking whether a later PQ input's coin was single-key or matched a derivable key, wasting a Bonsai signature on a transaction it then refused.
+- **Fix (`keystone#47` `4da6307`, merged into `#45`):** `Request::review` refuses unsigned non-single-key PQ coins; `Reviewed::sign` derives and verifies all unsigned PQ keys before signing any input. *(Legacy keys are still checked per input.)*
 
 ---
 
