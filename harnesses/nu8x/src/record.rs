@@ -167,3 +167,43 @@ pub fn write(mut writer: impl Write, records: &[Record]) -> std::io::Result<()> 
     Ok(())
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gen::{self, CoinSource, Ctx};
+
+    /// Records of a plan with legacy and PQ coins survive writing and reading.
+    #[test]
+    fn records_round_trip_through_the_parser() {
+        let case = gen::find("pq-package").expect("the case exists");
+        let mut ctx = Ctx::new(300, 1, CoinSource::Synthetic { next: 0 });
+        let steps = (case.build)(&mut ctx).expect("the case builds");
+        let records = gen::records(&ctx, &case, &gen::run(&ctx, &steps));
+        let mut bytes = Vec::new();
+        write(&mut bytes, &records).expect("writing to a vector succeeds");
+        let parsed = parse(&bytes[..]).expect("the parser reads what the emitter writes");
+        assert_eq!(parsed, records);
+
+        let child = &parsed[2];
+        assert_eq!(child.context, "mempool");
+        assert_eq!(child.coins[0].kind, "pq");
+        assert_eq!(
+            child.coins[0].entry.len(),
+            2 * 34,
+            "a PQ coin's lookup key is 34 bytes"
+        );
+        assert!(child.coins[0].unmined);
+        assert_eq!(parsed[0].coins[0].kind, "legacy");
+        assert_eq!(parsed[3].expect.zakura, "accept");
+        assert_eq!(parsed[4].expect.zakura, "reject");
+    }
+
+    #[test]
+    fn the_parser_refuses_another_schema() {
+        let line = br#"{"schema":"other","id":"x","kind":"tx","network":"regtest","upgrades":{},"height":1,"mtp":0,"bytes":"","coins":[],"context":"block","expect":{"zakura":"accept","zcashd":"accept"},"case":"case-1","source":"x","pins":{"zakura":"z","common":"c"}}"#;
+        assert!(matches!(
+            parse(&line[..]),
+            Err(ParseError::Schema { line: 1, .. })
+        ));
+    }
+}
