@@ -373,10 +373,12 @@ pub struct SetOutcome {
     /// The sum of the transactions' signature operations, as Zakura's block verifier sums
     /// them.
     pub sigops: u32,
-    /// The block's bytes: the header, the transaction count and the transactions. A set
-    /// without a coinbase lacks the bytes of the coinbase the crafter adds.
+    /// The block's bytes: the header, the transaction count and the transactions.
     pub block_bytes: u64,
-    /// Zakura's block-level verdict: every transaction accepted, the sigop sum at most
+    /// Zakura's verdict on the coinbase's claim of the subsidy and fees, `None` when it holds.
+    pub coinbase_error: Option<String>,
+    /// Zakura's block-level verdict: every transaction accepted, a coinbase first that
+    /// claims exactly the subsidy and the miner's share of the fees, the sigop sum at most
     /// [`zakura::MAX_BLOCK_SIGOPS`], and the block at most [`zakura::MAX_BLOCK_BYTES`].
     pub accepted: bool,
 }
@@ -403,7 +405,7 @@ pub fn run(ctx: &Ctx, steps: &[Step]) -> Vec<Outcome> {
 }
 
 /// The block-level verdicts of the sets in `outcomes`.
-pub fn sets(outcomes: &[Outcome]) -> Vec<SetOutcome> {
+pub fn sets(ctx: &Ctx, outcomes: &[Outcome]) -> Vec<SetOutcome> {
     let mut ids: Vec<String> = Vec::new();
     for outcome in outcomes {
         if let Some(set) = &outcome.step.set {
@@ -430,13 +432,28 @@ pub fn sets(outcomes: &[Outcome]) -> Vec<SetOutcome> {
                     .iter()
                     .map(|o| o.step.tx.zcash_serialized_size() as u64)
                     .sum::<u64>();
+            let fees = members
+                .iter()
+                .map(|o| match o.zakura {
+                    Verdict::Accept { fee, .. } => fee.unwrap_or(0),
+                    Verdict::Reject(_) => 0,
+                })
+                .sum();
+            let coinbase_error = match members.first() {
+                Some(first) if first.step.tx.is_coinbase() => {
+                    zakura::coinbase_error(&ctx.network, ctx.height(), &first.step.tx, fees)
+                }
+                _ => Some("the set does not start with a coinbase transaction".to_string()),
+            };
             let accepted = members.iter().all(|o| o.zakura.accepted())
+                && coinbase_error.is_none()
                 && sigops <= zakura::MAX_BLOCK_SIGOPS
                 && block_bytes <= zakura::MAX_BLOCK_BYTES;
             SetOutcome {
                 id,
                 sigops,
                 block_bytes,
+                coinbase_error,
                 accepted,
             }
         })
@@ -462,7 +479,7 @@ pub fn compact_size_len(n: u64) -> u64 {
 /// The records for `outcomes`. Each expects stock Zakura's verdict from both nodes
 /// (D-8 option 1).
 pub fn records(ctx: &Ctx, case: &Case, outcomes: &[Outcome]) -> Vec<Record> {
-    let sets = sets(outcomes);
+    let sets = sets(ctx, outcomes);
     outcomes
         .iter()
         .map(|outcome| {
@@ -483,17 +500,14 @@ pub fn records(ctx: &Ctx, case: &Case, outcomes: &[Outcome]) -> Vec<Record> {
                     count: members.len() as u32,
                     expect: if summary.accepted { "accept" } else { "reject" }.to_string(),
                     note: format!(
-                        "{}; Zakura: sigops {} (limit {}), block bytes {} (limit {}), block {}",
+                        "{}; Zakura: sigops {} (limit {}), block bytes {} (limit {}), coinbase {}, block {}",
                         info.note,
                         summary.sigops,
                         zakura::MAX_BLOCK_SIGOPS,
                         summary.block_bytes,
                         zakura::MAX_BLOCK_BYTES,
-                        if summary.accepted {
-                            "accepted"
-                        } else {
-                            "rejected"
-                        }
+                        summary.coinbase_error.as_deref().unwrap_or("claims the subsidy and fees"),
+                        if summary.accepted { "accepted" } else { "rejected" }
                     ),
                 }
             });
@@ -552,6 +566,15 @@ fn record_coin(coin: &Coin) -> RecordCoin {
 pub(crate) mod test_support {
     use super::*;
 
+    /// The context [`check`] builds in, without its coins.
+    pub fn test_ctx() -> Ctx {
+        Ctx::new(
+            zakura::DEFAULT_NU8_HEIGHT,
+            1,
+            CoinSource::Synthetic { next: 0 },
+        )
+    }
+
     /// Builds `name` against synthetic coins and checks that stock Zakura gives each step
     /// the verdict the case expects. Returns the outcomes for further checks.
     pub fn check(name: &str) -> Vec<Outcome> {
@@ -575,7 +598,7 @@ pub(crate) mod test_support {
                 outcome.step.expect.word()
             );
         }
-        for set in sets(&outcomes) {
+        for set in sets(&ctx, &outcomes) {
             let info = steps
                 .iter()
                 .find_map(|step| step.set.as_ref().filter(|info| info.id == set.id))

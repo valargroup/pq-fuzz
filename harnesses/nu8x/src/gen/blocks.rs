@@ -248,20 +248,34 @@ pub fn cases() -> Vec<Case> {
 
 #[cfg(test)]
 mod tests {
-    use crate::gen::{sets, test_support::check};
+    use crate::gen::{
+        sets,
+        test_support::{check, test_ctx},
+    };
 
     #[test]
     fn every_version_block_is_accepted() {
         let outcomes = check("every-version-block");
-        let summary = sets(&outcomes);
+        let summary = sets(&test_ctx(), &outcomes);
         assert_eq!(summary.len(), 1);
         assert!(summary[0].accepted);
+        // The coinbase claims the three spends' fees, so a block with other fees fails.
+        let ctx = test_ctx();
+        let coinbase = &outcomes[1].step.tx;
+        assert!(coinbase.is_coinbase());
+        assert_eq!(
+            crate::zakura::coinbase_error(&ctx.network, ctx.height(), coinbase, 2_400),
+            None
+        );
+        assert!(
+            crate::zakura::coinbase_error(&ctx.network, ctx.height(), coinbase, 2_500).is_some()
+        );
     }
 
     #[test]
     fn blocks_stop_at_2000000_bytes() {
         let outcomes = check("full-block");
-        let summary = sets(&outcomes);
+        let summary = sets(&test_ctx(), &outcomes);
         let verdicts: Vec<(String, u64, bool)> = summary
             .iter()
             .map(|s| (s.id.clone(), s.block_bytes, s.accepted))

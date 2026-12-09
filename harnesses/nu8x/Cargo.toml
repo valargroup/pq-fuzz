@@ -29,7 +29,8 @@ tower = { version = "0.5.3", features = ["util"] }
 
 # Stock Zakura main (`b613f680f9`, #2975). Move this rev together with the Common rev below.
 zakura-chain = { git = "https://github.com/zakura-core/zakura.git", rev = "b613f680f920c3d5eea331705962a2d79ad4859a" }
-zakura-consensus = { git = "https://github.com/zakura-core/zakura.git", rev = "b613f680f920c3d5eea331705962a2d79ad4859a" }
+# `proptest-impl` exports `miner_fees_are_valid`, which judges a block set's coinbase.
+zakura-consensus = { git = "https://github.com/zakura-core/zakura.git", rev = "b613f680f920c3d5eea331705962a2d79ad4859a", features = ["proptest-impl"] }
 zakura-node-services = { git = "https://github.com/zakura-core/zakura.git", rev = "b613f680f920c3d5eea331705962a2d79ad4859a" }
 zakura-mempool = { git = "https://github.com/zakura-core/zakura.git", rev = "b613f680f920c3d5eea331705962a2d79ad4859a" }
 zakura-state = { git = "https://github.com/zakura-core/zakura.git", rev = "b613f680f920c3d5eea331705962a2d79ad4859a" }

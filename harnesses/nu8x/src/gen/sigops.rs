@@ -4,9 +4,9 @@
 //!
 //! Each set's last member is a filler: a spend of an `OP_TRUE` coin whose outputs carry
 //! `OP_CHECKSIG` bytes, one legacy sigop each. The builder asks Zakura how many sigops the
-//! other members have, then sizes the filler to reach the target. A set's records name it
-//! in `set`; `fz-peer`'s crafter assembles each set into one block. A set without its own
-//! coinbase needs a coinbase with no legacy sigops, such as one paying P2SH.
+//! other members have, then sizes the filler to reach the target. Each set starts with a
+//! coinbase that claims the subsidy and every member's fee. A set's records name it in
+//! `set`; `fz-peer`'s crafter assembles each set into one block.
 
 use zakura_chain::{
     transaction::Transaction,
@@ -22,13 +22,16 @@ use super::{
 };
 use crate::zakura::{self, Coin, Verdict};
 
-/// Zakura's sigop count of `tx` spending `coins`, from its block verifier's view.
-fn sigops(ctx: &Ctx, tx: &Transaction, coins: &[Coin]) -> Result<u32> {
+/// Zakura's sigop count and fee for `tx` spending `coins`, from its block verifier's view.
+fn sigops_and_fee(ctx: &Ctx, tx: &Transaction, coins: &[Coin]) -> Result<(u32, i64)> {
     match zakura::verify_in_block(&ctx.network, tx, coins, ctx.height()) {
-        Verdict::Accept { sigops, .. } => Ok(sigops),
+        Verdict::Accept { sigops, fee } => Ok((sigops, fee.unwrap_or(0))),
         Verdict::Reject(error) => Err(Error::new(format!("a set member is invalid: {error}"))),
     }
 }
+
+/// Builds a set's coinbase from the fees of its other transactions.
+type MakeCoinbase<'a> = &'a dyn Fn(&Ctx, i64) -> Result<Transaction>;
 
 /// A spend of a fresh `OP_TRUE` coin whose outputs carry `checks` `OP_CHECKSIG` bytes, plus
 /// `p2pkh` P2PKH outputs.
@@ -50,37 +53,43 @@ fn filler(ctx: &mut Ctx, checks: u32, p2pkh: u32) -> Result<(Transaction, Vec<Co
     Ok((spend.build()?, vec![coin]))
 }
 
-/// Adds `members` and a filler to `steps` as set `id`, so the set totals `target` sigops.
-/// `extra_p2pkh` P2PKH outputs on the filler count toward the target.
+/// Adds a coinbase, `members` and a filler to `steps` as set `id`, so the set totals
+/// `target` sigops. `extra_p2pkh` P2PKH outputs on the filler count toward the target. The
+/// coinbase claims the fees of the members and the filler.
 #[allow(clippy::too_many_arguments)]
 fn finish_set(
     ctx: &mut Ctx,
     steps: &mut Vec<Step>,
     id: &str,
+    coinbase: MakeCoinbase,
     members: &[(String, Transaction, Vec<Coin>)],
     target: u32,
     extra_p2pkh: u32,
     expect: Expected,
     note: &str,
 ) -> Result<()> {
-    let mut total = 0;
+    // A coinbase's sigops do not depend on the fees it claims.
+    let (mut total, _) = sigops_and_fee(ctx, &coinbase(ctx, 0)?, &[])?;
+    let mut fees = 0;
     for (_, tx, coins) in members {
-        total += sigops(ctx, tx, coins)?;
+        let (sigops, fee) = sigops_and_fee(ctx, tx, coins)?;
+        total += sigops;
+        fees += fee;
     }
     let checks = target
         .checked_sub(total + extra_p2pkh)
         .ok_or_else(|| Error::new(format!("set {id} already has {total} sigops")))?;
-    let (tx, coins) = filler(ctx, checks, extra_p2pkh)?;
+    let (filler, filler_coins) = filler(ctx, checks, extra_p2pkh)?;
+    fees += sigops_and_fee(ctx, &filler, &filler_coins)?.1;
     let set = SetInfo {
         id: id.to_string(),
         expect,
         note: format!("{note}; Zakura sums {target} sigops"),
     };
-    for (label, tx, coins) in members
-        .iter()
-        .cloned()
-        .chain([("filler".to_string(), tx, coins)])
-    {
+    let all = std::iter::once(("coinbase".to_string(), coinbase(ctx, fees)?, Vec::new()))
+        .chain(members.iter().cloned())
+        .chain([("filler".to_string(), filler, filler_coins)]);
+    for (label, tx, coins) in all {
         let mut step = Step::accept(format!("{id}-{label}"), tx, coins);
         step.set = Some(set.clone());
         steps.push(step);
@@ -135,6 +144,7 @@ fn sigop_block(ctx: &mut Ctx) -> Result<Vec<Step>> {
             ctx,
             &mut steps,
             &format!("sigops-{target}"),
+            &|ctx, fees| coinbase::v7(ctx, fees, Vec::new()),
             &members,
             target,
             0,
@@ -256,22 +266,9 @@ fn sigop_grind(ctx: &mut Ctx) -> Result<Vec<Step>> {
     }
     let control = control.build()?;
 
-    let fees: i64 = [(&ground, vec![coin.clone()]), (&control, pq_coins.clone())]
-        .iter()
-        .map(
-            |(tx, coins)| match zakura::verify_in_block(&ctx.network, tx, coins, ctx.height()) {
-                Verdict::Accept { fee, .. } => Ok(fee.unwrap_or(0)),
-                Verdict::Reject(error) => {
-                    Err(Error::new(format!("a set member is invalid: {error}")))
-                }
-            },
-        )
-        .sum::<Result<i64>>()?;
-    // (a) A v7 coinbase whose 94-byte `coinbaseData` is all `OP_CHECKMULTISIG`. The filler's
-    // fee is a few hundred zatoshis that the coinbase leaves to the fee bundle.
-    let v7_coinbase = coinbase::v7(ctx, fees, vec![0xae; 94])?;
+    // (a) A v7 coinbase whose 94-byte `coinbaseData` is all `OP_CHECKMULTISIG`.
+    let grind_coinbase = |ctx: &Ctx, fees| coinbase::v7(ctx, fees, vec![0xae; 94]);
     let members = vec![
-        ("coinbase".to_string(), v7_coinbase, Vec::new()),
         ("ground-pq-outputs".to_string(), ground, vec![coin]),
         ("pq-inputs".to_string(), control, pq_coins),
     ];
@@ -282,6 +279,7 @@ fn sigop_grind(ctx: &mut Ctx) -> Result<Vec<Step>> {
         ctx,
         &mut steps,
         "grind-20000",
+        &grind_coinbase,
         &members,
         20_000,
         0,
@@ -293,6 +291,7 @@ fn sigop_grind(ctx: &mut Ctx) -> Result<Vec<Step>> {
         ctx,
         &mut steps,
         "grind-20001",
+        &grind_coinbase,
         &members,
         20_001,
         1,
@@ -302,13 +301,14 @@ fn sigop_grind(ctx: &mut Ctx) -> Result<Vec<Step>> {
 
     // (e) A v5 coinbase whose script holds 0xae bytes: zcashd counts a coinbase script's
     // sigops, and so does Zakura.
-    let v5_coinbase = coinbase::v5(ctx, 0, vec![0xae; 10])?;
-    let counted = sigops(ctx, &v5_coinbase, &[])?;
+    let v5_coinbase = |ctx: &Ctx, fees| coinbase::v5(ctx, fees, vec![0xae; 10]);
+    let (counted, _) = sigops_and_fee(ctx, &v5_coinbase(ctx, 0)?, &[])?;
     finish_set(
         ctx,
         &mut steps,
         "v5-coinbase-20000",
-        &[("coinbase".to_string(), v5_coinbase, Vec::new())],
+        &v5_coinbase,
+        &[],
         20_000,
         0,
         Expected::Accept,
@@ -338,7 +338,10 @@ pub fn cases() -> Vec<Case> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gen::{run, sets, test_support::check};
+    use crate::gen::{
+        run, sets,
+        test_support::{check, test_ctx},
+    };
 
     #[test]
     fn naive_counts_skip_push_data() {
@@ -349,7 +352,7 @@ mod tests {
 
     fn set_verdicts(name: &str) -> Vec<(String, u32, bool)> {
         let outcomes = check(name);
-        sets(&outcomes)
+        sets(&test_ctx(), &outcomes)
             .into_iter()
             .map(|s| (s.id, s.sigops, s.accepted))
             .collect()

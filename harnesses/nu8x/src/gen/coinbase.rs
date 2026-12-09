@@ -10,7 +10,7 @@ use std::convert::Infallible;
 
 use zakura_chain::{
     amount::Amount,
-    parameters::subsidy::block_subsidy,
+    parameters::subsidy::{block_subsidy, miner_fee_share},
     serialization::ZcashDeserializeInto,
     transaction::{LockTime, Transaction},
     transparent::{Input, Output},
@@ -73,8 +73,12 @@ pub fn v7(ctx: &Ctx, fees: i64, coinbase_data: Vec<u8>) -> Result<Transaction> {
         .map_err(|e| Error::new(format!("Zakura cannot decode the coinbase: {e}")))
 }
 
-/// A v5 coinbase transaction whose coinbase script carries `data` after the height.
+/// A v5 coinbase transaction whose coinbase script carries `data` after the height. It pays
+/// the subsidy and the miner's share of `fees`; a v5 transaction cannot carry the ZIP 235
+/// contribution, so that share leaves it uncollected.
 pub fn v5(ctx: &Ctx, fees: i64, data: Vec<u8>) -> Result<Transaction> {
+    let fees = Amount::try_from(fees).map_err(|e| Error::new(format!("bad fees: {e}")))?;
+    let share = i64::from(miner_fee_share(ctx.height(), &ctx.network, fees));
     Ok(Transaction::V5 {
         network_upgrade: zakura_chain::parameters::NetworkUpgrade::Nu8,
         lock_time: LockTime::unlocked(),
@@ -85,7 +89,7 @@ pub fn v5(ctx: &Ctx, fees: i64, data: Vec<u8>) -> Result<Transaction> {
             sequence: u32::MAX,
         }],
         outputs: vec![Output::new(
-            Amount::try_from(subsidy(ctx)? + fees).map_err(|e| Error::new(e.to_string()))?,
+            Amount::try_from(subsidy(ctx)? + share).map_err(|e| Error::new(e.to_string()))?,
             op_true_p2sh(),
         )],
         sapling_shielded_data: None,

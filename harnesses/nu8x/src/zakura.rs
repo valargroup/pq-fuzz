@@ -17,6 +17,7 @@ use zakura_chain::{
     amount::{Amount, NonNegative},
     block::Height,
     parameters::{
+        subsidy::block_subsidy,
         testnet::{ConfiguredActivationHeights, RegtestParameters},
         Network, NetworkUpgrade,
     },
@@ -345,6 +346,35 @@ pub fn legacy_coin(outpoint: OutPoint, value: i64, script: &[u8], height: Height
         coinbase: false,
         unmined: false,
     }
+}
+
+/// Zakura's miner-fee rule (`miner_fees_are_valid`) for a block at `height` whose coinbase is
+/// `coinbase` and whose other transactions pay `fees`. The chain's NSM balance is zero and
+/// Regtest has no funding streams, as [`crate::gen`]'s coinbase helpers assume.
+pub fn coinbase_error(
+    network: &Network,
+    height: Height,
+    coinbase: &Transaction,
+    fees: i64,
+) -> Option<String> {
+    let subsidy = match block_subsidy(height, network, Some(Amount::zero())) {
+        Ok(subsidy) => subsidy,
+        Err(error) => return Some(format!("computing the block subsidy: {error}")),
+    };
+    let fees = match Amount::<NonNegative>::try_from(fees) {
+        Ok(fees) => fees,
+        Err(error) => return Some(format!("the set's fees: {error}")),
+    };
+    zakura_consensus::miner_fees_are_valid(
+        coinbase,
+        height,
+        fees,
+        subsidy,
+        Default::default(),
+        network,
+    )
+    .err()
+    .map(|error| error.to_string())
 }
 
 /// The NU8 network upgrade, for sighash calls.

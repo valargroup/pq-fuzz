@@ -115,7 +115,7 @@ fn run(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
             })
         );
     }
-    for set in gen::sets(&outcomes) {
+    for set in gen::sets(&ctx, &outcomes) {
         let expected = steps
             .iter()
             .find_map(|step| step.set.as_ref().filter(|info| info.id == set.id))
@@ -125,7 +125,7 @@ fn run(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         }
         println!(
             "{}",
-            json!({"set": set.id, "sigops": set.sigops, "block_bytes": set.block_bytes, "zakura": if set.accepted { "accept" } else { "reject" }})
+            json!({"set": set.id, "sigops": set.sigops, "block_bytes": set.block_bytes, "coinbase_error": set.coinbase_error, "zakura": if set.accepted { "accept" } else { "reject" }})
         );
     }
     if let Some(path) = &args.emit_record {
