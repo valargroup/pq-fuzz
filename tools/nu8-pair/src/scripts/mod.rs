@@ -5,6 +5,7 @@
 //! script with that package's name; the campaign gate runs every script on a build that
 //! holds every package (`campaign.md` B.1, ip-27).
 
+mod tx;
 mod wallet;
 
 pub use wallet::walk_send as wallet_send;
@@ -118,6 +119,7 @@ impl Script {
 /// Every script, in case order.
 pub fn all() -> Vec<Script> {
     let mut out = Vec::new();
+    out.extend(tx::scripts());
     out.extend(wallet::scripts());
     out.sort_by_key(|script| (case_number(script.case), script.name));
     out
