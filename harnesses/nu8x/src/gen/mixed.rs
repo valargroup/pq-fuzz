@@ -122,7 +122,14 @@ fn presence(ctx: &mut Ctx, mask: u8) -> Result<Vec<Step>> {
     }
     if mask & SAPLING != 0 {
         shielded.sapling_spends = vec![200_000];
-        shielded.sapling_outputs = vec![100_000];
+        // With Orchard and no transparent or Ironwood bundle, the change goes to Orchard.
+        // Sapling then keeps its value, so that no net value enters Orchard (NU6.3).
+        let sapling_out = if mask & (TRANSPARENT | IRONWOOD | ORCHARD) == ORCHARD {
+            200_000
+        } else {
+            100_000
+        };
+        shielded.sapling_outputs = vec![sapling_out];
     }
     if mask & ORCHARD != 0 {
         shielded.orchard_spends = vec![200_000];
@@ -172,10 +179,16 @@ fn pq_into_closed_pool(ctx: &mut Ctx, change: Change, label: &str) -> Result<Vec
         Ok(_) => Err(Error::new(format!(
             "{label}: Common built a transaction that NU8 forbids; update this builder"
         ))),
-        Err(refusal) => Err(Error::new(format!(
-            "{label}: Zakura's pin refuses to build it ({refusal}); NU8 accepts no net value \
+        Err(refusal)
+            if refusal.0.contains("SaplingDeposit")
+                || refusal.0.contains("OrchardBalanceNegative") =>
+        {
+            Err(Error::new(format!(
+                "{label}: Zakura's pin refuses to build it ({refusal}); NU8 accepts no net value \
              into Sapling and NU6.3 none into Orchard"
-        ))),
+            )))
+        }
+        Err(other) => Err(other),
     }
 }
 
@@ -275,6 +288,15 @@ mod tests {
         let tx = &outcomes.last().expect("two steps").step.tx;
         assert!(tx.ironwood_shielded_data().is_some());
         assert!(!tx.has_sapling_shielded_data() && tx.orchard_shielded_data().is_none());
+    }
+
+    /// Without a transparent or Ironwood bundle, no net value may enter Orchard.
+    #[test]
+    fn presence_with_sapling_and_orchard() {
+        let outcomes = check("presence-6");
+        let tx = &outcomes.last().expect("one step").step.tx;
+        assert!(tx.has_sapling_shielded_data() && tx.orchard_shielded_data().is_some());
+        assert!(tx.inputs().is_empty() && tx.ironwood_shielded_data().is_none());
     }
 
     /// Builds `name` and returns its error.
