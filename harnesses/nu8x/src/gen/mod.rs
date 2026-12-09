@@ -13,6 +13,7 @@ pub mod script;
 pub mod shielded;
 pub mod tx;
 
+mod fees;
 mod legacy_kinds;
 mod mixed;
 mod nsm;
@@ -336,6 +337,7 @@ pub fn cases() -> Vec<Case> {
     all.extend(legacy_kinds::cases());
     all.extend(old_versions::cases());
     all.extend(nsm::cases());
+    all.extend(fees::cases());
     all
 }
 
