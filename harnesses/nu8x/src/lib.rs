@@ -1,5 +1,7 @@
 //! NU8 differential harness for zcashd-compat (`fuzz-plan.md` A.3, A.5).
 //!
+//! - [`record`]: the `nu8x-repro-v1` reproducer format (`campaign.md` B.6).
 //! - [`zakura`]: stock Zakura's verdicts, the expected verdicts under D-8 option 1.
 
+pub mod record;
 pub mod zakura;
