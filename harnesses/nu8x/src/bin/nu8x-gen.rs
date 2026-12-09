@@ -2,7 +2,7 @@
 //! on each, and prints them as JSON. `--emit-record PATH` also writes them as
 //! `nu8x-repro-v1` records.
 //!
-//! Coins come from `--coins TXID:INDEX:VALUE` (`OP_TRUE` P2SH coins funded on a pair, as
+//! Coins come from `--coins TXID:INDEX:VALUE[:HEIGHT:KIND]` (`OP_TRUE` P2SH coins funded on a pair, as
 //! pqnet-smoke takes them) or `--synthetic-coins` (invented coins, for tier 2 seeds).
 
 #![allow(clippy::print_stdout, clippy::print_stderr)]
@@ -29,7 +29,7 @@ struct Args {
     #[arg(long)]
     list: bool,
 
-    /// Funded `OP_TRUE` P2SH coins, as `TXID:INDEX:VALUE`.
+    /// Funded `OP_TRUE` P2SH coins, as `TXID:INDEX:VALUE[:HEIGHT:KIND]`.
     #[arg(long, num_args = 1.., conflicts_with = "synthetic_coins")]
     coins: Vec<String>,
 
@@ -79,14 +79,19 @@ fn run(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let coins = if args.synthetic_coins {
         CoinSource::Synthetic { next: 0 }
     } else if args.coins.is_empty() {
-        return Err("give --coins TXID:INDEX:VALUE ... or --synthetic-coins".into());
+        return Err("give --coins TXID:INDEX:VALUE[:HEIGHT:KIND] ... or --synthetic-coins".into());
     } else {
-        CoinSource::Funded(
-            args.coins
-                .iter()
-                .map(|coin| gen::parse_coin(coin))
-                .collect::<Result<_, _>>()?,
-        )
+        let mut funded = std::collections::VecDeque::new();
+        for text in &args.coins {
+            let (coin, described) = gen::parse_coin(text)?;
+            if !described {
+                eprintln!(
+                    "nu8x-gen: {text} gives no HEIGHT:KIND; its records say a non-coinbase coin at height 1"
+                );
+            }
+            funded.push_back(coin);
+        }
+        CoinSource::Funded(funded)
     };
     let mut ctx = Ctx::new(args.nu8_height, args.seed, coins);
     let steps = (case.build)(&mut ctx)?;

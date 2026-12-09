@@ -71,13 +71,26 @@ pub enum CoinSource {
         next: u64,
     },
     /// Funded coins, used in order.
-    Funded(VecDeque<(OutPoint, i64)>),
+    Funded(VecDeque<FundedCoin>),
+}
+
+/// A funded `OP_TRUE` P2SH coin from `--coins`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FundedCoin {
+    /// The coin's outpoint.
+    pub outpoint: OutPoint,
+    /// Its value in zatoshis.
+    pub value: i64,
+    /// The height of the block that created it.
+    pub height: Height,
+    /// Whether a coinbase transaction created it.
+    pub coinbase: bool,
 }
 
 impl CoinSource {
     /// The next `OP_TRUE` P2SH coin.
     pub fn take(&mut self) -> Result<Coin> {
-        let (outpoint, value) = match self {
+        let (outpoint, value, height, coinbase) = match self {
             CoinSource::Synthetic { next } => {
                 let mut hash: [u8; 32] = Sha256::digest(
                     [b"nu8x synthetic coin ".as_slice(), &next.to_le_bytes()].concat(),
@@ -92,18 +105,25 @@ impl CoinSource {
                         index: 0,
                     },
                     SYNTHETIC_COIN_VALUE,
+                    Height(1),
+                    false,
                 )
             }
-            CoinSource::Funded(coins) => coins
-                .pop_front()
-                .ok_or_else(|| Error::new("the case needs more --coins than were given"))?,
+            CoinSource::Funded(coins) => {
+                let coin = coins
+                    .pop_front()
+                    .ok_or_else(|| Error::new("the case needs more --coins than were given"))?;
+                (coin.outpoint, coin.value, coin.height, coin.coinbase)
+            }
         };
-        Ok(zakura::legacy_coin(
+        let mut coin = zakura::legacy_coin(
             outpoint,
             value,
             script::op_true_p2sh().as_raw_bytes(),
-            Height(1),
-        ))
+            height,
+        );
+        coin.coinbase = coinbase;
+        Ok(coin)
     }
 
     /// Whether the coins are invented.
@@ -112,13 +132,21 @@ impl CoinSource {
     }
 }
 
-/// Parses `TXID:INDEX:VALUE`, as pqnet-smoke's `--coins` takes it.
-pub fn parse_coin(text: &str) -> Result<(OutPoint, i64)> {
-    let mut parts = text.split(':');
-    let (Some(txid), Some(index), Some(value), None) =
-        (parts.next(), parts.next(), parts.next(), parts.next())
-    else {
-        return Err(Error::new(format!("{text:?} is not TXID:INDEX:VALUE")));
+/// Parses `TXID:INDEX:VALUE[:HEIGHT:KIND]`, where `KIND` is `coinbase` or `tx`.
+/// pqnet-smoke's `--coins` takes `TXID:INDEX:VALUE`. Records need the coin's height and
+/// whether a coinbase created it, because Zakura checks coinbase maturity and a replay
+/// rebuilds the coin; without them the coin is a non-coinbase coin at height 1, and the
+/// second value is `false`.
+pub fn parse_coin(text: &str) -> Result<(FundedCoin, bool)> {
+    let parts: Vec<&str> = text.split(':').collect();
+    let (txid, index, value, height, kind) = match parts[..] {
+        [txid, index, value] => (txid, index, value, "1", "tx"),
+        [txid, index, value, height, kind] => (txid, index, value, height, kind),
+        _ => {
+            return Err(Error::new(format!(
+                "{text:?} is not TXID:INDEX:VALUE[:HEIGHT:KIND] (KIND is coinbase or tx)"
+            )))
+        }
     };
     let hash: transaction::Hash = txid
         .parse()
@@ -129,7 +157,29 @@ pub fn parse_coin(text: &str) -> Result<(OutPoint, i64)> {
     let value = value
         .parse()
         .map_err(|e| Error::new(format!("bad value {value:?}: {e}")))?;
-    Ok((OutPoint { hash, index }, value))
+    let height = Height(
+        height
+            .parse()
+            .map_err(|e| Error::new(format!("bad height {height:?}: {e}")))?,
+    );
+    let coinbase = match kind {
+        "coinbase" => true,
+        "tx" => false,
+        _ => {
+            return Err(Error::new(format!(
+                "bad kind {kind:?}: give coinbase or tx"
+            )))
+        }
+    };
+    Ok((
+        FundedCoin {
+            outpoint: OutPoint { hash, index },
+            value,
+            height,
+            coinbase,
+        },
+        parts.len() == 5,
+    ))
 }
 
 /// What every builder gets.
@@ -559,6 +609,33 @@ fn record_coin(coin: &Coin) -> RecordCoin {
         height: coin.height.0,
         coinbase: coin.coinbase,
         unmined: coin.unmined,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TXID: &str = "11aa000000000000000000000000000000000000000000000000000000000000";
+
+    /// A funded coin keeps the height and kind `--coins` gives, which Zakura's coinbase
+    /// maturity check and the records need.
+    #[test]
+    fn funded_coins_keep_their_height_and_kind() {
+        let (coin, described) = parse_coin(&format!("{TXID}:2:5000:250:coinbase")).unwrap();
+        assert!(described);
+        let mut source = CoinSource::Funded(VecDeque::from([coin]));
+        let coin = source.take().unwrap();
+        assert_eq!(
+            (coin.height, coin.coinbase, i64::from(coin.value())),
+            (Height(250), true, 5_000)
+        );
+
+        let (coin, described) = parse_coin(&format!("{TXID}:0:7")).unwrap();
+        assert!(!described);
+        assert_eq!((coin.height, coin.coinbase), (Height(1), false));
+        assert!(parse_coin(&format!("{TXID}:0:7:9")).is_err());
+        assert!(parse_coin(&format!("{TXID}:0:7:9:block")).is_err());
     }
 }
 
