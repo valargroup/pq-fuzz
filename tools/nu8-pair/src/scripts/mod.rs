@@ -7,6 +7,7 @@
 
 mod chain;
 mod mempool;
+mod rpc;
 mod tx;
 mod wallet;
 
@@ -124,6 +125,7 @@ pub fn all() -> Vec<Script> {
     out.extend(tx::scripts());
     out.extend(mempool::scripts());
     out.extend(chain::scripts());
+    out.extend(rpc::scripts());
     out.extend(wallet::scripts());
     out.sort_by_key(|script| (case_number(script.case), script.name));
     out
