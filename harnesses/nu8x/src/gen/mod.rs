@@ -13,6 +13,7 @@ pub mod script;
 pub mod shielded;
 pub mod tx;
 
+mod coinbase;
 mod fees;
 mod legacy_kinds;
 mod mixed;
