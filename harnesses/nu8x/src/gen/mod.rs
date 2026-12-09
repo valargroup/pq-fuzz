@@ -13,6 +13,7 @@ pub mod script;
 pub mod shielded;
 pub mod tx;
 
+mod mixed;
 
 use std::collections::VecDeque;
 
@@ -328,6 +329,7 @@ pub fn case(
 /// Every builder.
 pub fn cases() -> Vec<Case> {
     let mut all = Vec::new();
+    all.extend(mixed::cases());
     all
 }
 
