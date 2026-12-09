@@ -13,6 +13,7 @@ pub mod script;
 pub mod shielded;
 pub mod tx;
 
+mod legacy_kinds;
 mod mixed;
 
 use std::collections::VecDeque;
@@ -330,6 +331,7 @@ pub fn case(
 pub fn cases() -> Vec<Case> {
     let mut all = Vec::new();
     all.extend(mixed::cases());
+    all.extend(legacy_kinds::cases());
     all
 }
 
