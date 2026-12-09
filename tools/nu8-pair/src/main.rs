@@ -2,6 +2,7 @@
 
 mod config;
 mod packages;
+mod pair;
 mod rpc;
 
 fn main() {}
