@@ -7,6 +7,7 @@ mod packages;
 mod pair;
 mod repro;
 mod rpc;
+mod scripts;
 mod tools;
 
 fn main() {}
