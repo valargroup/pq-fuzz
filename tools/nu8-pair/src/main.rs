@@ -9,5 +9,6 @@ mod repro;
 mod rpc;
 mod scripts;
 mod tools;
+mod walk;
 
 fn main() {}
