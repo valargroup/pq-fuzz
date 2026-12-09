@@ -5,5 +5,6 @@ mod oracle;
 mod packages;
 mod pair;
 mod rpc;
+mod tools;
 
 fn main() {}
