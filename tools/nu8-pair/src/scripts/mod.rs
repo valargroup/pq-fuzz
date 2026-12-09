@@ -5,6 +5,7 @@
 //! script with that package's name; the campaign gate runs every script on a build that
 //! holds every package (`campaign.md` B.1, ip-27).
 
+mod mempool;
 mod tx;
 mod wallet;
 
@@ -120,6 +121,7 @@ impl Script {
 pub fn all() -> Vec<Script> {
     let mut out = Vec::new();
     out.extend(tx::scripts());
+    out.extend(mempool::scripts());
     out.extend(wallet::scripts());
     out.sort_by_key(|script| (case_number(script.case), script.name));
     out
