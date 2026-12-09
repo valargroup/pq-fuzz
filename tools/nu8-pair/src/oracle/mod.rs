@@ -4,8 +4,11 @@
 //! run on recorded outputs. A field that only a later zcashd-compat package adds is
 //! compared only when the build holds that package; otherwise it is listed as skipped.
 
+pub mod link;
+pub mod mempool;
 pub mod state;
 pub mod utxo;
+pub mod verdict;
 
 use std::{collections::BTreeSet, fmt};
 
