@@ -20,6 +20,7 @@ mod mixed;
 mod nsm;
 mod old_versions;
 mod package;
+mod sigops;
 
 use std::collections::VecDeque;
 
@@ -341,6 +342,7 @@ pub fn cases() -> Vec<Case> {
     all.extend(nsm::cases());
     all.extend(fees::cases());
     all.extend(package::cases());
+    all.extend(sigops::cases());
     all
 }
 
