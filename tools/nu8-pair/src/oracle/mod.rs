@@ -6,6 +6,7 @@
 
 pub mod link;
 pub mod mempool;
+pub mod rpcmap;
 pub mod state;
 pub mod utxo;
 pub mod verdict;
