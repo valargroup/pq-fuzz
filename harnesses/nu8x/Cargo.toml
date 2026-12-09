@@ -11,6 +11,10 @@ description = "NU8 zcashd-compat differential harness: builders, records and tie
 [lib]
 path = "src/lib.rs"
 
+[[bin]]
+name = "nu8x-gen"
+path = "src/bin/nu8x-gen.rs"
+
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 hex = "0.4"
