@@ -1,0 +1,23 @@
+[package]
+name = "nu8-pair"
+version = "0.0.0"
+publish = false
+edition = "2021"
+rust-version = "1.97"
+description = "Tier 3 NU8 pair runner: a Regtest Zakura and a Regtest zcashd-compat over a real sidecar link"
+
+# The runner drives stock binaries over RPC, so it links no Zakura or Common crate. Stock
+# `zakurad` and `pqnet-smoke` come from the pinned Zakura commit; `nu8x-gen` comes from
+# `harnesses/nu8x`, which pins the same commit.
+[workspace]
+
+[[bin]]
+name = "nu8-pair"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive", "env"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "2.12", default-features = false, features = ["json"] }
