@@ -10,6 +10,7 @@
 //! for tier 2 seeds. A builder that needs another kind of coin pays it in an earlier step.
 
 pub mod script;
+pub mod shielded;
 pub mod tx;
 
 
