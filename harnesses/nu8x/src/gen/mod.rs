@@ -13,6 +13,7 @@ pub mod script;
 pub mod shielded;
 pub mod tx;
 
+mod blocks;
 mod coinbase;
 mod fees;
 mod legacy_kinds;
@@ -343,6 +344,7 @@ pub fn cases() -> Vec<Case> {
     all.extend(fees::cases());
     all.extend(package::cases());
     all.extend(sigops::cases());
+    all.extend(blocks::cases());
     all
 }
 
