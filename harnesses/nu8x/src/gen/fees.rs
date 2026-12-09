@@ -14,8 +14,9 @@ use super::{
     Case, Ctx, Expected, Result, Step,
 };
 
-/// The value of each funded coin.
-const VALUE: i64 = 1_000_000;
+/// The value of each funded coin. A PQ spend at 1,000 per action pays about 53,000, and the
+/// full sweep's 1,806 coins fit in one 10 ZEC coin.
+const VALUE: i64 = 100_000;
 
 /// The per-action fees of the full sweep: the 399 control, 400 to 999, and 1,000.
 pub fn full_sweep() -> Vec<i64> {
@@ -116,5 +117,13 @@ mod tests {
                 outcome.zakura
             );
         }
+    }
+
+    /// The full sweep's coins fit in one funding coin.
+    #[test]
+    fn the_full_sweep_builds() {
+        let mut ctx = Ctx::new(300, 1, CoinSource::Synthetic { next: 0 });
+        let steps = fee_sweep(&mut ctx, &full_sweep()).unwrap();
+        assert_eq!(steps.len(), 1 + 3 * 602);
     }
 }
