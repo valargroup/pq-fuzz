@@ -15,6 +15,7 @@ pub mod tx;
 
 mod legacy_kinds;
 mod mixed;
+mod nsm;
 mod old_versions;
 
 use std::collections::VecDeque;
@@ -334,6 +335,7 @@ pub fn cases() -> Vec<Case> {
     all.extend(mixed::cases());
     all.extend(legacy_kinds::cases());
     all.extend(old_versions::cases());
+    all.extend(nsm::cases());
     all
 }
 
