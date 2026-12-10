@@ -93,6 +93,11 @@ pub struct Coin {
 }
 
 impl Coin {
+    /// Whether the coin is a PQ coin.
+    pub fn is_pq(&self) -> bool {
+        matches!(self.output, CreatedOutput::Pq(_))
+    }
+
     /// The coin's value.
     pub fn value(&self) -> Amount<NonNegative> {
         match &self.output {
