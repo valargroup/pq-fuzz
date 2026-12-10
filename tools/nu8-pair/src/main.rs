@@ -5,6 +5,7 @@
 //! step. `run` executes fixed scripts, `walk` runs seeded operations, and `start` checks
 //! that a pair starts and syncs.
 
+mod chainio;
 mod config;
 mod crafting;
 mod ctx;
@@ -129,6 +130,39 @@ enum Cmd {
         axis: String,
         #[arg(long, default_value_t = DEFAULT_NU8_HEIGHT)]
         nu8_height: u32,
+    },
+    /// Export a node's chain (raw blocks, value pools, tree roots) for `replay-chain`. Runs
+    /// on the campaign node, against its zakurad or zcashd RPC.
+    ExportChain {
+        /// The node's RPC address, `HOST:PORT`.
+        #[arg(long)]
+        rpc: String,
+        /// RPC user and password, `USER:PASS`, for zcashd.
+        #[arg(long)]
+        auth: Option<String>,
+        /// The last height to export; the tip when absent.
+        #[arg(long)]
+        to: Option<u32>,
+        /// The export file.
+        #[arg(long)]
+        out: PathBuf,
+        /// The zcashd-compat network arguments the chain was made with, such as
+        /// `-nuparams=42e13092:150` (Regtest); `replay-chain` passes them on.
+        #[arg(long = "zcashd-arg", allow_hyphen_values = true)]
+        zcashd_args: Vec<String>,
+    },
+    /// Replay an export into a fresh zcashd-compat through the replay peer and compare
+    /// each height. Runs on the campaign node.
+    ReplayChain {
+        /// The export file.
+        #[arg(long)]
+        chain: PathBuf,
+        /// Run the replayed node on public Testnet (case-178) instead of Regtest.
+        #[arg(long)]
+        testnet: bool,
+        /// The first height to compare.
+        #[arg(long, default_value_t = 0)]
+        from: u32,
     },
     /// Run a seeded walk.
     Walk {
@@ -330,6 +364,37 @@ impl Runner {
         self.conclude(Some(&ctx), "peer-check", "peer-check", result)
     }
 
+    fn replay(&self, chain: &Path, testnet: bool, from: u32) -> Outcome {
+        let network = if testnet {
+            modeb::Network::Testnet
+        } else {
+            match chainio::read(chain) {
+                Ok((header, _)) => modeb::Network::RegtestArgs(
+                    header["meta"]["zcashd_args"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|value| value.as_str().map(str::to_string))
+                        .collect(),
+                ),
+                Err(error) => return Outcome::Fail(format!("{error:#}")),
+            }
+        };
+        match chainio::replay(
+            chain,
+            &self.bins.zcashd,
+            network,
+            &self.dir.join("replay"),
+            from,
+        ) {
+            Ok(tip) => {
+                eprintln!("nu8-pair: replayed heights 0 to {tip}");
+                Outcome::Pass
+            }
+            Err(error) => Outcome::Fail(format!("{error:#}")),
+        }
+    }
+
     fn start(&self, profile: Profile, blocks: u32) -> Outcome {
         let mut ctx = match Ctx::start(
             &self.bins,
@@ -409,6 +474,28 @@ fn run(cli: Cli) -> Result<bool> {
         Cmd::PeerCheck { axis, nu8_height } => {
             let profile = Profile::standard(nu8_height).with_axis(parse_axis(&axis)?);
             vec![("peer-check".into(), runner.peer_check(profile))]
+        }
+        Cmd::ExportChain {
+            rpc,
+            auth,
+            to,
+            out,
+            zcashd_args,
+        } => {
+            let auth = auth.as_deref().and_then(|auth| auth.split_once(':'));
+            let client = rpc::Client::new("export", &rpc, auth);
+            let meta = serde_json::json!({"zcashd_args": zcashd_args, "rpc": rpc});
+            let to = chainio::export(&client, to, &out, meta)?;
+            println!("exported heights 0 to {to} to {}", out.display());
+            return Ok(true);
+        }
+        Cmd::ReplayChain {
+            chain,
+            testnet,
+            from,
+        } => {
+            let outcome = runner.replay(&chain, testnet, from);
+            vec![("replay-chain".into(), outcome)]
         }
         Cmd::Walk {
             seed,
