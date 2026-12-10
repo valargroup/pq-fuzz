@@ -7,10 +7,12 @@
 
 mod chain;
 mod mempool;
+mod peer;
 mod rpc;
 mod tx;
 mod wallet;
 
+pub use peer::peer_check;
 pub use wallet::walk_send as wallet_send;
 
 use crate::{
@@ -127,6 +129,7 @@ pub fn all() -> Vec<Script> {
     out.extend(chain::scripts());
     out.extend(rpc::scripts());
     out.extend(wallet::scripts());
+    out.extend(peer::scripts());
     out.sort_by_key(|script| (case_number(script.case), script.name));
     out
 }

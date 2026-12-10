@@ -6,7 +6,9 @@
 //! that a pair starts and syncs.
 
 mod config;
+mod crafting;
 mod ctx;
+mod modeb;
 mod oracle;
 mod packages;
 mod pair;
@@ -78,6 +80,10 @@ struct Global {
         default_value = "nu8x-gen"
     )]
     nu8x_gen: PathBuf,
+    /// nu8x-craft from harnesses/nu8x, the block crafter of mode B. Scripts that craft
+    /// blocks skip without it.
+    #[arg(long, env = "NU8_PAIR_NU8X_CRAFT", global = true)]
+    nu8x_craft: Option<PathBuf>,
     /// A pre-NU8 zcashd-compat build (84bd3b49f), for the upgrade and wallet-file cases.
     #[arg(long, env = "NU8_PAIR_ZCASHD_OLD", global = true)]
     zcashd_old: Option<PathBuf>,
@@ -115,6 +121,14 @@ enum Cmd {
         names: Vec<String>,
         #[arg(long, default_value_t = 1)]
         seed: u64,
+    },
+    /// Check mode B on a short pair: the replay peer's handshake, a crafted block that
+    /// rebuilds zakurad's template byte for byte, and a `tx` message with a trailing byte.
+    PeerCheck {
+        #[arg(long, default_value = "without-nu8")]
+        axis: String,
+        #[arg(long, default_value_t = DEFAULT_NU8_HEIGHT)]
+        nu8_height: u32,
     },
     /// Run a seeded walk.
     Walk {
@@ -214,12 +228,17 @@ impl Runner {
         if global.zcashd_old.is_some() {
             tools.push(Tool::OldZcashd);
         }
+        if global.nu8x_craft.is_some() {
+            tools.push(Tool::Crafter);
+        }
         Ok(Self {
             bins: Binaries {
                 zakurad: global.zakurad,
                 zcashd: global.zcashd,
                 pqnet_smoke: global.pqnet_smoke,
                 nu8x_gen: global.nu8x_gen,
+                nu8x_craft: global.nu8x_craft,
+                zcashd_old: global.zcashd_old,
             },
             packages: global.packages,
             tools,
@@ -294,6 +313,21 @@ impl Runner {
         let result = walk::walk(&mut ctx, &mut rng, steps)
             .map(|ops| eprintln!("nu8-pair: walk ran {ops:?}"));
         self.conclude(Some(&ctx), "walk", &format!("walk-seed-{seed}"), result)
+    }
+
+    fn peer_check(&self, profile: Profile) -> Outcome {
+        let mut ctx = match Ctx::start(
+            &self.bins,
+            profile,
+            self.dir.join("peer-check"),
+            self.packages.clone(),
+            1,
+        ) {
+            Ok(ctx) => ctx,
+            Err(error) => return Outcome::Fail(format!("start: {error:#}")),
+        };
+        let result = scripts::peer_check(&mut ctx);
+        self.conclude(Some(&ctx), "peer-check", "peer-check", result)
     }
 
     fn start(&self, profile: Profile, blocks: u32) -> Outcome {
@@ -371,6 +405,10 @@ fn run(cli: Cli) -> Result<bool> {
         } => {
             let profile = Profile::standard(nu8_height).with_axis(parse_axis(&axis)?);
             vec![("start".into(), runner.start(profile, blocks))]
+        }
+        Cmd::PeerCheck { axis, nu8_height } => {
+            let profile = Profile::standard(nu8_height).with_axis(parse_axis(&axis)?);
+            vec![("peer-check".into(), runner.peer_check(profile))]
         }
         Cmd::Walk {
             seed,

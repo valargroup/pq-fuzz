@@ -40,6 +40,10 @@ pub struct Binaries {
     pub pqnet_smoke: PathBuf,
     /// `nu8x-gen` from `harnesses/nu8x`.
     pub nu8x_gen: PathBuf,
+    /// `nu8x-craft` from `harnesses/nu8x`, the block crafter of mode B.
+    pub nu8x_craft: Option<PathBuf>,
+    /// The pre-NU8 zcashd-compat, for upgrade cases.
+    pub zcashd_old: Option<PathBuf>,
 }
 
 /// A running pair.
