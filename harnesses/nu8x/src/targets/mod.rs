@@ -24,7 +24,7 @@ mod spend;
 
 pub use parse::{compare_parse, structured_v7, tx_parse};
 pub use rules::tx_rules;
-pub use spend::tx_inputs;
+pub use spend::{pq_script, pq_script_threshold_input, tx_inputs};
 
 use crate::party::Outcome;
 
@@ -40,6 +40,7 @@ pub const TARGETS: &[(&str, Target)] = &[
     ("nu8x_tx_parse", tx_parse),
     ("nu8x_tx_rules", tx_rules),
     ("nu8x_tx_inputs", tx_inputs),
+    ("nu8x_pq_script", pq_script),
 ];
 
 /// The target named `name`.

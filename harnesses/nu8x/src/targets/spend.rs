@@ -102,6 +102,29 @@ fn pq_coin(outpoint: OutPoint, value: i64, body: &[u8], height: u32, coinbase: b
     }
 }
 
+/// A threshold body: `k` of the keys' signatures, with `CHECKPQSIGADD` (case-60). With 20
+/// keys it is the 20-check input of case-85 (c), which `fz-party` signs by hand because
+/// Common's builder signs single-key PQ inputs only.
+fn threshold_body(keys: &[&PqKey], k: u8) -> Vec<u8> {
+    let mut body = Vec::new();
+    for (index, key) in keys.iter().enumerate() {
+        body.extend(push(&key.public_key()));
+        body.push(if index == 0 {
+            OP_CHECKPQSIG
+        } else {
+            OP_CHECKPQSIGADD
+        });
+    }
+    // The minimal push of k: OP_1 to OP_16, then a one-byte push.
+    if k <= 16 {
+        body.push(0x50 + k);
+    } else {
+        body.extend(push(&[k]));
+    }
+    body.push(OP_NUMEQUAL);
+    body
+}
+
 /// A signed transaction, its coins, and where to check it.
 pub struct Plan {
     /// The chain and height.
@@ -288,6 +311,50 @@ fn compare(
     );
 }
 
+/// The data pushes of a push-only script, or `None` if it is not one.
+fn pushes(script: &[u8]) -> Option<Vec<Vec<u8>>> {
+    let mut rest = script;
+    let mut items = Vec::new();
+    while !rest.is_empty() {
+        let before = rest;
+        let first = crate::party::zakura::last_push(&before[..push_len(before)?])?;
+        items.push(first);
+        rest = &before[push_len(before)?..];
+    }
+    Some(items)
+}
+
+/// The encoded length of the push at the start of `script`.
+fn push_len(script: &[u8]) -> Option<usize> {
+    let op = *script.first()?;
+    Some(match op {
+        0x00 | 0x4f | 0x51..=0x60 => 1,
+        0x01..=0x4b => 1 + usize::from(op),
+        0x4c => 2 + usize::from(*script.get(1)?),
+        0x4d => 3 + usize::from(u16::from_le_bytes([*script.get(1)?, *script.get(2)?])),
+        _ => return None,
+    })
+    .filter(|&len| len <= script.len())
+}
+
+/// Applies a signature mutation to the first push of `script` (case-65, case-66).
+fn mutate_first_push(script: &[u8], r: &mut Reader) -> Option<Vec<u8>> {
+    let mut items = pushes(script)?;
+    let first = items.first_mut()?;
+    match r.small(4) {
+        0 if !first.is_empty() => {
+            let bit = r.below(u32::try_from(first.len() * 8).ok()?) as usize;
+            first[bit / 8] ^= 1 << (bit % 8);
+        }
+        1 => {
+            first.pop();
+        }
+        2 => first.push(r.u8()),
+        _ => first.clear(),
+    }
+    Some(items.iter().flat_map(|item| push(item)).collect())
+}
+
 fn unlocks(tx: &Transaction) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
     let legacy = tx
         .inputs()
@@ -376,4 +443,101 @@ pub fn tx_inputs(data: &[u8]) -> Outcome {
         plan.context,
     );
     outcome
+}
+
+/// `nu8x_pq_script`: one PQ coin committed to a body from the fuzz bytes (single key,
+/// threshold `CHECKPQSIGADD`, opcodes before a single-key check, or up to 2,047 raw bytes
+/// with no signature, the template of the `zt` rows), spent with signatures that may be mutated, and checked under block flags
+/// and under mempool flags (F3, case-43 to case-61, case-65, case-67). One bit picks
+/// Testnet or Regtest: one signature verifies on every network (case-217).
+pub fn pq_script(data: &[u8]) -> Outcome {
+    let mut outcome = Outcome::default();
+    if let Some((label, env, bytes, coin)) = pq_script_spend(data) {
+        for context in [Context::Block, Context::Mempool] {
+            compare(
+                &mut outcome,
+                label,
+                &env,
+                &bytes,
+                std::slice::from_ref(&coin),
+                context,
+            );
+        }
+    }
+    outcome
+}
+
+/// The spend `nu8x_pq_script` checks: its environment, bytes and coin.
+pub fn pq_script_spend(data: &[u8]) -> Option<(&'static str, Env, Vec<u8>, Coin)> {
+    let mut r = Reader::new(data);
+    let env = if r.bool() {
+        Env::testnet_nu8()
+    } else {
+        Env::nu8()
+    };
+    let template = r.small(4);
+    let (body, keys): (Vec<u8>, Vec<&PqKey>) = match template {
+        0 => match pq_key(0).single_body() {
+            Ok(body) => (body, vec![pq_key(0)]),
+            Err(_) => return None,
+        },
+        1 => {
+            let n = 1 + r.small(20);
+            let keys: Vec<&PqKey> = (0..usize::from(n)).map(pq_key).collect();
+            (threshold_body(&keys, n), keys)
+        }
+        2 => {
+            let len = usize::from(r.small(12));
+            let mut body = r.take(len).to_vec();
+            match pq_key(1).single_body() {
+                Ok(single) => body.extend(single),
+                Err(_) => return None,
+            }
+            (body, vec![pq_key(1)])
+        }
+        _ => {
+            let len = usize::from(r.u16() % 2_048);
+            (r.take(len).to_vec(), Vec::new())
+        }
+    };
+    let coin = pq_coin(outpoint(r.u32(), 0), 100_000_000, &body, 1, false);
+    let mut spend = Spend::v7(op_true_p2sh());
+    spend
+        .pq_inputs
+        .push((coin.clone(), PqSigner::Body { body, keys }));
+    let Ok(mut tx) = spend.build() else {
+        return None;
+    };
+    if r.small(2) == 1 {
+        let (legacy, mut pq) = unlocks(&tx);
+        if let Some(mutated) = mutate_first_push(&pq[0], &mut r) {
+            pq[0] = mutated;
+            set_unlocks(&mut tx, legacy, pq);
+        }
+    }
+    let bytes = tx
+        .zcash_serialize_to_vec()
+        .expect("writing to a vector succeeds");
+    Some(("pq script", env, bytes, coin))
+}
+
+/// The input of `nu8x_pq_script` that spends a coin committed to an `n`-of-`n` threshold
+/// body over the plan keys (`n` from 1 to 20), on Regtest, unmutated.
+pub fn pq_script_threshold_input(n: u8) -> Vec<u8> {
+    assert!((1..=20).contains(&n), "1 to 20 checks");
+    let mut input = vec![0, 1, n - 1];
+    input.extend([0x85, 0x0c, 0, 0, 0]);
+    input
+}
+
+/// The input of `nu8x_pq_script` that spends a coin committed to `body` with no signature,
+/// on Regtest, unmutated.
+pub fn pq_script_input(body: &[u8]) -> Vec<u8> {
+    let len = u16::try_from(body.len()).expect("a body below 2,048 bytes");
+    assert!(len < 2_048, "a body below 2,048 bytes");
+    let mut input = vec![0, 3];
+    input.extend(len.to_le_bytes());
+    input.extend(body);
+    input.extend([0x7a, 0x74, 0, 0, 0]);
+    input
 }
