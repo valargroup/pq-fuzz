@@ -122,6 +122,8 @@ pub struct Ctx {
     pub submitted: Vec<Submitted>,
     /// `nu8x-gen` records of the transactions submitted so far.
     pub gen_records: Vec<Value>,
+    /// The mode B node and its replay peer, once a step needs them (`fz-peer`).
+    pub modeb: Option<crate::modeb::ModeB>,
     ledger: Ledger,
     base_dir: PathBuf,
     peer_id: Option<i64>,
@@ -147,6 +149,7 @@ impl Ctx {
             skipped: Default::default(),
             submitted: Vec::new(),
             gen_records: Vec::new(),
+            modeb: None,
             ledger: Ledger::default(),
             base_dir,
             peer_id: None,
@@ -161,6 +164,7 @@ impl Ctx {
         let base = self.base_dir.clone();
         let bins = self.pair.bins.clone();
         self.pair.write_log()?;
+        self.modeb = None;
         self.pair.stop();
         self.pair = Pair::start(&bins, profile, &base.join(name))?;
         self.ledger = Ledger::default();
@@ -672,19 +676,18 @@ impl Ctx {
             .collect())
     }
 
-    /// Runs pqnet-smoke case `name` in mode A: fund its coins, build its transactions,
-    /// submit each to both nodes (`V`), compare mempools (`M`), mine and compare state
-    /// (`S`, `L`, RPC). Returns the verdicts.
-    pub fn smoke(&mut self, name: &str, lock_height: Option<u32>) -> Result<Vec<Submitted>> {
+    /// Funds pqnet-smoke case `name`'s coins (mined) and builds its transactions without
+    /// submitting them.
+    pub fn smoke_txs(&mut self, name: &str, lock_height: Option<u32>) -> Result<Vec<BuiltTx>> {
         let seed = self.next_seed();
         let funding = tools::smoke_address(&self.pair.bins.pqnet_smoke, name, seed)?;
         let mut coins = match &funding.address {
             Some(address) => self.fund(address, funding.coins, funding.value)?,
             None => Vec::new(),
         };
-        let txs = loop {
+        loop {
             match tools::smoke_build(&self.pair.bins.pqnet_smoke, name, seed, &coins, lock_height) {
-                Ok(txs) => break txs,
+                Ok(txs) => return Ok(txs),
                 Err(error) => {
                     let text = error.to_string();
                     let Some(wanted) =
@@ -698,7 +701,14 @@ impl Ctx {
                     }
                 }
             }
-        };
+        }
+    }
+
+    /// Runs pqnet-smoke case `name` in mode A: fund its coins, build its transactions,
+    /// submit each to both nodes (`V`), compare mempools (`M`), mine and compare state
+    /// (`S`, `L`, RPC). Returns the verdicts.
+    pub fn smoke(&mut self, name: &str, lock_height: Option<u32>) -> Result<Vec<Submitted>> {
+        let txs = self.smoke_txs(name, lock_height)?;
         let submitted = self.submit_all(&txs)?;
         self.mine_submitted(&submitted)?;
         Ok(submitted)
@@ -714,16 +724,18 @@ impl Ctx {
 
     // ── nu8x-gen builders ───────────────────────────────────────────────────────
 
-    /// Runs `nu8x-gen` builder `name` in mode A with `coins` funded `OP_TRUE` coins.
-    /// Block-set transactions are left to `fz-peer`'s crafter. Fails with [`Blocked`] when
-    /// the builder needs coins the pair cannot fund (shielded notes, `--synthetic-coins`).
-    pub fn gen(&mut self, name: &str, coins: usize) -> Result<Vec<Submitted>> {
+    /// Runs `nu8x-gen` builder `name` with `coins` funded `OP_TRUE` coins and returns every
+    /// transaction it built, block-set members included, without submitting any. Fails
+    /// with [`Blocked`] when the builder needs coins the pair cannot fund (shielded notes,
+    /// `--synthetic-coins`).
+    pub fn gen_txs(&mut self, name: &str, coins: usize) -> Result<Vec<BuiltTx>> {
         let funded = self.take_coinbase(coins)?;
         let args: Vec<String> = funded.iter().map(OpTrueCoin::gen_arg).collect();
-        let record_path = self
-            .pair
-            .dir
-            .join(format!("gen-{}.jsonl", name.replace('/', "_")));
+        let record_path = self.pair.dir.join(format!(
+            "gen-{}-{}.jsonl",
+            name.replace('/', "_"),
+            self.next_key
+        ));
         let seed = self.next_seed();
         let generated = match tools::generate(
             &self.pair.bins.nu8x_gen,
@@ -743,8 +755,14 @@ impl Ctx {
             Err(error) => return Err(error),
         };
         self.gen_records.extend(generated.records);
-        let txs: Vec<BuiltTx> = generated
-            .txs
+        Ok(generated.txs)
+    }
+
+    /// Runs `nu8x-gen` builder `name` in mode A with `coins` funded `OP_TRUE` coins.
+    /// Block-set transactions are left to the crafter (`Ctx::craft_block`).
+    pub fn gen(&mut self, name: &str, coins: usize) -> Result<Vec<Submitted>> {
+        let txs: Vec<BuiltTx> = self
+            .gen_txs(name, coins)?
             .into_iter()
             .filter(|tx| tx.set.is_none())
             .collect();

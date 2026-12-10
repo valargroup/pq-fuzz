@@ -10,6 +10,7 @@ use anyhow::Result;
 
 use crate::{
     config::{Axis, Profile},
+    crafting::Plan,
     ctx::{Blocked, Ctx, COINBASE_MATURITY},
     packages::{Package, Packages},
     scripts,
@@ -64,7 +65,22 @@ pub enum Op {
     Wallet,
     /// Mine to H + 1.
     CrossH,
+    /// Send a crafted block to zakurad and, through the replay peer, to the mode B node.
+    Craft,
+    /// Send the mode B node a mutated message through the replay peer.
+    PeerMutation,
+    /// Send a crafted block with a header time near the 2-hour future limit.
+    Skew,
 }
+
+/// Coinbase edits a walk's crafted block draws from, with zakurad's expected verdict.
+const CRAFTED_COINBASES: &[(&str, &str)] = &[
+    ("{}", "accept"),
+    (r#"{"miner_delta": 1}"#, "reject"),
+    (r#"{"duplicate": true}"#, "reject"),
+    (r#"{"position": 1}"#, "reject"),
+    (r#"{"expiry_delta": 1}"#, "reject"),
+];
 
 /// pqnet-smoke cases the walk draws from: accept and reject cases that need no lock
 /// height.
@@ -118,6 +134,8 @@ pub struct State {
     pub relays_v7: bool,
     /// zcashd-compat's wallet runs at H (`im-wallet-1`); below H the base wallet is enough.
     pub wallet_at_nu8: bool,
+    /// `nu8x-craft` is available, so mode B runs (`fz-peer`).
+    pub crafts: bool,
 }
 
 impl State {
@@ -147,6 +165,12 @@ impl State {
         }
         if self.nu8_height.is_some_and(|h| self.tip < h + 1) {
             ops.push(Op::CrossH);
+        }
+        if self.crafts {
+            ops.extend([Op::Craft, Op::Skew]);
+            if self.coins >= 1 {
+                ops.push(Op::PeerMutation);
+            }
         }
         ops
     }
@@ -181,6 +205,7 @@ pub fn walk(ctx: &mut Ctx, rng: &mut Rng, steps: u32) -> Result<Vec<Op>> {
             nu8_height: ctx.profile().has_nu8().then(|| ctx.h()),
             relays_v7: ctx.has(Package::Mempool1),
             wallet_at_nu8: ctx.has(Package::Wallet1),
+            crafts: ctx.pair.bins.nu8x_craft.is_some(),
         };
         let op = *rng.pick(&state.allowed());
         ctx.step(format!("walk step {step}: {op:?} at tip {}", state.tip));
@@ -233,8 +258,85 @@ fn run_op(ctx: &mut Ctx, rng: &mut Rng, op: Op) -> Result<()> {
             let target = ctx.h() + 1;
             ctx.mine_to(target)?;
         }
+        Op::Craft => {
+            let (spec, want) = *rng.pick(CRAFTED_COINBASES);
+            let mut plan = Plan::coinbase(serde_json::from_str(spec)?);
+            if (rng.below(2) == 0 || spec.contains("position")) && ctx.coinbase_left()? > 0 {
+                let coin = ctx.take_coinbase(1)?.remove(0);
+                plan.txs = vec![ctx.legacy_spend(&coin)?];
+            }
+            let crafted = ctx.craft_block(&format!("walk {spec}"), &plan)?;
+            let got = if crafted.zakura.accepted() {
+                "accept"
+            } else {
+                "reject"
+            };
+            if got != want {
+                ctx.step(format!(
+                    "note: crafted coinbase {spec}: expected {want}, zakurad {got}"
+                ));
+            }
+        }
+        Op::PeerMutation => peer_mutation(ctx, rng)?,
+        Op::Skew => {
+            // A header time just inside or just past the future limit (the lower of
+            // now + 2 hours and median-time-past + 90 minutes).
+            let (inside, over, bound) = ctx.future_times()?;
+            let (label, time) = if rng.below(2) == 0 {
+                ("inside", inside)
+            } else {
+                ("past", over)
+            };
+            ctx.craft_block(
+                &format!("walk time {label} the {bound} limit"),
+                &Plan::default().at_time(time),
+            )?;
+        }
     }
     Ok(())
+}
+
+/// One mutated message through the replay peer; the mode B link must hold (`L`, D-11).
+fn peer_mutation(ctx: &mut Ctx, rng: &mut Rng) -> Result<()> {
+    let kind = rng.below(4);
+    match kind {
+        // A `tx` with 1 or 32 trailing bytes (case-19 (c), case-142).
+        0 => {
+            let coin = ctx.take_coinbase(1)?.remove(0);
+            let tx = ctx.legacy_spend(&coin)?;
+            let trailing = if rng.below(2) == 0 { 1 } else { 32 };
+            ctx.peer_tx(&tx.label, &hex::decode(&tx.raw)?, &vec![0; trailing])?;
+            ctx.submit_all(&[tx])?;
+        }
+        // An unknown command with a random payload.
+        1 => {
+            let payload: Vec<u8> = (0..rng.below(64)).map(|_| rng.next() as u8).collect();
+            ctx.mode_b()?.peer.send("nu8junk", &payload)?;
+        }
+        // zakurad's tip block again, unsolicited.
+        2 => {
+            let hash = ctx
+                .pair
+                .zakura
+                .call("getbestblockhash", serde_json::json!([]))?;
+            let raw = ctx
+                .pair
+                .zakura
+                .call("getblock", serde_json::json!([hash, 0]))?;
+            let block = hex::decode(raw.as_str().unwrap_or_default())?;
+            ctx.mode_b()?.peer.send("block", &block)?;
+        }
+        // A `ping` whose checksum is wrong.
+        _ => {
+            let magic = crate::peer::wire::REGTEST_MAGIC;
+            let mut frame = crate::peer::wire::frame(magic, "ping", &rng.next().to_le_bytes());
+            frame[20] ^= 0xff;
+            ctx.mode_b()?.peer.send_framed(&frame)?;
+        }
+    }
+    ctx.step(format!("walk: peer mutation {kind}"));
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    ctx.check_mode_b_link("peer mutation")
 }
 
 /// The profile a walk starts with.
@@ -264,6 +366,7 @@ mod tests {
             nu8_height: None,
             relays_v7: false,
             wallet_at_nu8: false,
+            crafts: false,
         };
         let ops = state.allowed();
         assert!(ops.contains(&Op::Legacy) && ops.contains(&Op::Wallet) && ops.contains(&Op::Reorg));
@@ -280,6 +383,7 @@ mod tests {
             nu8_height: Some(150),
             relays_v7: true,
             wallet_at_nu8: true,
+            crafts: false,
         };
         assert!(!below.allowed().contains(&Op::Smoke));
         assert!(below.allowed().contains(&Op::CrossH));
@@ -302,8 +406,51 @@ mod tests {
             nu8_height: Some(150),
             relays_v7: true,
             wallet_at_nu8: false,
+            crafts: false,
         };
         assert!(!state.allowed().contains(&Op::Wallet));
+    }
+
+    #[test]
+    fn mode_b_operations_need_the_crafter() {
+        let state = State {
+            tip: 120,
+            coins: 1,
+            nu8_height: None,
+            relays_v7: false,
+            wallet_at_nu8: false,
+            crafts: false,
+        };
+        let mode_b = |ops: Vec<Op>| {
+            ops.into_iter()
+                .filter(|op| matches!(op, Op::Craft | Op::PeerMutation | Op::Skew))
+                .count()
+        };
+        assert_eq!(mode_b(state.allowed()), 0);
+        assert_eq!(
+            mode_b(
+                State {
+                    crafts: true,
+                    ..state
+                }
+                .allowed()
+            ),
+            3
+        );
+        assert_eq!(
+            mode_b(
+                State {
+                    crafts: true,
+                    coins: 0,
+                    ..state
+                }
+                .allowed()
+            ),
+            2
+        );
+        for (spec, _) in CRAFTED_COINBASES {
+            serde_json::from_str::<serde_json::Value>(spec).expect("coinbase spec is JSON");
+        }
     }
 
     #[test]
@@ -314,6 +461,7 @@ mod tests {
             nu8_height: Some(150),
             relays_v7: true,
             wallet_at_nu8: true,
+            crafts: false,
         };
         let ops = state.allowed();
         assert!(ops.contains(&Op::Legacy) && ops.contains(&Op::Fund));
@@ -329,6 +477,7 @@ mod tests {
             nu8_height: Some(150),
             relays_v7: true,
             wallet_at_nu8: true,
+            crafts: false,
         };
         let ops = state.allowed();
         assert!(!ops

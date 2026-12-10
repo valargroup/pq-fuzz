@@ -247,6 +247,19 @@ pub fn fill_op_true_unlock(raw: &str) -> Result<String> {
     ))
 }
 
+/// The auth digest zakurad reports for a transaction it holds (`getrawtransaction TXID 1`,
+/// `authdigest`), in inventory byte order. `None` when zakurad does not hold it or reports
+/// no digest.
+pub fn auth_digest(zakura: &crate::rpc::Client, tx: &BuiltTx) -> Result<Option<[u8; 32]>> {
+    let Ok(verbose) = zakura.try_call("getrawtransaction", serde_json::json!([tx.txid, 1]))? else {
+        return Ok(None);
+    };
+    verbose["authdigest"]
+        .as_str()
+        .map(crate::peer::wire::internal)
+        .transpose()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

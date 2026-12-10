@@ -14,7 +14,7 @@ pub mod shielded;
 pub mod tx;
 
 mod blocks;
-mod coinbase;
+pub(crate) mod coinbase;
 mod fees;
 mod legacy_kinds;
 mod mixed;

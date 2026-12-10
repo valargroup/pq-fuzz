@@ -541,9 +541,13 @@ fn undo_mixed_outputs(ctx: &mut Ctx) -> Result<()> {
 }
 
 // case-134: needs a block that pays a 0-zatoshi PQ output, which zakurad's mempool refuses
-// as dust (case-30); `fz-peer`'s crafter builds it.
+// as dust (case-30), and a spend of that coin after the rollback. `nu8x-craft` pays
+// coinbase PQ outputs only to its fixed key, which no pair builder signs for.
 fn zero_value_undo(_: &mut Ctx) -> Result<()> {
-    Err(crate::ctx::Blocked("needs fz-peer's crafter".into()).into())
+    Err(crate::ctx::Blocked(
+        "nu8x-craft pays PQ outputs only to PqKey::from_seed(1); spending the 0-zatoshi coin needs a signer for that key or a crafter option that pays a pqnet-smoke address".into(),
+    )
+    .into())
 }
 
 pub fn scripts() -> Vec<Script> {

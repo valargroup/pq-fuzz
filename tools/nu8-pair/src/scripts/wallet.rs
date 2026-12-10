@@ -962,7 +962,7 @@ blocked!(
 blocked!(expired_own_spend, "zakurad's generate mines every relayed send, so an own send never expires unmined; needs fz-peer's replay peer");
 blocked!(
     pq_coinbase,
-    "a v7 coinbase that pays a PQ receiver needs fz-peer's crafter"
+    "nu8x-craft pays coinbase PQ outputs only to PqKey::from_seed(1); paying the wallet's PQ receiver needs a crafter option that takes a PQ address"
 );
 
 const W1: &[Package] = &[Pools1, Mempool1, Wallet1];

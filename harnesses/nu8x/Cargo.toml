@@ -15,6 +15,10 @@ path = "src/lib.rs"
 name = "nu8x-gen"
 path = "src/bin/nu8x-gen.rs"
 
+[[bin]]
+name = "nu8x-craft"
+path = "src/bin/nu8x-craft.rs"
+
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 hex = "0.4"
