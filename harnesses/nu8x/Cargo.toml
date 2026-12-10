@@ -28,6 +28,11 @@ name = "nu8x-gen"
 path = "src/bin/nu8x-gen.rs"
 
 [[bin]]
+name = "nu8x_replay"
+path = "src/bin/nu8x_replay.rs"
+required-features = ["zcashd"]
+
+[[bin]]
 name = "nu8x_tx_parse"
 path = "fuzz_targets/nu8x_tx_parse.rs"
 required-features = ["fuzz"]
