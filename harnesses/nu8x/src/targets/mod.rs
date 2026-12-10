@@ -24,6 +24,7 @@ mod parse;
 mod policy;
 mod rules;
 mod spend;
+pub mod zt;
 
 pub use abort::{bridge_abort, wallet_build};
 pub use coins::coins;
