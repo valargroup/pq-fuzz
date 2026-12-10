@@ -585,3 +585,68 @@ pub fn legacy_script(data: &[u8]) -> Outcome {
     }
     outcome
 }
+
+/// `nu8x_sighash`: a v7 spend with at least one PQ input, signed over Zakura's per-input
+/// digests, then one field changed after signing: the lock time, the expiry height, an
+/// output value, or a spent coin's value (case-78, case-81, case-83, case-86). zcashd-compat
+/// exports no digest, so oracle D holds through V: each party verifies the signatures over
+/// its own digests, so a digest that differs from Zakura's fails a signature.
+pub fn sighash(data: &[u8]) -> Outcome {
+    let mut r = Reader::new(data);
+    let shape = Shape {
+        v7_only: true,
+        min_pq: 1,
+        max_pq: 2,
+        max_legacy: 2,
+        one_pq_key: false,
+    };
+    let Some(mut plan) = plan(&mut r, &shape) else {
+        return Outcome::default();
+    };
+    plan.context = Context::Block;
+    let mutation = r.small(6);
+    if let Transaction::V7 {
+        lock_time,
+        expiry_height,
+        outputs,
+        ..
+    } = &mut plan.tx
+    {
+        match mutation {
+            2 => {
+                *lock_time = match *lock_time {
+                    LockTime::Height(height) => LockTime::Height(Height(height.0 ^ 1)),
+                    LockTime::Time(_) => LockTime::Height(Height(1)),
+                }
+            }
+            3 => *expiry_height = Height(expiry_height.0 ^ 1),
+            4 if !outputs.is_empty() => {
+                let value = i64::from(outputs[0].value);
+                outputs[0].value = Amount::try_from(value ^ 1).expect("valid");
+            }
+            5 => {
+                let value = i64::from(plan.coins[0].value()) ^ 1;
+                match &mut plan.coins[0].output {
+                    CreatedOutput::Legacy(output) => {
+                        output.value = Amount::try_from(value).expect("valid")
+                    }
+                    CreatedOutput::Pq(output) => {
+                        output.value = Amount::try_from(value).expect("valid")
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut outcome = Outcome::default();
+    let bytes = plan.bytes();
+    compare(
+        &mut outcome,
+        "sighash",
+        &plan.env,
+        &bytes,
+        &plan.coins,
+        Context::Block,
+    );
+    outcome
+}
