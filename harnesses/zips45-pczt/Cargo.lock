@@ -119,6 +119,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
+name = "blake2"
+version = "0.10.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "46502ad458c9a52b69d4d4d32775c788b7a1b85e8bc9d482d92250fc0e3f8efe"
+dependencies = [
+ "digest 0.10.7",
+]
+
+[[package]]
 name = "blake2b_simd"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -398,6 +407,7 @@ checksum = "9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292"
 dependencies = [
  "block-buffer 0.10.4",
  "crypto-common 0.1.7",
+ "subtle",
 ]
 
 [[package]]
@@ -1980,7 +1990,7 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 
 [[package]]
 name = "zakura-address"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "bech32",
  "blake2b_simd",
@@ -1991,7 +2001,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-bellman"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "blake2s_simd",
  "ff",
@@ -2027,7 +2037,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-bls12-381"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "ff",
  "group",
@@ -2061,6 +2071,7 @@ dependencies = [
  "secrecy",
  "subtle",
  "time",
+ "tokio",
  "tonic",
  "tonic-prost",
  "tracing",
@@ -2093,6 +2104,7 @@ dependencies = [
  "bip32",
  "bitflags",
  "bs58",
+ "futures-util",
  "group",
  "hex",
  "incrementalmerkletree",
@@ -2133,7 +2145,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-equihash"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "blake2b_simd",
  "corez",
@@ -2148,7 +2160,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-halo2-gadgets"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "arrayvec",
  "ff",
@@ -2161,7 +2173,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-halo2-poseidon"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "ff",
  "group",
@@ -2170,7 +2182,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-halo2-proofs"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "blake2b_simd",
  "ff",
@@ -2184,7 +2196,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-jubjub"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "ff",
  "group",
@@ -2195,7 +2207,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-keys"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "bech32",
  "bip32",
@@ -2214,7 +2226,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-note-encryption"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "chacha20",
  "chacha20poly1305",
@@ -2237,7 +2249,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-orchard"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "aes",
  "blake2b_simd",
@@ -2264,7 +2276,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-orchard-legacy"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "ff",
  "group",
@@ -2278,14 +2290,14 @@ dependencies = [
 
 [[package]]
 name = "zakura-pairing"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "group",
 ]
 
 [[package]]
 name = "zakura-pasta-curves"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "blake2b_simd",
  "cc",
@@ -2346,12 +2358,12 @@ dependencies = [
  "zeroize",
  "zip32 0.2.1",
  "zip32 0.3.0",
- "zpq-sha2-160",
+ "zpq-blake2-160",
 ]
 
 [[package]]
 name = "zakura-primitives"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "blake2b_simd",
  "corez",
@@ -2376,7 +2388,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-protocol"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "corez",
  "hex",
@@ -2387,7 +2399,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-reddsa"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "blake2b_simd",
  "group",
@@ -2402,7 +2414,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-redjubjub"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "rand_core 0.10.1",
  "thiserror",
@@ -2412,7 +2424,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-sapling-crypto"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "aes",
  "blake2b_simd",
@@ -2485,7 +2497,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-sinsemilla"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "group",
  "once_cell",
@@ -2495,9 +2507,10 @@ dependencies = [
 
 [[package]]
 name = "zakura-transparent"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "bip32",
+ "blake2b_simd",
  "bs58",
  "corez",
  "getset",
@@ -2513,7 +2526,7 @@ dependencies = [
  "zakura-zcash-script",
  "zcash_spec",
  "zip32 0.2.1",
- "zpq-sha2-160",
+ "zpq-blake2-160",
 ]
 
 [[package]]
@@ -2526,7 +2539,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-zcash-script"
-version = "0.0.4-alpha.2"
+version = "0.0.4-alpha.5"
 dependencies = [
  "bip32",
  "bitflags",
@@ -2541,7 +2554,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-zip321"
-version = "7.0.0-alpha.2"
+version = "7.0.0-alpha.5"
 dependencies = [
  "base64",
  "nom",
@@ -2640,6 +2653,7 @@ name = "zips45-pczt-fuzz"
 version = "0.0.0"
 dependencies = [
  "blake2b_simd",
+ "blake2s_simd",
  "hex",
  "libc",
  "libfuzzer-sys",
@@ -2664,7 +2678,7 @@ dependencies = [
  "zakura-transparent",
  "zakura-zcash-script",
  "zip32 0.2.1",
- "zpq-sha2-160",
+ "zpq-blake2-160",
 ]
 
 [[package]]
@@ -2674,11 +2688,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
-name = "zpq-sha2-160"
-version = "0.2.0"
+name = "zpq-blake2-160"
+version = "0.4.0-rc.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "79d4796a80cd85fe8dc4621fd21f827728e1b2853963a39df17b8767211ff517"
+checksum = "144e6f956bcce15400f7347934868c3a1e9818408a19c442856a10b0e8ed6b18"
 dependencies = [
- "sha2 0.10.9",
+ "blake2",
  "zeroize",
 ]
+
+[[patch.unused]]
+name = "zakura-proofs"
+version = "7.0.0-alpha.5"

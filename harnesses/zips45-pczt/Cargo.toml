@@ -12,6 +12,7 @@ cargo-fuzz = true
 
 [dependencies]
 blake2b_simd = "1"
+blake2s_simd = "1"
 hex = "0.4"
 libc = "0.2"
 libfuzzer-sys = "0.4"
@@ -36,10 +37,10 @@ zcash_primitives = { package = "zakura-primitives", path = "../../vendor-pins/co
 zcash_protocol = { package = "zakura-protocol", path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_protocol", features = ["local-consensus"] }
 zcash_script = { package = "zakura-zcash-script", path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_script", features = ["std", "signature-validation"] }
 zip32 = { version = "0.2", default-features = false }
-zpq-sha2-160 = { version = "0.2.0", default-features = false, features = ["sign", "std"] }
+zpq-blake2-160 = { version = "=0.4.0-rc.2", default-features = false, features = ["sign", "std"] }
 
-# Unify wallet-libraries.tf-zips45-signer's Common #828 git pin (1870a217df) cleanly
-# onto the local relative common.tf-zips45-signer@675518a5f worktree (diff is test-only).
+# Unify wallet-libraries.tf-zips45-signer's Common git pin (38ce6314, wallet main 3277adfc)
+# onto the local common.tf-zips45-signer worktree (Common main b8d7b60e1).
 [patch."https://github.com/zakura-core/common.git"]
 zakura-address = { path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_address" }
 zakura-bellman = { path = "../../vendor-pins/common.tf-zips45-signer/crates/bellman" }
@@ -64,6 +65,20 @@ zakura-sinsemilla = { path = "../../vendor-pins/common.tf-zips45-signer/crates/s
 zakura-transparent = { path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_transparent" }
 zakura-zcash-script = { path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_script" }
 zakura-zip321 = { path = "../../vendor-pins/common.tf-zips45-signer/crates/zip321" }
+zakura-bento = { path = "../../vendor-pins/common.tf-zips45-signer/crates/bento" }
+zakura-bento-core = { path = "../../vendor-pins/common.tf-zips45-signer/crates/bento-core" }
+zakura-bento-macros = { path = "../../vendor-pins/common.tf-zips45-signer/crates/bento-macros" }
+zakura-proofs = { path = "../../vendor-pins/common.tf-zips45-signer/crates/zcash_proofs" }
+zakura-sensei = { path = "../../vendor-pins/common.tf-zips45-signer/crates/sensei" }
+zakura-sensei-artifacts = { path = "../../vendor-pins/common.tf-zips45-signer/crates/sensei-artifacts" }
+zakura-sensei-macros = { path = "../../vendor-pins/common.tf-zips45-signer/crates/sensei-macros" }
+zakura-sensei-shared = { path = "../../vendor-pins/common.tf-zips45-signer/crates/sensei-shared" }
+zakura-udon = { path = "../../vendor-pins/common.tf-zips45-signer/crates/udon" }
+
+[features]
+# The scenarios written against the campaign's origin-checked signer. Main removed that API,
+# so this feature does not compile on main; it only keeps the old code visible.
+pre-main-checked-signer = []
 
 [[bin]]
 name = "pczt_hostile_host_signer"
@@ -72,7 +87,7 @@ test = false
 doc = false
 bench = false
 
-[profile.dev.package.zpq-sha2-160]
+[profile.dev.package.zpq-blake2-160]
 opt-level = 3
 
 [profile.dev.package.sha2]

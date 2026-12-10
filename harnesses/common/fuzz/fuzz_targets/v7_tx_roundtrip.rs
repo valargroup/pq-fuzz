@@ -9,7 +9,7 @@ use std::sync::Once;
 
 use common_fuzz_support::{
     reach::{Counter, register_atexit},
-    script_support::sha256,
+    script_support::commitment,
 };
 use common_ref_oracles::ref_digest;
 use libfuzzer_sys::fuzz_target;
@@ -23,7 +23,7 @@ use zcash_primitives::transaction::{
     v7::{Envelope, PqParts, PqTxIn, PqTxOut},
 };
 use zcash_protocol::{
-    consensus::{BranchId, NetworkType},
+    consensus::BranchId,
     value::Zatoshis,
 };
 use zcash_script::script::Code;
@@ -227,7 +227,7 @@ fuzz_target!(|data: &[u8]| {
         .enumerate()
         .map(|(idx, i)| {
             let commitment = zcash_script::pq::SpendingInput::scan(&i.script_sig().0 .0)
-                .map(|s| sha256(s.body()))
+                .map(|s| commitment(s.body()))
                 .unwrap_or([0u8; 32]);
             let val = if idx == 0 {
                 first_coin_val
@@ -241,8 +241,8 @@ fuzz_target!(|data: &[u8]| {
     if let Ok(prepared) = data_tx.prepare_pq_inputs(&legacy, &coins) {
         PREPARED_OK.inc();
         for i in 0..coins.len() {
-            let a = prepared.verify(NetworkType::Main, i);
-            let b = prepared.verify(NetworkType::Main, i);
+            let a = prepared.verify(i);
+            let b = prepared.verify(i);
             assert_eq!(a, b, "PreparedPqInputs::verify must be deterministic");
         }
     }

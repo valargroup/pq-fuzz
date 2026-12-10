@@ -27,7 +27,7 @@ fn replace_once(src: &str, needle: &str, replacement: &str, label: &str) -> Stri
     let matches = src.matches(needle).count();
     assert_eq!(
         matches, 1,
-        "expected exactly 1 match for {label} in pinned zpq-blake2-160 0.4.0 source, found {matches}"
+        "expected exactly 1 match for {label} in the pinned checked-signer source, found {matches}"
     );
     src.replacen(needle, replacement, 1)
 }
@@ -35,11 +35,17 @@ fn replace_once(src: &str, needle: &str, replacement: &str, label: &str) -> Stri
 fn main() {
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
+    // Keep in sync with the `#[cfg_attr(..., path = ...)]` modules in `src/lib.rs`.
+    let pin = if env::var_os("CARGO_FEATURE_BONSAI_PR23").is_some() {
+        "bonsai.pr23"
+    } else {
+        "bonsai.fuzz-fixes-checked"
+    };
 
     // 1. sign.rs -> sign_body.rs (enable `crate::fault::bound` under `feature = "sign"`).
     let sign_raw = read_rel(
         &manifest_dir,
-        "../../../vendor-pins/bonsai.tf-zips45-checked/src/sign.rs",
+        &format!("../../../vendor-pins/{pin}/src/sign.rs"),
     );
     let sign_stripped = strip_inner_docs(&sign_raw);
     let sign_patched = replace_once(
@@ -53,7 +59,7 @@ fn main() {
     // 2. hash.rs -> hash_body.rs (enable `Hashes::take_states` under `feature = "sign"`).
     let hash_raw = read_rel(
         &manifest_dir,
-        "../../../vendor-pins/bonsai.tf-zips45-checked/src/hash.rs",
+        &format!("../../../vendor-pins/{pin}/src/hash.rs"),
     );
     let hash_stripped = strip_inner_docs(&hash_raw);
     let hash_patched = replace_once(
@@ -67,7 +73,7 @@ fn main() {
     // 3. backend.rs -> backend_body.rs (expose `KeyedBlake2b` erasure probe helpers).
     let backend_raw = read_rel(
         &manifest_dir,
-        "../../../vendor-pins/bonsai.tf-zips45-checked/src/backend.rs",
+        &format!("../../../vendor-pins/{pin}/src/backend.rs"),
     );
     let backend_stripped = strip_inner_docs(&backend_raw);
     fs::write(out_dir.join("backend_body.rs"), backend_stripped).unwrap();

@@ -141,8 +141,7 @@ impl HostExposureLedger {
         }
         // Clean-room WOTS+C OTK chain-frontier check across all 3 layers (L0, L1, L2):
         if let Ok(pk_arr) = <[u8; 40]>::try_from(pk) {
-            let framed = crate::oracle::frame_bonsai_message(ctx, &digest);
-            if let Some(layers) = crate::oracle::extract_sha2_wots_layers(&pk_arr, &framed, sig) {
+            if let Some(layers) = crate::oracle::extract_blake2_wots_layers(&pk_arr, ctx, &digest, sig) {
                 for l in layers {
                     let slot = (pk_arr, l.layer, l.tree, l.leaf);
                     if let Some((prev_node, prev_ctr, prev_digits)) = self.wots_frontier.get(&slot) {
@@ -355,7 +354,11 @@ pub fn effects_from_parts(parts: &PcztParts<LocalNetwork>) -> TransactionData<Ef
 /// Signs and finalizes any legacy transparent inputs in `parts` with `fx.secp_sk`.
 pub fn sign_legacy_in_parts(parts: &mut PcztParts<LocalNetwork>, fx: &Fixtures) {
     let tx = effects_from_parts(parts);
-    let sighashes = V7SignatureHashes::new(&tx).expect("v7 sighashes");
+    let pq_coins = parts
+        .pq_transparent
+        .as_ref()
+        .map_or_else(Vec::new, PqBundle::coins);
+    let sighashes = V7SignatureHashes::new(&tx, &pq_coins).expect("v7 sighashes");
     if let Some(bundle) = parts.transparent.as_mut() {
         for (index, input) in bundle.inputs_mut().iter_mut().enumerate() {
             input
@@ -425,10 +428,10 @@ pub fn assert_pq_verifies(
     let prepared = tx
         .prepare_pq_inputs(legacy_coins, pq_coins)
         .expect("prepare_pq_inputs must succeed");
-    let net_type = fx.network.network_type();
+    let _ = fx;
     for i in 0..pq_coins.len() {
         prepared
-            .verify(net_type, i)
+            .verify(i)
             .unwrap_or_else(|e| panic!("PQ input {i} failed consensus verify: {e}"));
     }
 }
@@ -597,7 +600,7 @@ pub fn parse_pq_input(
     signature: Option<Vec<u8>>,
     script_sig: Option<Vec<u8>>,
 ) -> Result<PqInput, zcash_primitives::transaction::pq::pczt::ParseError> {
-    let commitment = crate::oracle::sha256(&body);
+    let commitment = crate::oracle::script_commitment(&body);
     PqInput::parse(
         prevout_txid,
         prevout_index,
@@ -644,7 +647,7 @@ pub fn clone_input_with(
     script_sig: Option<Option<Vec<u8>>>,
 ) -> Result<PqInput, zcash_primitives::transaction::pq::pczt::ParseError> {
     let body_bytes = body.unwrap_or_else(|| inp.body().to_vec());
-    let commitment = crate::oracle::sha256(&body_bytes);
+    let commitment = crate::oracle::script_commitment(&body_bytes);
     PqInput::parse(
         prevout_txid.unwrap_or(*inp.prevout_txid().as_ref()),
         prevout_index.unwrap_or(inp.prevout_index()),
@@ -780,4 +783,120 @@ pub fn host_rebuild_v3_pczt(
         BlockHeight::from_u32(NU8_HEIGHT),
     )?;
     Ok(pczt.serialize())
+}
+
+// =============================================================================
+// Main-API compatibility (2026-12-10 replay on Common main b8d7b60e1, wallet main 3277adfc)
+// =============================================================================
+
+/// Call-shape shims for the campaign's Common #828 head (`675518a5f`) and wallet#465.
+///
+/// Main merged a smaller #828: `Bundle::prepare_signing(tx)` checks the effects, the v7
+/// transaction rules (including `DuplicatePrevout`, `FeePositive` and `Unbalanced`) and the
+/// transparent delta, then asks for every unsigned input. It has no key-origin resolver, no
+/// `KeyOriginMismatch` / `ForgedChange`, and no `SignerReview`. Wallet main replaced
+/// `Pczt::checked_bonsai_signer` with `Pczt::sign_bonsai`. These shims keep the old call
+/// sites compiling. The resolver argument is accepted and ignored: the origin checks it fed
+/// are gone from main and are not re-implemented here.
+pub mod compat {
+    use pczt::v3::{BonsaiSigningError, Pczt};
+    use transparent::{pq::ParameterSet, sighash::TransparentAuthorizingContext};
+    use zcash_primitives::transaction::{
+        Authorization, Transaction, TransactionData,
+        builder::PqSigningRequest,
+        pq::pczt::{Bundle as PqBundle, KeyOrigin, PreparedSigner, SignerError},
+    };
+    use zcash_protocol::consensus::NetworkType;
+
+    /// `Bundle::checked_signer(tx, network, resolver)` mapped to main's `prepare_signing(tx)`.
+    pub trait CheckedSignerCompat {
+        fn checked_signer<A, E>(
+            &mut self,
+            tx: &TransactionData<A>,
+            network: NetworkType,
+            public_key: impl FnMut(&KeyOrigin, ParameterSet) -> Result<Option<Vec<u8>>, E>,
+        ) -> Result<PreparedSigner<'_>, SignerError<E>>
+        where
+            A: Authorization,
+            A::TransparentAuth: TransparentAuthorizingContext;
+    }
+
+    impl CheckedSignerCompat for PqBundle {
+        fn checked_signer<A, E>(
+            &mut self,
+            tx: &TransactionData<A>,
+            _network: NetworkType,
+            _public_key: impl FnMut(&KeyOrigin, ParameterSet) -> Result<Option<Vec<u8>>, E>,
+        ) -> Result<PreparedSigner<'_>, SignerError<E>>
+        where
+            A: Authorization,
+            A::TransparentAuth: TransparentAuthorizingContext,
+        {
+            self.prepare_signing(tx)
+        }
+    }
+
+    /// What `set_key_origin` returned: `()` on main, `Result` once common#852 makes the
+    /// Updater refuse an origin at or above 2^31. Lets one harness source replay both.
+    pub trait SetOriginOutcome {
+        fn refused(&self) -> bool;
+    }
+
+    impl SetOriginOutcome for () {
+        fn refused(&self) -> bool {
+            false
+        }
+    }
+
+    impl<E> SetOriginOutcome for Result<(), E> {
+        fn refused(&self) -> bool {
+            self.is_err()
+        }
+    }
+
+    /// The old wallet `CheckedBonsaiSigner`: funding is checked up front, signing runs
+    /// main's `Pczt::sign_bonsai`.
+    pub struct CompatBonsaiSigner<'a> {
+        pczt: &'a mut Pczt,
+        funding: &'a [Transaction],
+    }
+
+    impl CompatBonsaiSigner<'_> {
+        pub fn sign<E>(
+            self,
+            sign: impl FnMut(&PqSigningRequest) -> Result<Option<Vec<u8>>, E>,
+        ) -> Result<(), SignerError<E>> {
+            match self.pczt.sign_bonsai(self.funding, sign) {
+                Ok(()) => Ok(()),
+                Err(BonsaiSigningError::Signing(e)) => Err(e),
+                Err(BonsaiSigningError::Proposal(e)) => {
+                    panic!("compat: sign_bonsai refused the proposal after funding passed: {e:?}")
+                }
+            }
+        }
+    }
+
+    /// `Pczt::checked_bonsai_signer(funding, resolver)` mapped to main's `sign_bonsai`.
+    pub trait CheckedBonsaiCompat {
+        fn checked_bonsai_signer<'a, E>(
+            &'a mut self,
+            funding: &'a [Transaction],
+            public_key: impl FnMut(&KeyOrigin, ParameterSet) -> Result<Option<Vec<u8>>, E>,
+        ) -> Result<CompatBonsaiSigner<'a>, BonsaiSigningError<E>>;
+    }
+
+    impl CheckedBonsaiCompat for Pczt {
+        fn checked_bonsai_signer<'a, E>(
+            &'a mut self,
+            funding: &'a [Transaction],
+            _public_key: impl FnMut(&KeyOrigin, ParameterSet) -> Result<Option<Vec<u8>>, E>,
+        ) -> Result<CompatBonsaiSigner<'a>, BonsaiSigningError<E>> {
+            self.verify_spent_coins(funding)
+                .map_err(BonsaiSigningError::Proposal)?;
+            Ok(CompatBonsaiSigner {
+                pczt: self,
+                funding,
+            })
+        }
+    }
 }

@@ -15,7 +15,6 @@ use std::sync::{Once, OnceLock};
 use common_fuzz_support::reach::{Counter, register_atexit};
 use libfuzzer_sys::fuzz_target;
 use transparent::pq::{self, ParameterSet, bonsai, output};
-use zcash_protocol::consensus::NetworkType;
 
 static ATEXIT: Once = Once::new();
 static TOTAL: Counter = Counter::new();
@@ -79,12 +78,8 @@ fuzz_target!(|data: &[u8]| {
 
     // Build context: optionally use a shipping network signing context to ensure coverage.
     let (ctx, rem): (Vec<u8>, &[u8]) = if mode_flags & 1 != 0 && ctx_len <= 255 {
-        let net = match (mode_flags >> 1) % 3 {
-            0 => NetworkType::Main,
-            1 => NetworkType::Test,
-            _ => NetworkType::Regtest,
-        };
-        (output::signing_context(net, ParameterSet::Bonsai).to_vec(), rest)
+        // Common main signs PQ spends under one fixed context with no network (#871).
+        (output::SIGNING_CONTEXT.to_vec(), rest)
     } else {
         let mut ctx = vec![0x42u8; ctx_len];
         let copy_ctx = ctx_len.min(rest.len());
@@ -123,14 +118,11 @@ fuzz_target!(|data: &[u8]| {
         );
         CTX_OK_SIGNED_AND_VERIFIED.inc();
 
-        // Framing oracle: exact raw Bonsai message is `[ctx.len() as u8] || ctx || msg`.
-        let mut raw_msg = Vec::with_capacity(1 + ctx.len() + msg.len());
-        raw_msg.push(ctx.len() as u8);
-        raw_msg.extend_from_slice(&ctx);
-        raw_msg.extend_from_slice(msg);
+        // Framing oracle: Bonsai 0.4.0-rc.2 takes the context natively (FIPS 205 style),
+        // so Common must pass `(msg, ctx)` through unchanged.
         assert!(
-            zpq_blake2_160::verify(pk, &raw_msg, &sig),
-            "framed message must verify identically under raw zpq_blake2_160::verify"
+            zpq_blake2_160::verify(pk, msg, &ctx, &sig),
+            "signature must verify identically under raw zpq_blake2_160::verify(pk, msg, ctx, sig)"
         );
         RAW_BONSAI_MATCHED.inc();
 

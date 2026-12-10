@@ -641,6 +641,13 @@ fuzz_target!(|data: &[u8]| {
                                     sig, honest,
                                     "release-3 VIOLATION (zpq-blake2-160 0.4.0): faulted sign released changed bytes at {site:?} occ={occurrence} bit={bit}"
                                 );
+                                // FF-BONSAI-R1 (`31c06bb`): every tapped `Digits` bit is live, so
+                                // a fired single-pass flip must be withheld.
+                                if fired && matches!(site, Site::Digits(_)) && !defer {
+                                    panic!(
+                                        "FF-BONSAI-R1 DEFECT: Digits flip bit={bit} at {site:?} occ={occurrence} was a no-op"
+                                    );
+                                }
                                 ftrace!(
                                     "mode=B op=SingleFault phase={phase} site={site:?} occ={occurrence} -> HonestPassthrough"
                                 );
@@ -932,6 +939,19 @@ fuzz_target!(|data: &[u8]| {
                                 res.is_err(),
                                 "release-8 VIOLATION: mid-sign corruption {corr:?} at {when:?} released a signature!"
                             );
+                            // FF-BONSAI-04 check order (`evan/fuzz-fixes-checked` `f0d731a`): a change of
+                            // covered key material that both computations agree on must be withheld by
+                            // the second key-material check, not by verification.
+                            if matches!(res, Err(SignError::DoesNotVerify) | Err(SignError::NotCanonical)) {
+                                if defer {
+                                    DEFERRED_TOP_TREE_UNAUTH.fetch_add(1, Ordering::Relaxed);
+                                } else {
+                                    panic!(
+                                        "FF-BONSAI-04 DEFECT (check order): covered key-material change {corr:?} at {when:?} was withheld by verification ({:?}), not by check_key_material()",
+                                        res.err()
+                                    );
+                                }
+                            }
                             MODE_C_MIDSIGN_MUT_REJECTED.fetch_add(1, Ordering::Relaxed);
                             ftrace!(
                                 "mode=C op=KeyMutMid corr={corr:?} when={when:?} -> {:?}",
@@ -944,25 +964,29 @@ fuzz_target!(|data: &[u8]| {
                         let pre_check = k.fuzz_check_key_material();
                         let res = k.sign(msg);
                         if pre_check.is_ok() {
-                            if let Ok(sig) = res {
-                                assert!(
-                                    cand_blake2_040::verify(&pk, msg, &sig),
-                                    "CRITICAL: top-tree mutation released an INVALID signature!"
-                                );
-                                DEFERRED_TOP_TREE_OK_RELEASE.fetch_add(1, Ordering::Relaxed);
+                            // FF-BONSAI-04 decision: the top tree stays out of the key-material
+                            // digest. An on-path change fails verification and an off-path change
+                            // leaves the honest signature, so accept exactly those two outcomes.
+                            match res {
+                                Ok(sig) => {
+                                    let honest = entry.key.sign(msg).expect("honest sign");
+                                    assert_eq!(
+                                        sig, honest,
+                                        "CRITICAL: top-tree mutation {corr:?} released a CHANGED signature!"
+                                    );
+                                    assert!(cand_blake2_040::verify(&pk, msg, &sig));
+                                    DEFERRED_TOP_TREE_OK_RELEASE.fetch_add(1, Ordering::Relaxed);
+                                }
+                                Err(e) => assert_eq!(
+                                    e,
+                                    SignError::DoesNotVerify,
+                                    "top-tree mutation {corr:?} must fail verification or stay off the path"
+                                ),
                             }
                             ftrace!(
                                 "mode=C op=TopTreeMut corr={corr:?} pre_check=Ok sign={} (defer={defer})",
                                 if res.is_ok() { "Ok" } else { "Err" }
                             );
-                            if defer {
-                                DEFERRED_TOP_TREE_UNAUTH.fetch_add(1, Ordering::Relaxed);
-                            } else {
-                                panic!(
-                                    "release-9 DEFECT (FF-BONSAI-04, zpq-blake2-160 0.4.0 6747f4c): unauthenticated top-tree mutation {corr:?} passed check_key_material() (sign={:?})",
-                                    res.map(|_| "Ok(sig)")
-                                );
-                            }
                         } else {
                             MODE_C_KEY_MUT_REJECTED.fetch_add(1, Ordering::Relaxed);
                         }
@@ -970,13 +994,19 @@ fuzz_target!(|data: &[u8]| {
                         // Prepared hash-state corruption (`Hashes::take_states`, `release-5`).
                         k.fuzz_corrupt_field(corr);
                         let res = k.sign(msg);
-                        assert_eq!(
-                            res.err(),
-                            Some(SignError::DoesNotVerify),
-                            "release-5 VIOLATION: corrupted prepared hash state {corr:?} was not caught by independent verify!"
-                        );
+                        // FF-BONSAI-04 fix (`f0d731a`): the key-material digest covers the
+                        // prepared hash states, so the first check withholds the signature.
+                        if res.err() != Some(SignError::KeyMaterialChanged) && defer {
+                            DEFERRED_TOP_TREE_UNAUTH.fetch_add(1, Ordering::Relaxed);
+                        } else {
+                            assert_eq!(
+                                res.err(),
+                                Some(SignError::KeyMaterialChanged),
+                                "FF-BONSAI-04 DEFECT (prepared state): corrupted prepared hash state {corr:?} passed check_key_material()"
+                            );
+                        }
                         MODE_C_HASH_STATE_CAUGHT_BY_VERIFY.fetch_add(1, Ordering::Relaxed);
-                        ftrace!("mode=C op=PreparedHashState corr={corr:?} -> DoesNotVerify");
+                        ftrace!("mode=C op=PreparedHashState corr={corr:?} -> {:?}", res.err());
                     }
                 }
                 // Synchronized dual-pass identical fault injection (`release-6`, `release-10`).
@@ -1049,6 +1079,7 @@ fuzz_target!(|data: &[u8]| {
                                     matches!(
                                         site,
                                         Site::F(_, _)
+                                            | Site::H(_, _)
                                             | Site::T(_, _)
                                             | Site::Derived(_)
                                             | Site::RandomizerSearch(true)
@@ -1169,7 +1200,7 @@ fuzz_target!(|data: &[u8]| {
                         0 => Site::Secret,
                         1 => Site::F(2, 0),
                         2 => Site::F(2, 5),
-                        3 => Site::T(2, 2),
+                        3 => Site::H(2, 2),
                         4 => Site::T(2, 1),
                         _ => Site::Derived(2),
                     };
@@ -1235,7 +1266,8 @@ fuzz_target!(|data: &[u8]| {
                             })
                         }
                         1 => {
-                            // Corrupted prepared hash state -> Err(DoesNotVerify)
+                            // Corrupted prepared hash state -> Err(KeyMaterialChanged) since FF-BONSAI-04's
+                            // fix (`f0d731a`), before any candidate buffer exists (DoesNotVerify before).
                             let mut cloned = entry.key.fuzz_clone_for_mutation();
                             cloned.fuzz_corrupt_field(KeyCorruption::HashesShortState { seed_xor: bit });
                             watch_alloc(pool_targets, || {
@@ -1272,9 +1304,10 @@ fuzz_target!(|data: &[u8]| {
                         rep.leaked_secret_blocks, 0,
                         "key-7 VIOLATION: failed sign leaked secret bytes!"
                     );
+                    let expected_bufs = if res.err() == Some(SignError::KeyMaterialChanged) { 0 } else { 2 };
                     assert_eq!(
-                        rep.sig_buffers_freed, 2,
-                        "expected 2 freed candidate buffers on failed sign"
+                        rep.sig_buffers_freed, expected_bufs,
+                        "expected {expected_bufs} freed candidate buffers on failed sign"
                     );
                     assert_eq!(
                         rep.leaked_sig_buffers, 0,

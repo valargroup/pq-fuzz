@@ -1,0 +1,242 @@
+# Replay pins for 2026-12-10: every worktree points at current main, or at the
+# open PR head where the code is not on main. See docs/findings/replay-20261210.md.
+# Pinned revisions, toolchains, features, and fleet metadata for the 38-target
+# Bonsai / PQ transparent + Stage E K2/W1 + valargroup/zips#45 + Pre-Ship OTK
+# & Pre-Merge NU8 Consensus fuzzing campaign (per plans/tooling-ci.md tool-14).
+
+[meta]
+schema_version = 3
+campaign_date = "2026-12-06"
+cloud_campaign_id = "pq-fuzz-20261206-run1"
+status = "completed-archived"
+shutdown_timestamp = "2026-12-07T18:31Z"
+scope = "38 active Rust libFuzzer targets across valargroup/bonsai 0.3.0 BLAKE2 (#1-#7), zakura-core/common 7.0.0-alpha.4 (#8-#17), zakura-core/zakura (#18-#20), zakura-core/wallet-libraries (#21-#22, #29-#30), Stage E K2/W1 candidates + firmware barrier (#25-#28, #31), valargroup/zips#45 pre-merge implementations (#32-#36), and pre-ship OTK/device-host/pre-merge NU8 consensus expansion (#37-#40). Lightwalletd Go (#23-#24) deferred. WPT-20 / device-6 physical & side-channel remains platform-required / unaccepted-exclusion."
+notes = [
+  "valargroup/bonsai origin/main merged PR #45 (3b823a81), reverting PR #40 BLAKE2s parents back to BLAKE2b T parents (zpq-blake2-160 0.3.0); #1-#7, #28, #36, and #38 are all aligned to 3b823a81.",
+  "valargroup/bonsai#23/#25 (7cc87e82, zpq-blake2-160 0.3.0 BLAKE2b) merged #47 (SignError::NotCanonical, Site::CanonicalCounters, check_signature_for_release); FF-BONSAI-01/02/03 confirmed FIXED strictly by #33 & #37 (FF-BONSAI-04/05 and release-10 remain open).",
+  "Target #38 (device_host_byte_exposure) fuzzes verbatim valargroup/bonsai PR #28 (7902870e, 0..=67B real Zcash Ledger messages + wipe), bonsai.tf-pin@3b823a81 Ledger, and keystone3-firmware.bf@5d275ae3 under a Host-Transcript OTK Exposure Oracle (exposed FF-FW-03 CRITICAL hidden Ironwood drain + FF-LEDGER-PR28-01..04 + live PR28-HE-B2).",
+  "Upgraded wallet targets #32/#34/#35 add Host-Exposed Signature Ledgers, 6 real SQLite crash/WAL/trigger durability faults, 16-copy budget conservation, and surgical FF-WL-05 companion deferral (exposed FF-COMMON-05 partial-batch in-place leak & FF-COMMON-06 missing is_canonical in common#828).",
+  "New pre-merge NU8 consensus differential targets #39 (premerge_nu8_consensus_diff, strict) and #40 (premerge_pq_script_pairs_r2, companion) fuzz common#829+zakura#2935 (S.4b), common#830 (closed PQ script), common#831+zakura#2938 (65,536 raw PQ pairs by height), common#848 on #833 (R2 UA/UFVK — exposed FF-COMMON-07), and common#834 on #816 (UIVK PqReceivers).",
+  "Zakura@8e37f7d735 pins Common@ae5f68ebe (170 KiB cap, zpq-sha2-160 0.2.0) and includes merged fixes #2927 (N-B1 fixed — pq_index_reorg runs clean in strict mode), #2930, #2932, #2933, #2934, #2939, #2942.",
+  "WPT-20 / device-6 (fault.physical-and-side-channel) is explicitly platform-required / unaccepted-exclusion and never marked software-closed by any host or cloud fuzz run.",
+]
+
+[repos.bonsai]
+repository = "valargroup/bonsai"
+worktree = "bonsai.tf-pin"
+ref = "origin/main (PR #45 BLAKE2b T parents restored)"
+rev = "33a31656ec70653e3e6736dbe205476c2843cc20"
+short_rev = "33a31656e"
+replay_ref = "valargroup/bonsai main (zpq-blake2-160 0.4.0-rc.2)"
+crate_name = "zpq-blake2-160"
+crate_version = "0.3.0"
+targets = [1, 2, 3, 4, 5, 6, 7, 28, 36, 38]
+
+[repos.bonsai_ledger_pr28]
+repository = "valargroup/bonsai (PR #28 evan/bf-s12-ledger-real-messages)"
+worktree = "bonsai.tf-ledger-pr28"
+rev = "98bf6b0a02e512e56c387aa104b737fc4db3bc4d"
+short_rev = "98bf6b0a0"
+replay_ref = "bonsai#28 head (Ledger app, not on main)"
+crate_name = "zpq-sha2-160"
+crate_version = "0.2.0"
+targets = [38]
+
+[repos.bonsai_checked_040]
+repository = "valargroup/bonsai (evan/bf-s05-erase-key-state = #23 + #25 + #47 + #45 on 0.3.0 BLAKE2b)"
+worktree = "bonsai.tf-zips45-checked"
+rev = "6fcf29bda2d740ef6ff6f964c86f4d474bf9d4a2"
+short_rev = "6fcf29bda"
+replay_ref = "bonsai#23 head (checked signing, not on main); fix branch evan/fuzz-fixes-checked = 38fbf140e80f019c12503ca5b0695454d84ec920"
+crate_name = "zpq-blake2-160"
+crate_version = "0.3.0"
+targets = [33, 37]
+
+[repos.common]
+repository = "zakura-core/common"
+worktree = "common.tf-fuzz-pin"
+ref = "origin/main"
+rev = "b8d7b60e1e62107efe8f50ed08846c8620df85b3"
+short_rev = "b8d7b60e1"
+replay_ref = "zakura-core/common main (after #870-#878)"
+max_input_script_bytes = 174080
+targets = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 36]
+
+[repos.common_checked_signer]
+repository = "zakura-core/common (PR #828 evan/bf-s02-checked-pq-signer)"
+worktree = "common.tf-zips45-signer"
+rev = "b8d7b60e1e62107efe8f50ed08846c8620df85b3"
+short_rev = "b8d7b60e1"
+replay_ref = "zakura-core/common main (after #870-#878)"
+targets = [32]
+
+[repos.common_premerge_s4b]
+repository = "zakura-core/common (PR #829 evan/bf-c12-s4b-spent-pq-digest)"
+worktree = "common.tf-premerge-s4b"
+rev = "b8d7b60e1e62107efe8f50ed08846c8620df85b3"
+short_rev = "b8d7b60e1"
+replay_ref = "zakura-core/common main (after #870-#878)"
+targets = [39]
+
+[repos.zakura_premerge_s4b]
+repository = "zakura-core/zakura (PR #2935 evan/bf-c12-s4b-node)"
+worktree = "zakura.tf-premerge-s4b"
+rev = "606c3aff4d27f882f386ce23b7a8f8c83170278e"
+short_rev = "606c3aff4"
+replay_ref = "zakura-core/zakura main (after #2975)"
+targets = [39]
+
+[repos.common_premerge_script]
+repository = "zakura-core/common (PR #830 evan/bf-c08-closed-pq-body-language)"
+worktree = "common.tf-premerge-script"
+rev = "b8d7b60e1e62107efe8f50ed08846c8620df85b3"
+short_rev = "b8d7b60e1"
+replay_ref = "zakura-core/common main (after #870-#878)"
+targets = [40]
+
+[repos.common_premerge_pairs]
+repository = "zakura-core/common (PR #831 evan/bf-c13-raw-pq-pairs-by-height)"
+worktree = "common.tf-premerge-pairs"
+rev = "b8d7b60e1e62107efe8f50ed08846c8620df85b3"
+short_rev = "b8d7b60e1"
+replay_ref = "zakura-core/common main (after #870-#878)"
+targets = [40]
+
+[repos.zakura_premerge_pairs]
+repository = "zakura-core/zakura (PR #2938 evan/bf-c13-raw-pq-pairs-node)"
+worktree = "zakura.tf-premerge-pairs"
+rev = "606c3aff4d27f882f386ce23b7a8f8c83170278e"
+short_rev = "606c3aff4"
+replay_ref = "zakura-core/zakura main (after #2975)"
+targets = [40]
+
+[repos.common_premerge_r2]
+repository = "zakura-core/common (PR #848 stacked on PR #833 R2 UA/UFVK/opaque)"
+worktree = "common.tf-premerge-r2"
+rev = "b8d7b60e1e62107efe8f50ed08846c8620df85b3"
+short_rev = "b8d7b60e1"
+replay_ref = "zakura-core/common main (after #870-#878)"
+targets = [40]
+
+[repos.common_premerge_uivk]
+repository = "zakura-core/common (PR #834 stacked on PR #816 UIVK PqReceivers)"
+worktree = "common.tf-premerge-uivk"
+rev = "b8d7b60e1e62107efe8f50ed08846c8620df85b3"
+short_rev = "b8d7b60e1"
+replay_ref = "zakura-core/common main (after #870-#878)"
+targets = [40]
+
+[repos.zakura]
+repository = "zakura-core/zakura"
+worktree = "zakura.tf-fuzz-pin"
+ref = "origin/main"
+rev = "606c3aff4d27f882f386ce23b7a8f8c83170278e"
+short_rev = "606c3aff4"
+replay_ref = "zakura-core/zakura main (after #2975)"
+lockfile_common_rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6"
+targets = [18, 19, 20]
+
+[repos.wallet_libraries]
+repository = "zakura-core/wallet-libraries"
+worktree = "wallet-libraries.tf-fuzz-pin"
+ref = "origin/main"
+rev = "3277adfcf587b73cd1184030dc5f19deb48d8c12"
+short_rev = "3277adfcf"
+replay_ref = "zakura-core/wallet-libraries main"
+lockfile_common_rev = "3ac49081e1d51a99acb64d160f0eba12ba7040e7"
+targets = [21, 22, 29, 30]
+
+[repos.wallet_checked_signer]
+repository = "zakura-core/wallet-libraries (PR #465 evan/bf-s02-wallet-checked-signer)"
+worktree = "wallet-libraries.tf-zips45-signer"
+rev = "3277adfcf587b73cd1184030dc5f19deb48d8c12"
+short_rev = "3277adfcf"
+replay_ref = "zakura-core/wallet-libraries main"
+targets = [32]
+
+[repos.wallet_guards]
+repository = "zakura-core/wallet-libraries (PR #463 evan/bf-s03-s09-pq-signer-guards)"
+worktree = "wallet-libraries.tf-zips45-guards"
+rev = "3277adfcf587b73cd1184030dc5f19deb48d8c12"
+short_rev = "3277adfcf"
+replay_ref = "zakura-core/wallet-libraries main"
+targets = [36]
+
+[repos.wallet_budget]
+repository = "zakura-core/wallet-libraries (PR #469 evan/bf-s06-signing-budget-ledger)"
+worktree = "wallet-libraries.tf-zips45-budget"
+rev = "3277adfcf587b73cd1184030dc5f19deb48d8c12"
+short_rev = "3277adfcf"
+replay_ref = "zakura-core/wallet-libraries main"
+targets = [35]
+
+[repos.wallet_settle]
+repository = "zakura-core/wallet-libraries (PR #470 evan/bf-s10-linked-settlement)"
+worktree = "wallet-libraries.tf-zips45-settle"
+rev = "3277adfcf587b73cd1184030dc5f19deb48d8c12"
+short_rev = "3277adfcf"
+replay_ref = "zakura-core/wallet-libraries main"
+targets = [34]
+
+[repos.cand_fs]
+repository = "valargroup/bonsai (review/crypto-fs-k2-w1)"
+worktree = "bonsai.crypto-w1"
+rev = "a4c011eef2f69faff489aa7f99c7279f2a1b11f7"
+short_rev = "a4c011e"
+targets = [25, 26, 27, 31]
+
+[repos.cand_cs]
+repository = "valargroup/bonsai (review/crypto-cs-k2-w1)"
+worktree = "bonsai.crypto-cs-k2-w1"
+rev = "26b5ca4166116d3e67eaa6fcedd63adb54d32ac8"
+short_rev = "26b5ca4"
+targets = [25, 26, 27, 31]
+
+[repos.cand_top]
+repository = "valargroup/bonsai (review/crypto-top-k2-w1)"
+worktree = "bonsai.crypto-top-k2-w1"
+rev = "b81cb1ab830a20fb959db1b4e6ddfb69619aa227"
+short_rev = "b81cb1a"
+targets = [25, 26, 27, 31]
+
+[repos.keystone]
+repository = "keystone3-firmware (evan/bf-s11-keystone-bonsai-020, read-only)"
+worktree = "keystone3-firmware.bf"
+rev = "ac364cfa5c56c9ced8d4feaf96596c2a981622f4"
+short_rev = "ac364cfa5"
+replay_ref = "keystone3-firmware#45 head (includes #47)"
+targets = [25, 28, 36, 38]
+
+[repos.lightwalletd]
+repository = "lightwalletd.pq (evan/pq-compact, deferred)"
+worktree = "lightwalletd.tf-fuzz-pin"
+rev = "ec48c790551479d90e16403f08b73f9edf370a0a"
+short_rev = "ec48c79"
+status = "deferred"
+targets = [23, 24]
+
+[toolchains]
+rust_nightly = "nightly-2026-07-15"
+rustc_nightly = "rustc 1.99.0-nightly (da80ed070 2026-07-14)"
+cargo_fuzz = "cargo-fuzz 0.13.2"
+
+[cloud_fleet]
+campaign_id = "pq-fuzz-20261206-run1"
+status = "completed-archived"
+shutdown_timestamp = "2026-12-07T18:31Z"
+provider = "digitalocean"
+region = "nyc3"
+size = "c2-16vcpu-32gb"
+droplet_count = 4
+total_vcpus = 64
+total_ram_gib = 128
+droplets = ["pq-fuzz-bonsai", "pq-fuzz-k2w1", "pq-fuzz-common", "pq-fuzz-state"]
+active_targets = 38
+total_workers = 60
+deferred_targets = ["FuzzPqAddressParse", "FuzzV7TxParse"]
+
+[wpt20_boundary]
+control = "fault.physical-and-side-channel"
+status = "platform-required"
+exclusion_status = "unaccepted-exclusion"
+software_closed = false

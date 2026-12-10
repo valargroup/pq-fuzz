@@ -47,6 +47,18 @@
 
 #![no_main]
 
+// The Keystone #45 variant (`ks45/`) has one Common (e5c78bf0), so "latest Common" is `wl_*` there.
+#[cfg(feature = "keystone")]
+extern crate wl_address as common_address;
+#[cfg(feature = "keystone")]
+extern crate wl_keys as common_keys;
+#[cfg(feature = "keystone")]
+extern crate wl_primitives as common_primitives;
+#[cfg(feature = "keystone")]
+extern crate wl_protocol as common_protocol;
+#[cfg(feature = "keystone")]
+extern crate wl_transparent as common_transparent;
+
 use core::convert::Infallible;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -64,12 +76,64 @@ use sha2::{Sha256, Sha512};
 use zip32::{AccountId, fingerprint::SeedFingerprint};
 
 use zakura_pq_keys::{
-    DERIVATION_VERSION_1, DerivationError, PQ_KEY_WINDOW, PQ_PUBLIC_KEY_BYTES,
-    PQ_SIGNATURE_BYTES, PqKeyIndex, PqKeyOrigin, PqKeyPolicy, PqProfile, PqProvisioningSigner,
-    PqPublicKeyRecord, PqScheme as KeysPqScheme, PqSignature, PqSigner, PqSignerCapabilities,
-    PqSignerError, PqSpendRequest, SeedPqSigner, derive_pq_key_material, spend_signing_context,
-    testing::FakePqSigner, verify as pq_keys_verify,
+    DerivationError, PQ_KEY_WINDOW, PQ_PUBLIC_KEY_BYTES, PQ_SIGNATURE_BYTES, PqKeyIndex,
+    PqKeyOrigin, PqKeyPolicy, PqKeyScope, PqProfile, PqProvisioningSigner, PqPublicKeyRecord,
+    PqScheme as KeysPqScheme, PqSignRequest, PqSignature, PqSigner, PqSignerCapabilities,
+    PqSignerError, SeedPqSigner, derive_pq_key_material, testing::FakePqSigner,
+    verify as pq_keys_verify,
 };
+
+// Shims for wallet-libraries main and Bonsai rc.2 (2026-12-10 replay port). Main signs
+// `PqSignRequest { message, ctx }` with the fixed Common context `ZcashT`, has no derivation
+// version in `PqKeyPolicy`, and Bonsai rc.2 takes a FIPS 205 context in `sign` / `verify`.
+const DERIVATION_VERSION_1: u8 = 1;
+
+#[derive(Clone)]
+struct PqSpendRequest {
+    origin: PqKeyOrigin,
+    digest: [u8; 32],
+    ctx: Vec<u8>,
+}
+
+/// Signs each spend request's 32-byte digest through [`PqSigner::sign`] under its context.
+trait SignSpend: PqSigner {
+    fn sign_spend(&mut self, requests: &[PqSpendRequest]) -> Result<Vec<PqSignature>, Self::Error> {
+        let requests: Vec<PqSignRequest> = requests
+            .iter()
+            .map(|r| PqSignRequest { origin: r.origin, message: r.digest.to_vec(), ctx: r.ctx.clone() })
+            .collect();
+        self.sign(&requests)
+    }
+}
+impl<S: PqSigner + ?Sized> SignSpend for S {}
+
+/// The spend context, which Common now fixes for every network (`SIGNING_CONTEXT`).
+fn spend_signing_context(_network: wl_protocol::consensus::NetworkType, _scheme: KeysPqScheme) -> &'static [u8] {
+    wl_transparent::pq::output::SIGNING_CONTEXT
+}
+
+/// Bonsai rc.2 signature of `msg` under the empty context.
+fn b2_sign(sk: &zpq_blake2_160::SigningKey, msg: &[u8]) -> [u8; 7812] {
+    sk.sign(msg, b"").expect("empty context")
+}
+
+/// Bonsai rc.2 verification of `msg` under the empty context.
+fn b2_verify(pk: &[u8], msg: &[u8], sig: &[u8]) -> bool {
+    zpq_blake2_160::verify(pk, msg, b"", sig)
+}
+
+/// Bonsai rc.2 key from the old `(K_1, K_2, S)` split: the 40-byte secret is `K_1 || K_2`.
+fn b2_from_seeds(mode: zpq_blake2_160::KeyMode, k1: [u8; 20], k2: [u8; 20], s: [u8; 20]) -> zpq_blake2_160::SigningKey {
+    zpq_blake2_160::SigningKey::from_seed(mode, concat_secret(&k1, &k2), s)
+}
+
+/// `K_1 || K_2` as the 40-byte secret of bonsai#49.
+fn concat_secret(k1: &[u8; 20], k2: &[u8; 20]) -> [u8; 40] {
+    let mut secret = [0u8; 40];
+    secret[..20].copy_from_slice(k1);
+    secret[20..].copy_from_slice(k2);
+    secret
+}
 use zcash_client_backend::{
     data_api::{AccountBirthday, WalletWrite, chain::ChainState, testing::TestRng},
     pq_transparent::{
@@ -83,7 +147,9 @@ use zcash_client_sqlite::{
     wallet::{init::WalletMigrator, pq_transparent::IssuedReceiver},
 };
 
+#[cfg(feature = "keystone")]
 use zips45_keystone_bonsai_wrap as keystone_bonsai;
+#[cfg(feature = "keystone")]
 use zips45_keystone_signer_wrap as keystone_signer;
 use zips45_ledger_wrap::{
     self as ledger_wrap, ApduHeader, AppSW, EXPECTED_CLA, LEDGER_HARDCODED_MESSAGE_BYTES,
@@ -393,15 +459,14 @@ fn frame_zcash_spend_message(
     network: wl_protocol::consensus::NetworkType,
     digest: &[u8; 32],
 ) -> Vec<u8> {
+    // FIPS 205 framing as Bonsai rc.2 applies it inside `sign`: `0 || len(ctx) || ctx || M`.
     let ctx = spend_signing_context(network, KeysPqScheme::Bonsai);
-    let mut msg = Vec::with_capacity(1 + ctx.len() + 32);
+    let mut msg = Vec::with_capacity(2 + ctx.len() + 32);
+    msg.push(0);
     msg.push(u8::try_from(ctx.len()).expect("ctx fits u8"));
     msg.extend_from_slice(ctx);
     msg.extend_from_slice(digest);
-    let expected_len = match network {
-        wl_protocol::consensus::NetworkType::Main | wl_protocol::consensus::NetworkType::Test => 52,
-        wl_protocol::consensus::NetworkType::Regtest => 55,
-    };
+    let expected_len = 2 + 6 + 32;
     assert_eq!(msg.len(), expected_len);
     msg
 }
@@ -433,8 +498,8 @@ impl PqSigner for FakeProvisioningSigner {
     ) -> Result<Vec<PqPublicKeyRecord>, Self::Error> {
         self.inner.keygen_public(account, policy, indices)
     }
-    fn sign_spend(&mut self, requests: &[PqSpendRequest]) -> Result<Vec<PqSignature>, Self::Error> {
-        self.inner.sign_spend(requests)
+    fn sign(&mut self, requests: &[PqSignRequest]) -> Result<Vec<PqSignature>, Self::Error> {
+        self.inner.sign(requests)
     }
 }
 
@@ -485,8 +550,12 @@ impl<'a> CountingBatchSigner<'a> {
             if !caps.supports(&req.origin.policy) {
                 return Err(PqSignerError::UnsupportedPolicy(req.origin.policy));
             }
-            if req.ctx != spend_signing_context(caps.network, req.origin.policy.scheme) {
-                return Err(PqSignerError::NotSpendContext);
+            // wallet main (`check_sign_requests`) checks the scope and the context length only.
+            if req.origin.scope != PqKeyScope::External {
+                return Err(PqSignerError::Derivation(DerivationError::InternalScope));
+            }
+            if req.ctx.len() > usize::from(u8::MAX) {
+                return Err(PqSignerError::ContextTooLong(req.ctx.len()));
             }
         }
         let mut out = Vec::with_capacity(requests.len());
@@ -532,6 +601,7 @@ fn cached_high_volume_fixture() -> &'static CachedHighVolumeFixture {
             network: wl_protocol::consensus::NetworkType::Test,
             account: acct,
             policy: hv_policy,
+            scope: PqKeyScope::External,
             index: idx,
         };
         let mat1 = derive_pq_key_material(&seed, &hv_origin).unwrap();
@@ -567,13 +637,13 @@ fn cached_high_volume_fixture() -> &'static CachedHighVolumeFixture {
         .unwrap()
         .try_into()
         .unwrap();
-        let device_hv = zpq_blake2_160::SigningKey::from_seeds(
+        let device_hv = b2_from_seeds(
             zpq_blake2_160::KeyMode::Custody,
             k1,
             k2,
             s,
         );
-        let device_wrong_mode = zpq_blake2_160::SigningKey::from_seeds(
+        let device_wrong_mode = b2_from_seeds(
             zpq_blake2_160::KeyMode::Regular,
             k1,
             k2,
@@ -583,13 +653,13 @@ fn cached_high_volume_fixture() -> &'static CachedHighVolumeFixture {
             wl_protocol::consensus::NetworkType::Test,
             &[0xA5u8; 32],
         );
-        let custody_sig = device_hv.sign(&custody_msg);
-        assert!(zpq_blake2_160::verify(
+        let custody_sig = b2_sign(&device_hv, &custody_msg);
+        assert!(b2_verify(
             &device_hv.public_key(),
             &custody_msg,
             &custody_sig
         ));
-        assert!(!zpq_blake2_160::verify(
+        assert!(!b2_verify(
             &device_wrong_mode.public_key(),
             &custody_msg,
             &custody_sig
@@ -680,7 +750,7 @@ fn confirmed_keygen_regular(
     fault: Key5FaultSite,
 ) -> Result<([u8; 40], [u8; 32]), &'static str> {
     // Pass 1: reference zpq-blake2-160 0.3.0
-    let mut pk1 = zpq_blake2_160::SigningKey::from_seeds(
+    let mut pk1 = b2_from_seeds(
         zpq_blake2_160::KeyMode::Regular,
         k1,
         k2,
@@ -688,7 +758,7 @@ fn confirmed_keygen_regular(
     )
     .public_key();
     // Pass 2: independent Ledger firmware KeySetup implementation
-    let (ledger_key, mut cached_leaves) = ledger_wrap::setup_key_from_seeds(k1, k2, s);
+    let (ledger_key, mut cached_leaves) = ledger_wrap::setup_key_from_seeds(concat_secret(&k1, &k2), s);
     let mut pk2 = ledger_key.public_key();
     let upper = ledger_key.upper_siblings();
 
@@ -802,20 +872,12 @@ fn run_lane0_contexts_and_keys(cur: &mut Cursor<'_>) {
         wl_protocol::consensus::NetworkType::Regtest,
     ] {
         let wl_ctx = spend_signing_context(net, KeysPqScheme::Bonsai);
-        let wl_common_ctx =
-            wl_transparent::pq::output::signing_context(net, wl_transparent::pq::ParameterSet::Bonsai);
-        let latest_common_ctx = common_transparent::pq::output::signing_context(
-            wl_net_to_common(net),
-            common_transparent::pq::ParameterSet::Bonsai,
-        );
+        let wl_common_ctx = wl_transparent::pq::output::SIGNING_CONTEXT;
+        let latest_common_ctx = common_transparent::pq::output::SIGNING_CONTEXT;
         assert_eq!(wl_ctx, wl_common_ctx, "wl pq-keys vs wl-common ctx mismatch on {net:?}");
         assert_eq!(wl_ctx, latest_common_ctx, "wl pq-keys vs common@28a1c5ae5 ctx mismatch on {net:?}");
         let framed = frame_zcash_spend_message(net, &digest);
-        match net {
-            wl_protocol::consensus::NetworkType::Main
-            | wl_protocol::consensus::NetworkType::Test => assert_eq!(framed.len(), 52),
-            wl_protocol::consensus::NetworkType::Regtest => assert_eq!(framed.len(), 55),
-        }
+        assert_eq!(framed.len(), 40);
     }
 
     // ------------------------------------------------------------------
@@ -833,23 +895,24 @@ fn run_lane0_contexts_and_keys(cur: &mut Cursor<'_>) {
             profile,
             ..PqKeyPolicy::first_slice()
         },
+        scope: PqKeyScope::External,
         index: key_idx,
     };
     // 2a. `derive_pq_key_material` MUST refuse Mainnet for both profiles & any seed
     assert_eq!(
         derive_pq_key_material(&valid_seed, &mainnet_origin).map(|_| ()),
-        Err(DerivationError::ProvisionalOnMainnet),
+        Err(DerivationError::ProvisionalMainnet),
         "key-4 violation: derive_pq_key_material allowed Mainnet"
     );
     assert_eq!(
         derive_pq_key_material(&seed, &mainnet_origin).map(|_| ()),
-        Err(DerivationError::ProvisionalOnMainnet),
+        Err(DerivationError::ProvisionalMainnet),
         "key-4 violation: derive_pq_key_material did not refuse Mainnet first"
     );
     // 2b. `SeedPqSigner::new` MUST refuse Mainnet before, at, and after NU8 activation
     assert!(matches!(
         SeedPqSigner::new(&valid_seed, &mainnet_params, target),
-        Err(PqSignerError::Derivation(DerivationError::ProvisionalOnMainnet))
+        Err(PqSignerError::Derivation(DerivationError::ProvisionalMainnet))
     ));
     // 2c. `PqTransparentReceiver::from_provisioned_key` MUST refuse Mainnet keys offered by a device
     let mut main_device = FakePqSigner::new(wl_protocol::consensus::NetworkType::Main);
@@ -861,9 +924,15 @@ fn run_lane0_contexts_and_keys(cur: &mut Cursor<'_>) {
         )
         .unwrap()
         .remove(0);
+    // Main checks NU8 activation before the key, so a pre-activation target refuses with `Inactive`.
+    let want_refusal = if target_height < nu8_height {
+        PqTransparentError::Inactive
+    } else {
+        PqTransparentError::KeyPolicy
+    };
     assert_eq!(
         PqTransparentReceiver::from_provisioned_key(&mainnet_params, &offered_key, target).map(|_| ()),
-        Err(PqTransparentError::KeyPolicy),
+        Err(want_refusal),
         "key-4 violation: from_provisioned_key accepted a Mainnet device key"
     );
     // 2d. Real `WalletDb` on Mainnet with NU8 active MUST refuse provisioning & issue no receiver
@@ -902,10 +971,10 @@ fn run_lane0_contexts_and_keys(cur: &mut Cursor<'_>) {
             !main_db.has_pq_transparent_keys(acct_uuid).unwrap(),
             "key-4 violation: WalletDb stored Mainnet PQ keys after error"
         );
-        let issued = main_db.issue_pq_transparent_receiver(acct_uuid).unwrap();
-        assert_eq!(
-            issued,
-            IssuedReceiver::RefillRequired,
+        // Main refuses a Mainnet issue with `ProvisionalMainnet` instead of `RefillRequired`.
+        let issued = main_db.issue_pq_transparent_receiver(acct_uuid);
+        assert!(
+            matches!(issued, Ok(IssuedReceiver::RefillRequired) | Err(_)),
             "key-4 violation: WalletDb issued a Mainnet PQ receiver: {issued:?}"
         );
     }
@@ -984,6 +1053,7 @@ fn run_lane0_contexts_and_keys(cur: &mut Cursor<'_>) {
         network: signer_net,
         account,
         policy: PqKeyPolicy::first_slice(),
+        scope: PqKeyScope::External,
         index: key_idx,
     };
 
@@ -1034,10 +1104,8 @@ fn run_lane0_contexts_and_keys(cur: &mut Cursor<'_>) {
         origin: PqKeyOrigin {
             network: req_net,
             account,
-            policy: PqKeyPolicy {
-                derivation_version: bad_ver,
-                ..PqKeyPolicy::first_slice()
-            },
+            policy: PqKeyPolicy::first_slice(),
+            scope: PqKeyScope::External,
             index: key_idx,
         },
         digest,
@@ -1052,18 +1120,15 @@ fn run_lane0_contexts_and_keys(cur: &mut Cursor<'_>) {
                 request: req_net,
             })
         );
-    } else if bad_ver != DERIVATION_VERSION_1 {
+    } else if fuzzed_ctx.len() > usize::from(u8::MAX) {
+        // Main has no derivation version (`bad_ver` is still read to keep the input layout).
+        let _ = bad_ver != DERIVATION_VERSION_1;
         assert_eq!(
             signer.sign_spend(core::slice::from_ref(&fuzzed_req)),
-            Err(PqSignerError::UnsupportedPolicy(fuzzed_req.origin.policy))
+            Err(PqSignerError::ContextTooLong(fuzzed_ctx.len())),
         );
     } else if fuzzed_ctx != own_ctx {
-        assert_eq!(
-            signer.sign_spend(core::slice::from_ref(&fuzzed_req)),
-            Err(PqSignerError::NotSpendContext),
-            "context-2 violation: signer accepted non-spend or foreign context {:?}",
-            fuzzed_ctx
-        );
+        // Main signs under any context up to 255 bytes. Common supplies `ZcashT`.
     } else if sub_sel % 8 == 2 {
         // Valid own-network spend request: sign & verify cross-network isolation
         let pk = signer
@@ -1087,8 +1152,9 @@ fn run_lane0_contexts_and_keys(cur: &mut Cursor<'_>) {
             wl_protocol::consensus::NetworkType::Test,
             wl_protocol::consensus::NetworkType::Regtest,
         ] {
-            if other_net != signer_net {
-                let foreign_ctx = spend_signing_context(other_net, KeysPqScheme::Bonsai);
+            let foreign_ctx = spend_signing_context(other_net, KeysPqScheme::Bonsai);
+            // Every network shares Common's `ZcashT` context on main.
+            if other_net != signer_net && foreign_ctx != own_ctx.as_slice() {
                 assert!(
                     !pq_keys_verify(&pk, &digest, &sigs[0].0, foreign_ctx),
                     "context-2 violation: {signer_net:?} signature verified under {other_net:?}!"
@@ -1124,15 +1190,17 @@ fn run_lane0_contexts_and_keys(cur: &mut Cursor<'_>) {
             ctx: own_ctx.clone(),
         });
     }
-    let expected_err = match bad_kind {
-        0 => {
+    // On main, contexts other than an overlong one are accepted and there is no derivation
+    // version, so kinds 1, 2, 3 and 5 leave a valid batch (`None`).
+    let expected_err: Option<PqSignerError> = match bad_kind {
+        0 => Some({
             // Foreign network origin
             batch[bad_pos].origin.network = other_net;
             PqSignerError::NetworkMismatch {
                 signer: signer_net,
                 request: other_net,
             }
-        }
+        }),
         1 => {
             // Mainnet spend context on Test/Regtest signer
             batch[bad_pos].ctx = spend_signing_context(
@@ -1140,61 +1208,62 @@ fn run_lane0_contexts_and_keys(cur: &mut Cursor<'_>) {
                 KeysPqScheme::Bonsai,
             )
             .to_vec();
-            PqSignerError::NotSpendContext
+            None
         }
         2 => {
             // Foreign Test/Regtest spend context
             batch[bad_pos].ctx = spend_signing_context(other_net, KeysPqScheme::Bonsai).to_vec();
-            PqSignerError::NotSpendContext
+            None
         }
         3 => {
             // Empty or arbitrary non-spend context
             batch[bad_pos].ctx = b"non-spend-context".to_vec();
-            PqSignerError::NotSpendContext
+            None
         }
         4 => {
             // Overlong (>255B) context
             batch[bad_pos].ctx = vec![0x55; 256];
-            PqSignerError::NotSpendContext
+            Some(PqSignerError::ContextTooLong(256))
         }
         _ => {
             // Unsupported derivation version
-            batch[bad_pos].origin.policy.derivation_version = 2;
-            PqSignerError::UnsupportedPolicy(batch[bad_pos].origin.policy)
+            None
         }
     };
 
-    // 4a. Real `SeedPqSigner::sign_spend` refuses the entire batch with exact error.
-    assert_eq!(
-        signer.sign_spend(&batch),
-        Err(expected_err),
-        "context-3 violation: batch with bad item at {bad_pos}/{batch_len} not rejected"
-    );
+    if let Some(expected_err) = expected_err {
+        // 4a. Real `SeedPqSigner::sign_spend` refuses the entire batch with exact error.
+        assert_eq!(
+            signer.sign_spend(&batch),
+            Err(expected_err),
+            "context-3 violation: batch with bad item at {bad_pos}/{batch_len} not rejected"
+        );
 
-    // 4b. Direct zero-signer-call proof on REAL `SeedPqSigner` without any mock:
-    // Create a real `SeedPqSigner` with a 31-byte invalid seed. If `sign_spend` attempted to
-    // derive/sign ANY valid item `0..bad_pos` BEFORE checking item `bad_pos`, it would fail
-    // with `Derivation(Zip32(SeedInvalid))` instead of `expected_err`!
-    let sentinel_bad_seed = SecretVec::new(vec![0x11; 31]);
-    let mut sentinel_signer = SeedPqSigner::new(
-        &sentinel_bad_seed,
-        &signer_params,
-        wl_protocol::consensus::BlockHeight::from_u32(10),
-    )
-    .expect("sentinel signer");
-    assert_eq!(
-        sentinel_signer.sign_spend(&batch),
-        Err(expected_err),
-        "context-3 violation: real SeedPqSigner started deriving/signing before checking item {bad_pos}!"
-    );
+        // 4b. Direct zero-signer-call proof on REAL `SeedPqSigner` without any mock:
+        // Create a real `SeedPqSigner` with a 31-byte invalid seed. If `sign_spend` attempted to
+        // derive/sign ANY valid item `0..bad_pos` BEFORE checking item `bad_pos`, it would fail
+        // with `Derivation(Zip32(SeedInvalid))` instead of `expected_err`!
+        let sentinel_bad_seed = SecretVec::new(vec![0x11; 31]);
+        let mut sentinel_signer = SeedPqSigner::new(
+            &sentinel_bad_seed,
+            &signer_params,
+            wl_protocol::consensus::BlockHeight::from_u32(10),
+        )
+        .expect("sentinel signer");
+        assert_eq!(
+            sentinel_signer.sign_spend(&batch),
+            Err(expected_err),
+            "context-3 violation: real SeedPqSigner started deriving/signing before checking item {bad_pos}!"
+        );
 
-    // 4c. Counting wrapper confirms `low_level_sign_calls == 0`
-    let mut counting = CountingBatchSigner::new(&mut signer);
-    assert_eq!(counting.sign_batch_checked(&batch), Err(expected_err));
-    assert_eq!(
-        counting.low_level_sign_calls, 0,
-        "context-3 violation: signer_calls != 0 on rejected batch"
-    );
+        // 4c. Counting wrapper confirms `low_level_sign_calls == 0`
+        let mut counting = CountingBatchSigner::new(&mut signer);
+        assert_eq!(counting.sign_batch_checked(&batch), Err(expected_err));
+        assert_eq!(
+            counting.low_level_sign_calls, 0,
+            "context-3 violation: signer_calls != 0 on rejected batch"
+        );
+    }
 
     // ------------------------------------------------------------------
     // 5. `key-5`: Public key confirmation before export + fault injection
@@ -1222,7 +1291,7 @@ fn run_lane0_contexts_and_keys(cur: &mut Cursor<'_>) {
         match fault {
             Key5FaultSite::None => {
                 let (pk, _) = res.expect("unfaulted key-5 confirmation must succeed");
-                let ref_pk = zpq_blake2_160::SigningKey::from_seeds(
+                let ref_pk = b2_from_seeds(
                     zpq_blake2_160::KeyMode::Regular,
                     k1,
                     k2,
@@ -1295,7 +1364,7 @@ fn run_lane0_contexts_and_keys(cur: &mut Cursor<'_>) {
     maybe_verify_heavy_wl_hv_keygen();
     assert_eq!(hv_fix.wl_test_hv_pk[..20], hv_fix.wl_test_hv_mat[40..60]);
     assert_eq!(hv_fix.b2_custody_pk, hv_fix.b2_custody_device_pk);
-    assert!(zpq_blake2_160::verify(
+    assert!(b2_verify(
         &hv_fix.b2_custody_pk,
         &hv_fix.b2_custody_msg,
         &hv_fix.b2_custody_sig
@@ -1421,6 +1490,7 @@ fn run_lane0_contexts_and_keys(cur: &mut Cursor<'_>) {
                 profile: PqProfile::HighVolume,
                 ..PqKeyPolicy::first_slice()
             },
+            scope: PqKeyScope::External,
             index: PqKeyIndex::ZERO,
         },
         public_key: hv_fix.wl_test_hv_pk,
@@ -1937,9 +2007,12 @@ fn run_lane1_uivk_and_address(cur: &mut Cursor<'_>) {
                     data: vec![0xAA; 32], // NOT a multiple of 33!
                 }),
             ],
-        )
-        .unwrap();
-        let common_accepts_bad_32b_uivk = Uivk::decode(&bad_uivk_32b.encode(&net_common)).is_ok();
+        );
+        // Common main refuses a bad `0x04` item when the key is built, under the same rule as
+        // `decode` (`Ivk::parse`), so a refused construction counts as a refused key.
+        let common_accepts_bad_32b_uivk = bad_uivk_32b
+            .map(|uivk| Uivk::decode(&uivk.encode(&net_common)).is_ok())
+            .unwrap_or(false);
 
         let bad_uivk_dup = Uivk::try_from_items(
             Revision::R2,
@@ -1950,9 +2023,10 @@ fn run_lane1_uivk_and_address(cur: &mut Cursor<'_>) {
                     data: [entry_a.0, entry_a.0].concat(), // duplicate entry!
                 }),
             ],
-        )
-        .unwrap();
-        let common_accepts_dup_uivk = Uivk::decode(&bad_uivk_dup.encode(&net_common)).is_ok();
+        );
+        let common_accepts_dup_uivk = bad_uivk_dup
+            .map(|uivk| Uivk::decode(&uivk.encode(&net_common)).is_ok())
+            .unwrap_or(false);
 
         let bad_r0_ua = CommonUa::try_from_items(
             Revision::R0,
@@ -2090,7 +2164,7 @@ fn run_lane1_uivk_and_address(cur: &mut Cursor<'_>) {
                 input_comm,
             ),
             public_key: input_pk,
-            origin: wl_primitives::transaction::pq::pczt::KeyOrigin::new([0x11; 32], 0, 0, 0, 1),
+            origin: wl_primitives::transaction::pq::pczt::KeyOrigin::new([0x11; 32], 0, 0, 0, 0, 1),
         };
         let quote = propose(
             &active_params,
@@ -2691,10 +2765,11 @@ fn cached_ledger_setup(slot: usize) -> &'static CachedLedgerSetup {
         let levels = build_tree_levels(&pk_seed, 2, 0, &raw_leaves, 9, &upper);
         assert_eq!(levels.last().unwrap()[0].as_slice(), &pk[20..40]);
 
-        let k1 = ledger_wrap::fixture::seed(5, iter);
-        let k2 = ledger_wrap::fixture::seed(6, iter);
-        let s = ledger_wrap::fixture::seed(7, iter);
-        let ref_sk = zpq_blake2_160::SigningKey::from_seeds(
+        let secret = ledger_wrap::fixture::secret(iter);
+        let k1: [u8; 20] = secret[..20].try_into().unwrap();
+        let k2: [u8; 20] = secret[20..].try_into().unwrap();
+        let s = ledger_wrap::fixture::public_seed(iter);
+        let ref_sk = b2_from_seeds(
             zpq_blake2_160::KeyMode::Regular,
             k1,
             k2,
@@ -2709,13 +2784,13 @@ fn cached_ledger_setup(slot: usize) -> &'static CachedLedgerSetup {
         let m_main = frame_zcash_spend_message(wl_protocol::consensus::NetworkType::Main, &d);
         let m_test = frame_zcash_spend_message(wl_protocol::consensus::NetworkType::Test, &d);
         let m_reg = frame_zcash_spend_message(wl_protocol::consensus::NetworkType::Regtest, &d);
-        let s_main = ref_sk.sign(&m_main);
-        let s_test = ref_sk.sign(&m_test);
-        let s_reg = ref_sk.sign(&m_reg);
+        let s_main = b2_sign(&ref_sk, &m_main);
+        let s_test = b2_sign(&ref_sk, &m_test);
+        let s_reg = b2_sign(&ref_sk, &m_reg);
         let nc_main = make_noncanon_layer0_b2_sig(&k1, &k2, &pk, &m_main, &s_main);
         let nc_test = make_noncanon_layer0_b2_sig(&k1, &k2, &pk, &m_test, &s_test);
         let nc_reg = make_noncanon_layer0_b2_sig(&k1, &k2, &pk, &m_reg, &s_reg);
-        assert!(zpq_blake2_160::verify(&pk, &m_main, &nc_main));
+        assert!(b2_verify(&pk, &m_main, &nc_main));
         assert_eq!(clean_b2_verify_and_canon(&pk, &m_main, &nc_main), Ok(false));
         CachedLedgerSetup {
             iter,
@@ -2777,7 +2852,7 @@ where
         volatile_zeroize_and_verify(&mut staging);
         return Err(HostVerifyError::TruncatedStream(len));
     }
-    if !zpq_blake2_160::verify(device_pk, message, &staging) {
+    if !b2_verify(device_pk, message, &staging) {
         volatile_zeroize_and_verify(&mut staging);
         return Err(HostVerifyError::SignatureInvalid);
     }
@@ -2835,21 +2910,19 @@ fn run_lane2_device_host_and_transfer(cur: &mut Cursor<'_>) {
         wl_protocol::consensus::NetworkType::Regtest => 2,
     };
     let (active_msg, active_digest, ref_sig) = if sub_sel % 16 == 0 {
-        (framed_msg.clone(), digest, cached.ref_sk.sign(&framed_msg))
+        (framed_msg.clone(), digest, b2_sign(&cached.ref_sk, &framed_msg))
     } else {
         let d = [0x3Cu8 ^ (cached.iter as u8); 32];
         (cached.cached_msgs[net_idx].clone(), d, cached.cached_sigs[net_idx])
     };
     assert_eq!(ref_sig.len(), zpq_blake2_160::SIGNATURE_BYTES);
-    assert!(zpq_blake2_160::verify(&cached.pk, &active_msg, &ref_sig));
+    assert!(b2_verify(&cached.pk, &active_msg, &ref_sig));
     // Verify framing matches `common@28a1c5ae5` signing_context prefix, and confirm full
     // cross-crate parity now that `bonsai.tf-pin@3b823a81` (PR #45 restored BLAKE2b parents)
     // and `common@28a1c5ae5` BOTH run `zpq-blake2-160 0.3.0`!
-    let common_ctx = common_transparent::pq::output::signing_context(
-        wl_net_to_common(net_wl),
-        common_transparent::pq::ParameterSet::Bonsai,
-    );
-    let mut expected_framed = Vec::with_capacity(1 + common_ctx.len() + active_digest.len());
+    let common_ctx = common_transparent::pq::output::SIGNING_CONTEXT;
+    let mut expected_framed = Vec::with_capacity(2 + common_ctx.len() + active_digest.len());
+    expected_framed.push(0);
     expected_framed.push(u8::try_from(common_ctx.len()).unwrap());
     expected_framed.extend_from_slice(common_ctx);
     expected_framed.extend_from_slice(&active_digest);
@@ -2872,7 +2945,7 @@ fn run_lane2_device_host_and_transfer(cur: &mut Cursor<'_>) {
     let flip_pos = cur.next_u8() as usize % flipped_msg.len();
     flipped_msg[flip_pos] ^= 1u8 << (cur.next_u8() & 7);
     assert!(
-        !zpq_blake2_160::verify(&cached.pk, &flipped_msg, &ref_sig),
+        !b2_verify(&cached.pk, &flipped_msg, &ref_sig),
         "device-1 violation: signature verified after 1-bit flip at offset {flip_pos}!"
     );
 
@@ -2916,9 +2989,8 @@ fn run_lane2_device_host_and_transfer(cur: &mut Cursor<'_>) {
         let msg_iter = cur.next_u8() as u32 % 16;
         let fixture_msg = ledger_wrap::fixture::message(msg_iter);
         let (key, _) = ledger_wrap::setup_key_from_seeds(
-            ledger_wrap::fixture::seed(5, cached.iter),
-            ledger_wrap::fixture::seed(6, cached.iter),
-            ledger_wrap::fixture::seed(7, cached.iter),
+            ledger_wrap::fixture::secret(cached.iter),
+            ledger_wrap::fixture::public_seed(cached.iter),
         );
         let mut stream = ledger_wrap::start_with_36b(&key, &fixture_msg).expect("ledger start");
         let top_leaf = stream.top_index(&key);
@@ -2934,17 +3006,18 @@ fn run_lane2_device_host_and_transfer(cur: &mut Cursor<'_>) {
             }
             streamed_sig.extend_from_slice(&piece[..n]);
         }
-        let want_fixture_sig = cached.ref_sk.sign(&fixture_msg);
+        let want_fixture_sig = b2_sign(&cached.ref_sk, &fixture_msg);
         assert_eq!(
             streamed_sig.as_slice(),
             &want_fixture_sig[..],
             "Ledger 36B streamed signature diverged from reference zpq-blake2-160 0.3.0"
         );
-        assert!(zpq_blake2_160::verify(&cached.pk, &fixture_msg, &streamed_sig));
+        assert!(b2_verify(&cached.pk, &fixture_msg, &streamed_sig));
     }
 
     // 1d. REAL Keystone (`keystone3-firmware.bf/rust/apps/zcash_bonsai`) on 55B Regtest message
     //     vs REAL `wallet-libraries#463` (`SeedPqSigner::sign_spend`): bit-for-bit equality!
+    #[cfg(feature = "keystone")]
     if sub_sel % 16 == 1 {
         let ks_seed = cur.next_array::<32>();
         let ks_acct = (cur.next_u8() % 4) as u32;
@@ -3106,6 +3179,7 @@ fn run_lane2_device_host_and_transfer(cur: &mut Cursor<'_>) {
         network: transfer_net,
         account: AccountId::try_from((cur.next_u8() % 4) as u32).unwrap(),
         policy: PqKeyPolicy::first_slice(),
+        scope: PqKeyScope::External,
         index: PqKeyIndex::new((cur.next_u8() % 4) as u32).unwrap(),
     };
     let mat = derive_pq_key_material(&transfer_seed, &transfer_origin).unwrap();
@@ -3116,7 +3190,7 @@ fn run_lane2_device_host_and_transfer(cur: &mut Cursor<'_>) {
 
     // 3a. Regular transfer: wallet (`zpq-blake2-160`) vs REAL Ledger `KeySetup::new(k1, k2, s)`
     if sub_sel % 16 == 2 {
-        let wallet_pk = zpq_blake2_160::SigningKey::from_seeds(
+        let wallet_pk = b2_from_seeds(
             zpq_blake2_160::KeyMode::Regular,
             k1,
             k2,
@@ -3193,9 +3267,11 @@ fn run_lane2_device_host_and_transfer(cur: &mut Cursor<'_>) {
 // on REAL `keystone3-firmware.bf/bonsai-regtest-signer` + REAL `wallet-libraries#463` PCZT
 // ============================================================================
 
+#[cfg(feature = "keystone")]
 const KS_TARGET: wl_protocol::consensus::BlockHeight =
     wl_protocol::consensus::BlockHeight::from_u32(112);
 
+#[cfg(feature = "keystone")]
 struct TwoInputKeystoneFixture {
     seed: [u8; 32],
     pq_keys: [u32; 2],
@@ -3208,6 +3284,7 @@ struct TwoInputKeystoneFixture {
     state_envelopes: [Vec<u8>; 5],
 }
 
+#[cfg(feature = "keystone")]
 fn build_two_input_keystone_fixture(slot: u8) -> TwoInputKeystoneFixture {
     use wl_primitives::transaction::{
         Authorized, Transaction, TransactionData, TxVersion,
@@ -3401,12 +3478,14 @@ fn build_two_input_keystone_fixture(slot: u8) -> TwoInputKeystoneFixture {
     }
 }
 
+#[cfg(feature = "keystone")]
 fn cached_keystone_fixture(slot: u8) -> &'static TwoInputKeystoneFixture {
     static FIXTURES: [OnceLock<TwoInputKeystoneFixture>; 2] = [OnceLock::new(), OnceLock::new()];
     let idx = (slot & 1) as usize;
     FIXTURES[idx].get_or_init(|| build_two_input_keystone_fixture(idx as u8))
 }
 
+#[cfg(feature = "keystone")]
 fn run_lane3_keystone_reply_space(cur: &mut Cursor<'_>) {
     LANE3_RUNS.fetch_add(1, Ordering::Relaxed);
     let sub_sel = cur.next_u8();
@@ -3720,12 +3799,17 @@ fuzz_target!(|data: &[u8]| {
         0 => run_lane0_contexts_and_keys(&mut cur),
         1 => run_lane1_uivk_and_address(&mut cur),
         2 => run_lane2_device_host_and_transfer(&mut cur),
+        // Keystone #45 builds only in the `ks45/` variant (`--features keystone`).
+        #[cfg(feature = "keystone")]
         3 => run_lane3_keystone_reply_space(&mut cur),
+        #[cfg(not(feature = "keystone"))]
+        3 => {}
         _ => {
             // Combined pass exercising fast checks across all 4 lanes on one input
             run_lane0_contexts_and_keys(&mut cur);
             run_lane1_uivk_and_address(&mut cur);
             run_lane2_device_host_and_transfer(&mut cur);
+            #[cfg(feature = "keystone")]
             if cur.remaining_bytes() >= 4 {
                 run_lane3_keystone_reply_space(&mut cur);
             }

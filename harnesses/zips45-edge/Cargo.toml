@@ -22,34 +22,38 @@ sha2 = "0.10"
 zeroize = "1.8"
 zip32 = { version = "0.2", default-features = false }
 
-# REAL wallet-libraries#463 (wallet-libraries.tf-zips45-guards@46059325)
+# wallet-libraries main (wallet-libraries.tf-zips45-guards@3277adfc)
 zakura-pq-keys = { path = "../../vendor-pins/wallet-libraries.tf-zips45-guards/zakura/pq-keys", features = ["test-dependencies"] }
 zcash_client_backend = { path = "../../vendor-pins/wallet-libraries.tf-zips45-guards/librustzcash/zcash_client_backend", package = "zakura-client-backend", features = ["orchard", "transparent-inputs", "lightwalletd-tonic-transport", "test-dependencies", "non-standard-fees"] }
 zcash_client_sqlite = { path = "../../vendor-pins/wallet-libraries.tf-zips45-guards/librustzcash/zcash_client_sqlite", package = "zakura-client-sqlite", features = ["orchard", "transparent-inputs", "test-dependencies"] }
 pczt = { path = "../../vendor-pins/wallet-libraries.tf-zips45-guards/librustzcash/pczt", package = "zakura-pczt", features = ["v3"] }
 
-# Common rev pinned by wallet-libraries.tf-zips45-guards (7e8cd8a, cached in ~/.cargo)
-wl_address = { package = "zakura-address", version = "7.0.0-alpha.2", default-features = false, git = "https://github.com/zakura-core/common.git", rev = "7e8cd8abe6f29a340f36248d90f32fb1bde6b047" }
-wl_keys = { package = "zakura-keys", version = "7.0.0-alpha.2", default-features = false, features = ["std", "sapling", "orchard", "zip32-addresses", "transparent-inputs"], git = "https://github.com/zakura-core/common.git", rev = "7e8cd8abe6f29a340f36248d90f32fb1bde6b047" }
-wl_primitives = { package = "zakura-primitives", version = "7.0.0-alpha.2", default-features = false, features = ["std", "circuits", "wallet", "transparent-inputs", "non-standard-fees"], git = "https://github.com/zakura-core/common.git", rev = "7e8cd8abe6f29a340f36248d90f32fb1bde6b047" }
-wl_protocol = { package = "zakura-protocol", version = "7.0.0-alpha.2", default-features = false, features = ["local-consensus"], git = "https://github.com/zakura-core/common.git", rev = "7e8cd8abe6f29a340f36248d90f32fb1bde6b047" }
-wl_transparent = { package = "zakura-transparent", version = "7.0.0-alpha.2", default-features = false, features = ["transparent-inputs"], git = "https://github.com/zakura-core/common.git", rev = "7e8cd8abe6f29a340f36248d90f32fb1bde6b047" }
-wl_orchard = { package = "zakura-orchard", version = "7.0.0-alpha.2", default-features = false, features = ["wallet"], git = "https://github.com/zakura-core/common.git", rev = "7e8cd8abe6f29a340f36248d90f32fb1bde6b047" }
+# Common rev pinned by wallet-libraries main (38ce6314)
+wl_address = { package = "zakura-address", version = "7.0.0-alpha.5", default-features = false, git = "https://github.com/zakura-core/common.git", rev = "38ce631413d609bbd5878c7c848d622db301ddf2" }
+wl_keys = { package = "zakura-keys", version = "7.0.0-alpha.5", default-features = false, features = ["std", "sapling", "orchard", "zip32-addresses", "transparent-inputs"], git = "https://github.com/zakura-core/common.git", rev = "38ce631413d609bbd5878c7c848d622db301ddf2" }
+wl_primitives = { package = "zakura-primitives", version = "7.0.0-alpha.5", default-features = false, features = ["std", "circuits", "wallet", "transparent-inputs", "non-standard-fees"], git = "https://github.com/zakura-core/common.git", rev = "38ce631413d609bbd5878c7c848d622db301ddf2" }
+wl_protocol = { package = "zakura-protocol", version = "7.0.0-alpha.5", default-features = false, features = ["local-consensus"], git = "https://github.com/zakura-core/common.git", rev = "38ce631413d609bbd5878c7c848d622db301ddf2" }
+wl_transparent = { package = "zakura-transparent", version = "7.0.0-alpha.5", default-features = false, features = ["transparent-inputs"], git = "https://github.com/zakura-core/common.git", rev = "38ce631413d609bbd5878c7c848d622db301ddf2" }
+wl_orchard = { package = "zakura-orchard", version = "7.0.0-alpha.5", default-features = false, features = ["wallet"], git = "https://github.com/zakura-core/common.git", rev = "38ce631413d609bbd5878c7c848d622db301ddf2" }
 
-# REAL common.tf-fuzz-pin@28a1c5ae5 (7.0.0-alpha.4, zpq-blake2-160 0.3.0)
+# common main (common.tf-fuzz-pin@b8d7b60e)
 common_address = { package = "zakura-address", path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_address", default-features = false, features = ["std"] }
 common_keys = { package = "zakura-keys", path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_keys", default-features = false, features = ["std", "sapling", "orchard", "zip32-addresses", "transparent-inputs"] }
 common_primitives = { package = "zakura-primitives", path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_primitives", default-features = false, features = ["backend-halo2", "std", "wallet", "transparent-inputs", "non-standard-fees"] }
 common_protocol = { package = "zakura-protocol", path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_protocol", default-features = false, features = ["local-consensus"] }
 common_transparent = { package = "zakura-transparent", path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_transparent", default-features = false, features = ["transparent-inputs"] }
 
-# REAL Bonsai 0.3.0 + Ledger firmware (bonsai.tf-pin@3b823a81) + Bonsai PR #28 Ledger (bonsai.tf-ledger-pr28@7902870) + Keystone firmware (keystone3-firmware.bf@5d275ae3)
+# Bonsai main (bonsai.tf-pin, 0.4.0-rc.2) + Ledger fixture, Bonsai PR #28 Ledger (bonsai.tf-ledger-pr28),
+# (Keystone firmware builds only from ks45/)
 zpq-blake2-160 = { path = "../../vendor-pins/bonsai.tf-pin", default-features = false, features = ["sign", "std"] }
 zpq-sha2-160 = { version = "0.2.0", default-features = false, features = ["sign", "std"] }
 zips45-ledger-wrap = { path = "ledger-wrap" }
 zips45-ledger-pr28-wrap = { path = "ledger-pr28-wrap" }
-zips45-keystone-bonsai-wrap = { path = "keystone-bonsai-wrap" }
-zips45-keystone-signer-wrap = { path = "keystone-signer-wrap" }
+
+[features]
+# Keystone #45 signs Bonsai rc.1 on Common e5c78bf0 and wallet-libraries 96dc5eb9, so its lanes
+# (and the Keystone wraps) build only from ks45/Cargo.toml, which turns this feature on.
+keystone = []
 
 [[bin]]
 name = "uivk_context_and_device_host"

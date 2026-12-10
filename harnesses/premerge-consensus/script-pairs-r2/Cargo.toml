@@ -23,16 +23,13 @@ zcash_script = { package = "premerge-closed-zcash-script", path = "../closed-scr
 zcash_primitives = { package = "zakura-primitives", path = "../../../vendor-pins/common.tf-premerge-pairs/crates/zcash_primitives", default-features = false, features = ["std", "pczt"] }
 zcash_transparent = { package = "zakura-transparent", path = "../../../vendor-pins/common.tf-premerge-pairs/crates/zcash_transparent", default-features = false, features = ["std", "pczt"] }
 zcash_protocol = { package = "zakura-protocol", path = "../../../vendor-pins/common.tf-premerge-pairs/crates/zcash_protocol", default-features = false, features = ["std"] }
-zakura-chain = { path = "../../../vendor-pins/zakura.tf-premerge-pairs/crates/zakura-chain", features = ["nu8-private"] }
+zakura-chain = { path = "../../../vendor-pins/zakura.tf-premerge-pairs/crates/zakura-chain" }
 zakura-consensus = { path = "../../../vendor-pins/zakura.tf-premerge-pairs/crates/zakura-consensus" }
 
-# Lane C1: common#848 stacked on common#833 (f8e84376f) R2 UA / UFVK / opaque receiver rules (7.0.0-alpha.3)
-zcash_address_r2 = { package = "zakura-address", path = "../../../vendor-pins/common.tf-premerge-r2/crates/zcash_address", default-features = false, features = ["std"] }
-zcash_protocol_r2 = { package = "zakura-protocol", path = "../../../vendor-pins/common.tf-premerge-r2/crates/zcash_protocol", default-features = false, features = ["std"] }
-
-# Lane C2: common#834 stacked on common#816 (69d648d30) UIVK PqReceivers cap/dedup/import_update (7.0.0-alpha.1)
-zcash_address_uivk = { package = "zakura-address", path = "../../../vendor-pins/common.tf-premerge-uivk/crates/zcash_address", default-features = false, features = ["std"] }
-zcash_protocol_uivk = { package = "zakura-protocol", path = "../../../vendor-pins/common.tf-premerge-uivk/crates/zcash_protocol", default-features = false, features = ["std"] }
+# Lanes C1/C2: common#848 (R2 UA/UFVK/opaque) and the UIVK PQ item rules are merged into
+# main, so both lanes use the one main zakura-address (two copies of the same version
+# cannot share a lockfile).
+zcash_address = { package = "zakura-address", path = "../../../vendor-pins/common.tf-premerge-pairs/crates/zcash_address", default-features = false, features = ["std"] }
 
 # Patch Common 7.0.0-alpha.2 crates used by zakura.tf-premerge-pairs:
 # - zakura-zcash-script -> common#830 (closed PQ script body language)

@@ -9,6 +9,9 @@ default = ["std"]
 std = ["sign"]
 sign = ["dep:zeroize", "zeroize/alloc"]
 trace = []
+# Vendor the checked signer from bonsai#23 (`vendor-pins/bonsai.pr23`) instead of the
+# deferred fix branch `evan/fuzz-fixes-checked` (`vendor-pins/bonsai.fuzz-fixes-checked`).
+bonsai-pr23 = []
 
 [dependencies]
 blake2 = { version = "0.10.6", default-features = false }

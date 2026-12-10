@@ -1,7 +1,8 @@
 //! Host-side wrapper compiling verbatim `valargroup/bonsai` PR #28
-//! (`evan/bf-s12-ledger-real-messages`, detached pin `bonsai.tf-ledger-pr28@7902870`,
-//! `zpq-sha2-160 0.2.0`) `ledger/src/{address,fixture,scheme,scheme/lean,scheme/lower_cache,sign}.rs`
-//! together with the verbatim APDU dispatch table from `bonsai.tf-ledger-pr28/ledger/src/main.rs`.
+//! (`evan/bf-s12-ledger-real-messages`, pin `bonsai.tf-ledger-pr28`, BLAKE2 `zpq-blake2-160`
+//! 0.4.0-rc.1 since `cb52acc`) `ledger/src/{address,fixture,scheme,sign}.rs` together with the
+//! APDU dispatch table from `bonsai.tf-ledger-pr28/ledger/src/main.rs`. The same wrapper also
+//! builds bonsai#57 (`Signer::start` returns `Result<u16, StartError>`), see [`StartReply`].
 //!
 //! Zero files in `bonsai.tf-ledger-pr28` are modified.
 #![allow(dead_code)]
@@ -15,11 +16,10 @@ mod firmware {
 }
 pub use firmware::{address, fixture, scheme, sign};
 
-use hmac::{Hmac, Mac};
+use blake2::{digest::Mac, Blake2b512, Blake2bMac512, Blake2s256, Digest};
 pub use ledger_device_sdk::reset_rng;
-use sha2::{Digest, Sha512};
 use sign::{Signer, CHUNK_BYTES, LEAF_PAGE_BYTES};
-pub use zpq_sha2_160;
+pub use zpq_blake2_160;
 
 pub const EXPECTED_CLA: u8 = 0xE0;
 pub const TOTAL_TOP_LEAF_PAGES: usize = 43; // ceil(512 / 12) = 43
@@ -91,6 +91,39 @@ fn iteration(data: &[u8]) -> Result<u32, AppSW> {
     Ok(u32::from_be_bytes(data))
 }
 
+/// What `Signer::start` returns on each pin: `Option<u16>` on bonsai#28, `Result<u16,
+/// StartError>` on bonsai#57.
+pub trait StartReply {
+    /// Whether `main.rs` refuses a message longer than `MAX_MESSAGE_BYTES` before calling
+    /// `Signer::start` (bonsai#28) instead of inside it (bonsai#57).
+    const EARLY_LENGTH_CHECK: bool;
+    /// The status word and selected top leaf `main.rs` sends for this result.
+    fn reply(self) -> Result<u16, AppSW>;
+}
+
+impl StartReply for Option<u16> {
+    const EARLY_LENGTH_CHECK: bool = true;
+    fn reply(self) -> Result<u16, AppSW> {
+        self.ok_or(AppSW::NotReady)
+    }
+}
+
+impl<E: core::fmt::Debug> StartReply for Result<u16, E> {
+    const EARLY_LENGTH_CHECK: bool = false;
+    fn reply(self) -> Result<u16, AppSW> {
+        // bonsai#57 `main.rs`: `MessageTooLong` -> 0x6E03, `NotReady` -> 0x6985.
+        self.map_err(|error| match format!("{error:?}").as_str() {
+            "MessageTooLong" => AppSW::WrongApduLength,
+            _ => AppSW::NotReady,
+        })
+    }
+}
+
+/// Reads [`StartReply::EARLY_LENGTH_CHECK`] from the type of `Signer::start`.
+fn early_length_check<R: StartReply>(_start: fn(&mut Signer, &[u8]) -> R) -> bool {
+    R::EARLY_LENGTH_CHECK
+}
+
 /// Exact `handle_apdu` dispatch from `bonsai.tf-ledger-pr28/ledger/src/main.rs` (lines 138-222),
 /// including `INS 0x25 Start` accepting messages of `0..=MAX_MESSAGE_BYTES` (67B).
 pub fn dispatch_apdu(signer: &mut Signer, header: ApduHeader, data: &[u8]) -> (AppSW, Vec<u8>) {
@@ -149,12 +182,14 @@ pub fn dispatch_apdu(signer: &mut Signer, header: ApduHeader, data: &[u8]) -> (A
             None => (AppSW::NotReady, Vec::new()),
         },
         Instruction::Start => {
-            if data.len() > MAX_MESSAGE_BYTES {
+            // bonsai#28 `main.rs` refuses a long message before `signer.start`; bonsai#57 moved
+            // that check into `Signer::start`, which ends the signature in progress first.
+            if early_length_check(Signer::start) && data.len() > MAX_MESSAGE_BYTES {
                 return (AppSW::WrongApduLength, Vec::new());
             }
-            match signer.start(data) {
-                Some(index) => (AppSW::Ok, index.to_be_bytes().to_vec()),
-                None => (AppSW::NotReady, Vec::new()),
+            match signer.start(data).reply() {
+                Ok(index) => (AppSW::Ok, index.to_be_bytes().to_vec()),
+                Err(sw) => (sw, Vec::new()),
             }
         }
         Instruction::TopPath { more } => {
@@ -224,10 +259,11 @@ pub fn count_retained_occurrences_in_signer(signer: &Signer, needle: &[u8]) -> u
     find_all_retained_offsets_in_signer(signer, needle).len()
 }
 
-/// Independently derive the ZPQ-SHA2-160 `(SK.seed, SK.prf)` for Regular mode from `(k1, k2)`
-/// per `docs/spec.md` (used solely as needles for volatile memory-erasure verification).
-pub fn derive_sha2_regular_secret_needles(k1: &[u8; 20], k2: &[u8; 20]) -> ([u8; 20], [u8; 20]) {
-    const PUBLISHED_PARAM_BLOCK: &[u8] = b"\
+/// Independently derive the ZPQ-B2SB-160 `(SK.seed, SK.prf)` for Regular mode from the 40-byte
+/// fixture secret, as `ledger/src/scheme.rs` `regular_seeds` does (used solely as needles for
+/// volatile memory-erasure verification).
+pub fn derive_regular_secret_needles(secret: &[u8; 40]) -> ([u8; 20], [u8; 20]) {
+    const PUBLISHED_PARAMETER_BLOCK: &[u8] = b"\
         \x00\x00\x00\x14\
         \x00\x00\x00\x12\
         \x00\x00\x00\x0a\
@@ -244,17 +280,15 @@ pub fn derive_sha2_regular_secret_needles(k1: &[u8; 20], k2: &[u8; 20]) -> ([u8;
         \x00\x00\x00\xe8\
         \x00\x00\x00\x01\
         \x00\x00\x00\x04\
-        \x00\x00\x00\x14ZPQ-SHA2-160/FORS/v1\
-        \x00\x00\x00\x14ZPQ-SHA2-160/DGST/v1\
-        \x00\x00\x00\x14ZPQ-SHA2-160/WOTS/v1\
-        \x00\x00\x00\x1bZPQ-SHA2-160/pruned-node/v1";
-    let mut key = [0u8; 40];
-    key[..20].copy_from_slice(k1);
-    key[20..].copy_from_slice(k2);
-    let param_hash = Sha512::digest(PUBLISHED_PARAM_BLOCK);
+        \x00\x00\x00\x14ZPQ-B2SB-160/FORS/v1\
+        \x00\x00\x00\x14ZPQ-B2SB-160/DGST/v1\
+        \x00\x00\x00\x14ZPQ-B2SB-160/WOTS/v1\
+        \x00\x00\x00\x1bZPQ-B2SB-160/pruned-node/v1\
+        \x00\x00\x00\x0bBLAKE2s-256";
+    let param_hash = Blake2b512::digest(PUBLISHED_PARAMETER_BLOCK);
     let derive = |role: u8| -> [u8; 20] {
-        let mut mac = Hmac::<Sha512>::new_from_slice(&key).unwrap();
-        mac.update(b"ZPQ-SHA2-160/key/v1");
+        let mut mac = <Blake2bMac512 as Mac>::new_from_slice(secret).unwrap();
+        mac.update(b"ZPQ-B2SB-160/key/v1");
         mac.update(&[0u8, role]);
         mac.update(&param_hash);
         mac.finalize().into_bytes()[..20].try_into().unwrap()
@@ -262,14 +296,11 @@ pub fn derive_sha2_regular_secret_needles(k1: &[u8; 20], k2: &[u8; 20]) -> ([u8;
     (derive(0), derive(1))
 }
 
-/// Complete a PR #28 `KeySetup` from explicit `(K_1, K_2, S)` and return the finished `Key`
-/// plus all 512 streamed top leaves.
-pub fn setup_key_from_seeds(
-    k1: [u8; 20],
-    k2: [u8; 20],
-    s: [u8; 20],
-) -> (scheme::Key, Vec<u8>) {
-    let mut setup = scheme::KeySetup::new(k1, k2, s);
+/// Complete a PR #28 `KeySetup` from an explicit 40-byte secret and public seed, and return the
+/// completed setup (which owns the key on both bonsai#28 and bonsai#57) plus all 512 streamed
+/// top leaves.
+pub fn setup_key_from_secret(secret: [u8; 40], pk_seed: [u8; 20]) -> (scheme::KeySetup, Vec<u8>) {
+    let mut setup = scheme::KeySetup::new(secret, pk_seed);
     let mut leaves = Vec::with_capacity(512 * 20);
     let mut page = [0u8; LEAF_PAGE_BYTES];
     loop {
@@ -282,15 +313,19 @@ pub fn setup_key_from_seeds(
             break;
         }
     }
-    let key = setup.finish().expect("512 leaves complete regular KeySetup");
-    (key, leaves)
+    assert!(setup.is_complete(), "512 leaves complete regular KeySetup");
+    (setup, leaves)
 }
 
-/// Drop a PR #28 `scheme::Key` in place and volatile-scan its dead storage for `sk_seed` / `sk_prf`.
-/// Returns `(sk_seed_retained, sk_prf_retained)`.
-pub fn verify_key_drop_erasure(key: scheme::Key, sk_seed: &[u8; 20], sk_prf: &[u8; 20]) -> (bool, bool) {
-    let mut slot = core::mem::MaybeUninit::new(key);
-    let size = core::mem::size_of::<scheme::Key>();
+/// Drop a completed PR #28 `scheme::KeySetup` in place and volatile-scan its dead storage for
+/// `sk_seed` / `sk_prf`. Returns `(sk_seed_retained, sk_prf_retained)`.
+pub fn verify_key_drop_erasure(
+    setup: scheme::KeySetup,
+    sk_seed: &[u8; 20],
+    sk_prf: &[u8; 20],
+) -> (bool, bool) {
+    let mut slot = core::mem::MaybeUninit::new(setup);
+    let size = core::mem::size_of::<scheme::KeySetup>();
     // Confirm the secrets were actually present before drop (preventing vacuous checks!).
     let mut before = vec![0u8; size];
     let base = slot.as_ptr().cast::<u8>();
@@ -299,11 +334,11 @@ pub fn verify_key_drop_erasure(key: scheme::Key, sk_seed: &[u8; 20], sk_prf: &[u
     }
     assert!(
         before.windows(20).any(|w| w == sk_seed),
-        "pre-drop Key did not contain expected SK.seed needle (check derivation)"
+        "pre-drop KeySetup did not contain expected SK.seed needle (check derivation)"
     );
     assert!(
         before.windows(20).any(|w| w == sk_prf),
-        "pre-drop Key did not contain expected SK.prf needle (check derivation)"
+        "pre-drop KeySetup did not contain expected SK.prf needle (check derivation)"
     );
 
     // Drop in place and volatile-read the dead bytes (`Key::drop` writes zeros, frees nothing).
@@ -318,7 +353,9 @@ pub fn verify_key_drop_erasure(key: scheme::Key, sk_seed: &[u8; 20], sk_prf: &[u
     (seed_left, prf_left)
 }
 
-fn sha512_h(
+/// BLAKE2s-256 parent `H` (bonsai#46): the public seed padded to one 64-byte block, the
+/// compressed 22-byte tree address, then both children.
+fn blake2s_h(
     pk_seed: &[u8; 20],
     layer: u8,
     tree: u64,
@@ -327,7 +364,7 @@ fn sha512_h(
     left: &[u8; 20],
     right: &[u8; 20],
 ) -> [u8; 20] {
-    let mut padded = [0u8; 128];
+    let mut padded = [0u8; 64];
     padded[..20].copy_from_slice(pk_seed);
     let mut addr = [0u8; 22];
     addr[0] = layer;
@@ -335,16 +372,16 @@ fn sha512_h(
     addr[9] = 2; // Tree
     addr[14..18].copy_from_slice(&h.to_be_bytes());
     addr[18..22].copy_from_slice(&idx.to_be_bytes());
-    let d = Sha512::new()
-        .chain_update(&padded)
-        .chain_update(&addr)
+    let d = Blake2s256::new()
+        .chain_update(padded)
+        .chain_update(addr)
         .chain_update(left)
         .chain_update(right)
         .finalize();
     d[..20].try_into().unwrap()
 }
 
-/// Host-side ZPQ-SHA2-160 Merkle tree builder mirroring `bonsai.tf-ledger-pr28/host/sign_fixture.py`.
+/// Host-side ZPQ-B2SB-160 Merkle tree builder mirroring `bonsai.tf-ledger-pr28/host/sign_fixture.py`.
 pub fn build_tree_levels(
     pk_seed: &[u8; 20],
     layer: u8,
@@ -365,7 +402,7 @@ pub fn build_tree_levels(
         let next: Vec<[u8; 20]> = below
             .chunks_exact(2)
             .enumerate()
-            .map(|(i, pair)| sha512_h(pk_seed, layer, tree, h as u32, i as u32, &pair[0], &pair[1]))
+            .map(|(i, pair)| blake2s_h(pk_seed, layer, tree, h as u32, i as u32, &pair[0], &pair[1]))
             .collect();
         levels.push(next);
     }
@@ -374,7 +411,7 @@ pub fn build_tree_levels(
         let own = levels.last().unwrap()[0];
         levels.last_mut().unwrap().push(sib);
         let h = levels.len() as u32;
-        let parent = sha512_h(pk_seed, layer, tree, h, 0, &own, &sib);
+        let parent = blake2s_h(pk_seed, layer, tree, h, 0, &own, &sib);
         levels.push(vec![parent]);
     }
     levels

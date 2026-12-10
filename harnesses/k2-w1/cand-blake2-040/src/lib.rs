@@ -1,7 +1,8 @@
-//! Thin local fuzz overlay for read-only `zpq-blake2-160 0.3.0`
-//! (`bonsai.tf-zips45-checked @ 7cc87e82b3412d3f3360729c8c0f5db99508a199` — checked signing #23,
-//! key erasure #25, canonical-counter release guard #47, and restored BLAKE2b parents #45).
-//! Compiles verbatim pinned sources via relative paths without modifying the pinned repository.
+//! Thin local fuzz overlay for the read-only checked `zpq-blake2-160` signer: by default
+//! `bonsai.fuzz-fixes-checked` (`evan/fuzz-fixes-checked`, 0.4.0 with BLAKE2s parents and the
+//! FF-BONSAI-04/05/R1 fixes), or `bonsai.pr23` (bonsai#23) with feature `bonsai-pr23`. Bonsai
+//! `main` has no checked signer. Compiles verbatim pinned sources via relative paths without
+//! modifying the pinned repository.
 #![no_std]
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
@@ -25,29 +26,43 @@ macro_rules! tap {
         $value
     };
 }
+/// bonsai#23's in-place `tap_mut!`, forwarded to the active hook.
+#[cfg(all(feature = "sign", feature = "bonsai-pr23"))]
+macro_rules! tap_mut {
+    ($site:ident $(($($field:expr),*))?, $place:expr) => {
+        crate::fault::tap_in_place(crate::fault::Site::$site $(($($field),*))?, &mut $place)
+    };
+}
 
 #[cfg(feature = "sign")]
 pub mod backend;
-#[path = "../../../../vendor-pins/bonsai.tf-zips45-checked/src/canonical.rs"]
+#[cfg_attr(feature = "bonsai-pr23", path = "../../../../vendor-pins/bonsai.pr23/src/canonical.rs")]
+#[cfg_attr(not(feature = "bonsai-pr23"), path = "../../../../vendor-pins/bonsai.fuzz-fixes-checked/src/canonical.rs")]
 mod canonical;
 #[cfg(feature = "sign")]
 pub mod fault;
-#[path = "../../../../vendor-pins/bonsai.tf-zips45-checked/src/fors.rs"]
+#[cfg_attr(feature = "bonsai-pr23", path = "../../../../vendor-pins/bonsai.pr23/src/fors.rs")]
+#[cfg_attr(not(feature = "bonsai-pr23"), path = "../../../../vendor-pins/bonsai.fuzz-fixes-checked/src/fors.rs")]
 mod fors;
 pub mod hash;
-#[path = "../../../../vendor-pins/bonsai.tf-zips45-checked/src/params.rs"]
+#[cfg_attr(feature = "bonsai-pr23", path = "../../../../vendor-pins/bonsai.pr23/src/params.rs")]
+#[cfg_attr(not(feature = "bonsai-pr23"), path = "../../../../vendor-pins/bonsai.fuzz-fixes-checked/src/params.rs")]
 pub mod params;
 #[cfg(feature = "sign")]
 pub mod sign;
 #[cfg(feature = "trace")]
-#[path = "../../../../vendor-pins/bonsai.tf-zips45-checked/src/trace.rs"]
+#[cfg_attr(feature = "bonsai-pr23", path = "../../../../vendor-pins/bonsai.pr23/src/trace.rs")]
+#[cfg_attr(not(feature = "bonsai-pr23"), path = "../../../../vendor-pins/bonsai.fuzz-fixes-checked/src/trace.rs")]
 pub mod trace;
 #[cfg(not(feature = "trace"))]
-#[path = "../../../../vendor-pins/bonsai.tf-zips45-checked/src/trace.rs"]
+#[cfg_attr(feature = "bonsai-pr23", path = "../../../../vendor-pins/bonsai.pr23/src/trace.rs")]
+#[cfg_attr(not(feature = "bonsai-pr23"), path = "../../../../vendor-pins/bonsai.fuzz-fixes-checked/src/trace.rs")]
 mod trace;
-#[path = "../../../../vendor-pins/bonsai.tf-zips45-checked/src/verify.rs"]
+#[cfg_attr(feature = "bonsai-pr23", path = "../../../../vendor-pins/bonsai.pr23/src/verify.rs")]
+#[cfg_attr(not(feature = "bonsai-pr23"), path = "../../../../vendor-pins/bonsai.fuzz-fixes-checked/src/verify.rs")]
 mod verify;
-#[path = "../../../../vendor-pins/bonsai.tf-zips45-checked/src/wots.rs"]
+#[cfg_attr(feature = "bonsai-pr23", path = "../../../../vendor-pins/bonsai.pr23/src/wots.rs")]
+#[cfg_attr(not(feature = "bonsai-pr23"), path = "../../../../vendor-pins/bonsai.fuzz-fixes-checked/src/wots.rs")]
 pub(crate) mod wots;
 
 pub use canonical::is_canonical;
