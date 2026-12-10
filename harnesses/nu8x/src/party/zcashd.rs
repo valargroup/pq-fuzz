@@ -64,7 +64,10 @@ pub use linked::*;
 
 #[cfg(feature = "zcashd")]
 mod linked {
-    use std::sync::{Mutex, OnceLock};
+    use std::{
+        collections::HashMap,
+        sync::{Mutex, OnceLock},
+    };
 
     use zakura_chain::transparent::CreatedOutput;
 
@@ -126,9 +129,7 @@ mod linked {
     /// transaction stock Zakura builds.
     pub fn parses_v7() -> bool {
         let _guard = ffi::lock();
-        if let Err(error) = ensure_init() {
-            panic!("{error}");
-        }
+        ensure_init();
         parses_v7_locked()
     }
 
@@ -145,13 +146,14 @@ mod linked {
     }
 
     /// Runs `nu8diff_init` for the default chain unless an earlier call selected one. The
-    /// caller holds [`ffi::lock`].
-    fn ensure_init() -> Result<(), String> {
+    /// caller holds [`ffi::lock`]. Panics when the library cannot start, because every
+    /// answer would then be a skip and a run would compare nothing.
+    fn ensure_init() {
         let initialized = CURRENT.lock().unwrap_or_else(|p| p.into_inner()).is_some();
-        if initialized {
-            Ok(())
-        } else {
-            init(&Env::nu8())
+        if !initialized {
+            if let Err(error) = init(&Env::nu8()) {
+                panic!("zcashd-compat: {error}");
+            }
         }
     }
 
@@ -183,12 +185,37 @@ mod linked {
             return Answer::Skip(waits);
         }
         if out.stage == ffi::STAGE_BAD_ARGUMENT {
-            return Answer::Skip(format!("the library refused the arguments: {reason}"));
+            bad_argument(&reason);
         }
         Answer::Reject(format!("{}: {reason}", ffi::stage_name(out.stage)))
     }
 
     /// The coin list of `nu8diff.h`.
+    /// Why the library's coin list cannot hold `coins`, whose outpoints can come from fuzz
+    /// bytes: an output index that no transaction within the size limit has, or two coins
+    /// of one txid that differ in height or coinbase flag, since zcashd-compat keeps those
+    /// per transaction (`nu8diff.cpp` coin decoding).
+    fn unlisted(coins: &[Coin]) -> Option<String> {
+        // MAX_TX_SIZE_AFTER_SAPLING / 9, as the library bounds an index.
+        const MAX_INDEX: u32 = 2_000_000 / 9;
+        if let Some(coin) = coins.iter().find(|coin| coin.outpoint.index >= MAX_INDEX) {
+            return Some(format!(
+                "zcashd-compat's coin list holds no output index {}",
+                coin.outpoint.index
+            ));
+        }
+        let mut per_txid = HashMap::new();
+        for coin in coins {
+            let shape = (coin.height, coin.coinbase);
+            if *per_txid.entry(coin.outpoint.hash).or_insert(shape) != shape {
+                return Some(
+                    "zcashd-compat's coin list keeps one height and coinbase flag per txid".into(),
+                );
+            }
+        }
+        None
+    }
+
     pub fn encode_coins(coins: &[Coin]) -> Vec<u8> {
         let mut bytes = Vec::new();
         bytes.extend(u32::try_from(coins.len()).expect("few coins").to_le_bytes());
@@ -257,6 +284,12 @@ mod linked {
         Ok(coins)
     }
 
+    /// Panics on `NU8DIFF_STAGE_BAD_ARGUMENT`: nu8x encodes every argument itself, so the
+    /// library refusing one is a harness or ABI bug, never a verdict.
+    fn bad_argument(reason: &str) -> ! {
+        panic!("zcashd-compat refused nu8x's arguments (a harness or ABI bug): {reason}")
+    }
+
     fn height(env: &Env) -> i32 {
         i32::try_from(env.height).expect("heights fit i32")
     }
@@ -265,7 +298,7 @@ mod linked {
     fn with_env<T>(env: &Env, call: impl FnOnce() -> Answer<T>) -> Answer<T> {
         let _guard = ffi::lock();
         if let Err(error) = init(env) {
-            return Answer::Skip(error);
+            panic!("zcashd-compat: {error}");
         }
         call()
     }
@@ -302,7 +335,7 @@ mod linked {
             return Err(if let Some(waits) = waits_for(out.stage, &reason, &[]) {
                 Answer::Skip(waits)
             } else if out.stage == ffi::STAGE_BAD_ARGUMENT {
-                Answer::Skip(format!("the library refused the arguments: {reason}"))
+                bad_argument(&reason)
             } else {
                 Answer::Reject(format!("{}: {reason}", ffi::stage_name(out.stage)))
             });
@@ -318,9 +351,7 @@ mod linked {
 
         fn parse(&self, tx: &[u8]) -> Answer<Parsed> {
             let _guard = ffi::lock();
-            if let Err(error) = ensure_init() {
-                return Answer::Skip(error);
-            }
+            ensure_init();
             let mut out: nu8diff_verdict = ffi::zeroed();
             // SAFETY: valid buffer and result pointers.
             unsafe { ffi::nu8diff_parse_tx(tx.as_ptr(), tx.len(), &mut out) };
@@ -356,6 +387,9 @@ mod linked {
                         other => return other.map(|_| 0),
                     }
                 }
+                if let Some(reason) = unlisted(coins) {
+                    return Answer::Skip(reason);
+                }
                 let coin_list = encode_coins(coins);
                 let mode = match context {
                     Context::Block => ffi::MODE_BLOCK,
@@ -381,8 +415,9 @@ mod linked {
 
         fn sigops(&self, tx: &[u8], coins: &[Coin]) -> Answer<Sigops> {
             let _guard = ffi::lock();
-            if let Err(error) = ensure_init() {
-                return Answer::Skip(error);
+            ensure_init();
+            if let Some(reason) = unlisted(coins) {
+                return Answer::Skip(reason);
             }
             let coin_list = encode_coins(coins);
             let mut out: nu8diff_verdict = ffi::zeroed();
@@ -405,8 +440,9 @@ mod linked {
 
         fn coins(&self, start: &[Coin], ops: &[CoinOp]) -> Answer<Vec<Vec<SetCoin>>> {
             let _guard = ffi::lock();
-            if let Err(error) = ensure_init() {
-                return Answer::Skip(error);
+            ensure_init();
+            if let Some(reason) = unlisted(start) {
+                return Answer::Skip(reason);
             }
             let coin_list = encode_coins(start);
             let mut out: nu8diff_coins_result = ffi::zeroed();
@@ -472,9 +508,7 @@ mod linked {
     /// Calls bridge entry point `entry` with `input`, and returns the stage and reason.
     pub fn bridge_call(entry: u32, input: &[u8]) -> (i32, String) {
         let _guard = ffi::lock();
-        if let Err(error) = ensure_init() {
-            return (ffi::STAGE_BAD_ARGUMENT, error);
-        }
+        ensure_init();
         let mut out: nu8diff_verdict = ffi::zeroed();
         // SAFETY: valid buffer and result pointers.
         let stage =
@@ -503,7 +537,7 @@ mod linked {
     /// Builds a wallet transaction from fuzz bytes.
     pub fn wallet_build(input: &[u8]) -> Result<WalletBuild, String> {
         let _guard = ffi::lock();
-        ensure_init()?;
+        ensure_init();
         let mut out: ffi::nu8diff_wallet_result = ffi::zeroed();
         // SAFETY: valid buffer and result pointers.
         unsafe { ffi::nu8diff_wallet_build(input.as_ptr(), input.len(), &mut out) };
