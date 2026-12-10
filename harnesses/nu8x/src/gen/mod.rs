@@ -591,6 +591,7 @@ pub fn records(ctx: &Ctx, case: &Case, outcomes: &[Outcome]) -> Vec<Record> {
                     zcashd: None,
                 },
                 set,
+                ops: Vec::new(),
             }
         })
         .collect()
