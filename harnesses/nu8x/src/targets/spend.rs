@@ -541,3 +541,47 @@ pub fn pq_script_input(body: &[u8]) -> Vec<u8> {
     input.extend([0x7a, 0x74, 0, 0, 0]);
     input
 }
+
+/// `nu8x_legacy_script`: a v5, v6 or v7 spend of a P2PKH coin under any hash type byte
+/// (case-74 to case-77), with its signature mutated or not (case-177), in block and
+/// mempool context (nd-16, nd-52, nd-53).
+pub fn legacy_script(data: &[u8]) -> Outcome {
+    let mut r = Reader::new(data);
+    let version = [Version::V5, Version::V6, Version::V7][usize::from(r.small(3))];
+    let nu8 = Env::nu8().nu8_height();
+    let env = if r.u8() >= 232 {
+        Env::nu8().at(nu8 - 1)
+    } else {
+        Env::nu8()
+    };
+    let key = legacy_key(r.small(LEGACY_KEYS));
+    let coin = legacy_coin(outpoint(r.u32(), 0), 100_000_000, &key.p2pkh(), 1, false);
+    let mut spend = Spend::v7(op_true_p2sh()).with_version(version);
+    spend.hash_type = if r.bool() { 0x01 } else { r.u8() };
+    spend.inputs.push((coin.clone(), LegacySigner::P2pkh(key)));
+    let Ok(mut tx) = spend.build() else {
+        return Outcome::default();
+    };
+    if r.small(2) == 1 {
+        let (mut legacy, pq) = unlocks(&tx);
+        if let Some(mutated) = mutate_first_push(&legacy[0], &mut r) {
+            legacy[0] = mutated;
+            set_unlocks(&mut tx, legacy, pq);
+        }
+    }
+    let bytes = tx
+        .zcash_serialize_to_vec()
+        .expect("writing to a vector succeeds");
+    let mut outcome = Outcome::default();
+    for context in [Context::Block, Context::Mempool] {
+        compare(
+            &mut outcome,
+            "legacy script",
+            &env,
+            &bytes,
+            std::slice::from_ref(&coin),
+            context,
+        );
+    }
+    outcome
+}
