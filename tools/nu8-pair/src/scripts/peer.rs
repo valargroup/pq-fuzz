@@ -196,11 +196,11 @@ fn trailing_bytes(ctx: &mut Ctx) -> Result<()> {
         } else {
             BlockVerdict::Reject("not the mode B tip".into())
         };
-        let zakura = crate::modeb::zakura_block_verdict(
-            &ctx.pair
-                .zakura
-                .try_call("submitblock", json!([block["block"]]))?,
-        );
+        let zakura = crate::modeb::zakura_submit(
+            &ctx.pair.zakura,
+            &block["block"],
+            block["hash"].as_str().unwrap_or_default(),
+        )?;
         let mut report = Report::default();
         if zakura.accepted() != zcashd.accepted() {
             report.compare(
@@ -483,28 +483,37 @@ fn coinbase_script(height: u32, len: usize) -> String {
 
 // case-113: v5 and v6 coinbases at H and H + 1 with scripts of 1, 2, 100 and 101 bytes.
 fn pre_v7_coinbase(ctx: &mut Ctx) -> Result<()> {
-    ctx.mine_to(ctx.h() - 1)?;
-    for at in ["H", "H+1"] {
+    let h = ctx.h();
+    ctx.mine_to(h - 1)?;
+    ctx.step(
+        "case-113: from height 128 the BIP 34 height push takes 3 bytes, so the 2-byte row is \
+         3 bytes (the shortest script that carries the height)",
+    );
+    for at in [h, h + 1] {
+        if ctx.tip()? + 1 < at {
+            advance(ctx, "to H")?;
+        }
         for version in [5, 6] {
-            for len in [1usize, 2, 100, 101] {
-                let height = ctx.tip()? + 1;
+            for len in [1usize, 3, 100, 101] {
                 let want = if (2..=100).contains(&len) {
                     "accept"
                 } else {
                     "reject"
                 };
-                craft(
+                let label = format!("v{version} script {len} at H+{}", at - h);
+                let crafted = craft(
                     ctx,
-                    &format!("v{version} script {len} at {at}"),
+                    &label,
                     &Plan::coinbase(
-                        json!({"version": version, "script": coinbase_script(height, len)}),
+                        json!({"version": version, "script": coinbase_script(at, len)}),
                     ),
                     want,
                 )?;
+                // Every row of a height builds on the same parent.
+                if crafted.zakura.accepted() {
+                    ctx.rewind_crafted(crafted.hash())?;
+                }
             }
-        }
-        if at == "H" && ctx.tip()? < ctx.h() {
-            advance(ctx, "to H")?;
         }
     }
     Ok(())
@@ -526,7 +535,10 @@ fn coinbase_sapling(_: &mut Ctx) -> Result<()> {
 // case-118: lock time T by time; blocks with header time T and T + 1.
 fn locktime_by_time(ctx: &mut Ctx) -> Result<()> {
     ctx.mine_to(ctx.h())?;
-    let t = now() - 60;
+    // T is after median-time-past, so both header times pass the time rules and only the
+    // lock time decides.
+    let (min_time, _) = ctx.template_times()?;
+    let t = min_time + 10;
     let txs = ctx.smoke_txs("locktime-pq-nonfinal", Some(t))?;
     craft(
         ctx,
@@ -727,23 +739,17 @@ fn sigop_scope(ctx: &mut Ctx) -> Result<()> {
 // whichever is lower; the step log names which one bound.
 fn clock_skew(ctx: &mut Ctx) -> Result<()> {
     ctx.mine_to(ctx.h() + 1)?;
-    let max = ctx.max_time()?;
-    let wall = now() + 2 * 60 * 60;
+    let (inside, over, bound) = ctx.future_times()?;
     ctx.step(format!(
-        "case-174: maxtime {max}, now + 2 h {wall}: the {} limit binds",
-        if max < wall {
-            "median-time-past"
-        } else {
-            "2-hour"
-        }
+        "case-174: the {bound} limit binds; header times {inside} and {over}"
     ));
-    let over = ctx.craft(&Plan::default().at_time(max + 1))?;
-    let crafted = ctx.send_crafted("time maxtime+1", over)?;
-    expect(ctx, "time maxtime+1", &crafted, "reject");
+    let past = ctx.craft(&Plan::default().at_time(over))?;
+    let crafted = ctx.send_crafted("time past the limit", past)?;
+    expect(ctx, "time past the limit", &crafted, "reject");
     ctx.mode_b()?
         .zcashd
         .call("setmocktime", json!([now() - 60]))?;
-    let block = ctx.craft(&Plan::default().at_time(max))?;
+    let block = ctx.craft(&Plan::default().at_time(inside))?;
     let raw = hex::decode(block["block"].as_str().unwrap_or_default())?;
     let lagging = ctx.mode_b()?.send_block(&raw)?;
     ctx.step(format!(
@@ -756,7 +762,7 @@ fn clock_skew(ctx: &mut Ctx) -> Result<()> {
             .reconsider(block["hash"].as_str().unwrap_or_default())?;
     }
     // The block again, with the clock back.
-    let crafted = ctx.send_crafted("time maxtime again", block)?;
+    let crafted = ctx.send_crafted("time inside the limit, again", block)?;
     if !crafted.zcashd.accepted() {
         bail!("mode B zcashd-compat did not take the block again after its clock returned");
     }
@@ -782,9 +788,22 @@ fn binary_upgrade(ctx: &mut Ctx) -> Result<()> {
     ctx.mine_to(h - 2)?;
     ctx.drop_mode_b();
     let dir = ctx.pair.dir.join("mode-b-upgrade");
+    // The pre-NU8 build refuses an unknown branch ID in `-nuparams`, so it starts without
+    // NU8's entry; the NU8 build gets the full arguments.
+    let nu8 = crate::config::UPGRADES
+        .iter()
+        .find(|upgrade| upgrade.name == "nu8")
+        .map(|upgrade| format!("-nuparams={}:", upgrade.branch_id))
+        .unwrap_or_default();
+    let old_args: Vec<String> = ctx
+        .profile()
+        .zcashd_network_args()
+        .into_iter()
+        .filter(|arg| !arg.starts_with(&nu8))
+        .collect();
     let mut node = crate::modeb::ModeB::start(
         &old,
-        crate::modeb::Network::Regtest(ctx.profile()),
+        crate::modeb::Network::RegtestArgs(old_args),
         Hello::zakura_regtest(),
         &dir,
     )?;
@@ -796,12 +815,22 @@ fn binary_upgrade(ctx: &mut Ctx) -> Result<()> {
     ctx.step(format!(
         "case-180: the pre-NU8 build stopped at {stuck} (H = {h}); expected below H"
     ));
-    node.restart(Some(&new), &[])?;
-    node.reset_link();
-    node.sync(&ctx.pair.zakura)?;
+    node.restart(
+        Some(&new),
+        Some(crate::modeb::Network::Regtest(ctx.profile())),
+        &[],
+    )?;
+    if let Err(error) = node.sync(&ctx.pair.zakura) {
+        // The old build may have marked block H invalid; that mark survives the upgrade.
+        let at_h = ctx.pair.zakura.call("getblockhash", json!([h]))?;
+        ctx.step(format!(
+            "case-180: the NU8 build did not follow ({error:#}); reconsiderblock H"
+        ));
+        node.reconsider(at_h.as_str().unwrap_or_default())?;
+        node.sync(&ctx.pair.zakura)?;
+    }
     ctx.step("case-180: the NU8 build on the old datadir reached zakurad's tip");
-    node.restart(None, &["-reindex"])?;
-    node.reset_link();
+    node.restart(None, None, &["-reindex"])?;
     node.sync(&ctx.pair.zakura)?;
     ctx.step("case-180 (c): -reindex reached zakurad's tip");
     ctx.modeb = Some(node);

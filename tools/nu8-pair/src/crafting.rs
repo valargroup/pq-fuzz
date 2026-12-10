@@ -173,14 +173,49 @@ impl Ctx {
         Ok(serde_json::from_slice(&output.stdout)?)
     }
 
-    /// zakurad's template `maxtime`: the latest header time it accepts for the next block.
-    pub fn max_time(&self) -> Result<u32> {
+    /// zakurad's template `mintime` and `maxtime`: the header times it accepts for the
+    /// next block.
+    pub fn template_times(&self) -> Result<(u32, u32)> {
         let template = self.pair.zakura.call("getblocktemplate", json!([]))?;
-        Ok(u32::try_from(
-            template["maxtime"]
-                .as_u64()
-                .ok_or_else(|| anyhow!("the template has no maxtime"))?,
-        )?)
+        let field = |name: &str| -> Result<u32> {
+            Ok(u32::try_from(
+                template[name]
+                    .as_u64()
+                    .ok_or_else(|| anyhow!("the template has no {name}"))?,
+            )?)
+        };
+        Ok((field("mintime")?, field("maxtime")?))
+    }
+
+    /// Header times around the future limit for the next block: one inside, one past it,
+    /// and which limit binds. When median-time-past + 90 minutes binds, the times are
+    /// `maxtime` and `maxtime + 1`. When now + 2 hours binds, each node reads its own
+    /// clock at a different moment, so the times keep 30 s from the limit.
+    pub fn future_times(&self) -> Result<(u32, u32, &'static str)> {
+        let (_, max) = self.template_times()?;
+        let wall = u32::try_from(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_secs(),
+        )? + 2 * 60 * 60;
+        Ok(if max + 5 < wall {
+            (max, max + 1, "median-time-past")
+        } else {
+            (max - 30, max + 30, "2-hour")
+        })
+    }
+
+    /// Takes an accepted crafted tip back off all three nodes (`invalidateblock`), so the
+    /// next crafted block builds on the same parent.
+    pub fn rewind_crafted(&mut self, hash: &str) -> Result<()> {
+        self.pair.zakura.call("invalidateblock", json!([hash]))?;
+        self.pair.zcashd.call("invalidateblock", json!([hash]))?;
+        if let Some(node) = &self.modeb {
+            node.zcashd.call("invalidateblock", json!([hash]))?;
+        }
+        self.pair.wait_synced(crate::pair::SYNC_TIMEOUT)?;
+        self.step(format!("rewind crafted block {hash}"));
+        self.check_all(&format!("rewind {hash}"))
     }
 
     /// Builds the block of `plan` on zakurad's tip.
@@ -207,12 +242,11 @@ impl Ctx {
             block.to_string(),
         )?;
         let zcashd = self.mode_b()?.send_block(&raw)?;
-        let zakura = modeb::zakura_block_verdict(
-            &self
-                .pair
-                .zakura
-                .try_call("submitblock", json!([block["block"]]))?,
-        );
+        let zakura = modeb::zakura_submit(
+            &self.pair.zakura,
+            &block["block"],
+            block["hash"].as_str().unwrap_or_default(),
+        )?;
         self.step(format!(
             "craft {label} {} at {}: zakura {}, mode B zcashd {} (zakura tx verdicts {})",
             block["hash"].as_str().unwrap_or_default(),
@@ -275,14 +309,20 @@ impl Ctx {
         let report = node.check_link();
         if !has_link {
             if !report.agrees() {
-                // Expected before link-1: zcashd-compat drops a misbehaving local peer.
+                // Expected before link-1: zcashd-compat scores a misbehaving local peer,
+                // and drops it at 100.
                 self.skipped
                     .insert("mode-b link after a rejected block (link-1)".into());
                 let node = self.modeb.as_mut().expect("checked above");
-                node.await_reconnect()?;
-                self.step(format!(
-                    "{step}: mode B dropped the replay peer and reconnected"
-                ));
+                if node.link_dropped() {
+                    node.await_reconnect()?;
+                    self.step(format!(
+                        "{step}: mode B dropped the replay peer and reconnected"
+                    ));
+                } else {
+                    node.reset_link();
+                    self.step(format!("{step}: mode B scored the replay peer: {report}"));
+                }
             }
             return Ok(());
         }

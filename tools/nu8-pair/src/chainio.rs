@@ -5,6 +5,10 @@
 //! them. A replay serves the blocks through the replay peer to a fresh zcashd-compat (with
 //! the chain's network arguments on Regtest, or `-testnet` for case-178), waits for each
 //! exported block hash, and compares each height's values with the export.
+//!
+//! An export starts at genesis and a replay holds it in memory. That fits Regtest chains;
+//! a public Testnet replay from height 4,726,000 (case-178) needs a streamed export or a
+//! snapshot below the first height, which this module does not do yet.
 
 use std::{
     fs::File,
@@ -37,9 +41,10 @@ fn height_values(client: &Client, height: u32, hash: &Value) -> Result<Value> {
         .unwrap_or(Value::Null);
     let root = |pool: &str| {
         let tree = &trees[pool]["commitments"];
+        // Only the root: a node that reports only the serialized tree (`finalState`) is
+        // not compared, since the two encodings differ.
         tree["finalRoot"]
             .as_str()
-            .or_else(|| tree["finalState"].as_str())
             .map_or(Value::Null, |text| json!(text))
     };
     let pools: Value = block["valuePools"]
@@ -170,9 +175,11 @@ pub fn replay(
     let node = ModeB::start(binary, network, Hello::zakura_regtest(), dir)?;
     node.serve_chain(heights.iter().map(|h| h.block.clone()).collect())?;
     let tip = heights.last().map_or(0, |h| h.height);
-    // A node that connected before the chain was served asks again on an announcement.
+    // A node that asked before the chain was served got no headers. An `inv` of the tip
+    // makes zcashd-compat send `getheaders` again; a lone tip header would not connect.
     if let Some(last) = heights.last() {
-        node.peer.announce_headers(&[&last.block])?;
+        node.peer
+            .announce_inv(crate::peer::wire::internal(&last.hash)?)?;
     }
     for exported in heights.iter().skip(compare_from as usize) {
         node.wait_height(exported.height, HEIGHT_TIMEOUT)?;

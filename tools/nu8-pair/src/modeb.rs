@@ -104,17 +104,32 @@ impl BlockVerdict {
     }
 }
 
-/// Classifies zakurad's `submitblock` reply: `null` accepts, `duplicate` means it already
-/// has the block, anything else rejects.
-pub fn zakura_block_verdict(
-    reply: &std::result::Result<Value, crate::rpc::RpcError>,
-) -> BlockVerdict {
-    match reply {
+/// Submits `block` (hex) to zakurad and classifies the reply: `null` accepts, `duplicate`
+/// means it already has the block, anything else rejects. `inconclusive` and
+/// `duplicate-inconclusive` mean verification has not finished, so the verdict is whether
+/// the block reaches zakurad's best chain within [`BLOCK_TIMEOUT`].
+pub fn zakura_submit(zakura: &Client, block: &Value, hash: &str) -> Result<BlockVerdict> {
+    let reply = zakura.try_call("submitblock", json!([block]))?;
+    Ok(match reply {
         Ok(Value::Null) => BlockVerdict::Accept,
         Ok(Value::String(text)) if text == "duplicate" => BlockVerdict::Accept,
+        Ok(Value::String(text)) if text.contains("inconclusive") => {
+            let deadline = Instant::now() + BLOCK_TIMEOUT;
+            loop {
+                if zakura.call("getbestblockhash", json!([]))? == hash {
+                    break BlockVerdict::Accept;
+                }
+                if Instant::now() > deadline {
+                    break BlockVerdict::Reject(format!(
+                        "{text}, and not on the best chain after {BLOCK_TIMEOUT:?}"
+                    ));
+                }
+                sleep(Duration::from_millis(250));
+            }
+        }
         Ok(other) => BlockVerdict::Reject(other.to_string()),
-        Err(error) => BlockVerdict::Reject(error.message.clone()),
-    }
+        Err(error) => BlockVerdict::Reject(error.message),
+    })
 }
 
 /// A running mode B node and its replay peer.
@@ -199,6 +214,8 @@ impl ModeB {
     }
 
     fn launch(&mut self) -> Result<()> {
+        // A restart must wait for the new process's connection, not the dead one's.
+        let before = self.peer.connection_state().0;
         let log = fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -233,7 +250,7 @@ impl ModeB {
             );
             sleep(Duration::from_millis(500));
         }
-        self.peer.wait_handshake(START_TIMEOUT)?;
+        self.peer.wait_reconnect(before, START_TIMEOUT)?;
         self.connections = self.peer.connection_state().0;
         Ok(())
     }
@@ -255,12 +272,20 @@ impl ModeB {
         Ok(())
     }
 
-    /// Restarts the node on the same datadir, with another binary and extra arguments
-    /// (`-reindex`) when given.
-    pub fn restart(&mut self, binary: Option<&Path>, extra: &[&str]) -> Result<()> {
+    /// Restarts the node on the same datadir, with another binary, network arguments
+    /// and extra arguments (`-reindex`) when given.
+    pub fn restart(
+        &mut self,
+        binary: Option<&Path>,
+        network: Option<Network>,
+        extra: &[&str],
+    ) -> Result<()> {
         self.stop()?;
         if let Some(binary) = binary {
             self.binary = binary.to_path_buf();
+        }
+        if let Some(network) = network {
+            self.network = network;
         }
         self.extra = extra.iter().map(|arg| (*arg).to_string()).collect();
         self.launch()
@@ -504,6 +529,12 @@ impl ModeB {
             self.connections = connections;
         }
         report
+    }
+
+    /// Whether the node dropped the replay peer since the last passing link check.
+    pub fn link_dropped(&self) -> bool {
+        let (connections, closed) = self.peer.connection_state();
+        closed.is_some() || connections != self.connections
     }
 
     /// Accepts the current connection count as the baseline, after a deliberate

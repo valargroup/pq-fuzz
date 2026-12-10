@@ -279,13 +279,17 @@ fn run_op(ctx: &mut Ctx, rng: &mut Rng, op: Op) -> Result<()> {
         }
         Op::PeerMutation => peer_mutation(ctx, rng)?,
         Op::Skew => {
-            // A header time at the template's `maxtime` (the lower of now + 2 hours and
-            // median-time-past + 90 minutes) or 1 s past it.
-            let max = ctx.max_time()?;
-            let past = u32::try_from(rng.below(2))?;
+            // A header time just inside or just past the future limit (the lower of
+            // now + 2 hours and median-time-past + 90 minutes).
+            let (inside, over, bound) = ctx.future_times()?;
+            let (label, time) = if rng.below(2) == 0 {
+                ("inside", inside)
+            } else {
+                ("past", over)
+            };
             ctx.craft_block(
-                &format!("walk time maxtime+{past}"),
-                &Plan::default().at_time(max + past),
+                &format!("walk time {label} the {bound} limit"),
+                &Plan::default().at_time(time),
             )?;
         }
     }

@@ -12,7 +12,7 @@ pub mod wire;
 use std::{
     collections::HashMap,
     io::Write,
-    net::{SocketAddr, TcpListener, TcpStream},
+    net::{Shutdown, SocketAddr, TcpListener, TcpStream},
     sync::{Arc, Mutex, MutexGuard},
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -56,6 +56,8 @@ struct ServedTx {
 struct Shared {
     /// The chain the peer serves, genesis first: (hash, block).
     chain: Vec<([u8; 32], Vec<u8>)>,
+    /// The height of each block of `chain`, by hash.
+    index: HashMap<[u8; 32], usize>,
     /// Blocks off the chain (crafted), by hash.
     extra: HashMap<[u8; 32], Vec<u8>>,
     /// Transactions by txid.
@@ -112,8 +114,18 @@ impl ReplayPeer {
                         shared.verack = false;
                         shared.closed = None;
                     }
+                    let closer = stream.try_clone().ok();
                     let reason = serve(stream, hello, &thread_shared, &thread_writer);
-                    thread_shared.lock().expect("peer lock").closed = Some(reason);
+                    // Close both halves, so a node whose message the peer could not handle
+                    // sees the drop and reconnects instead of keeping a half-open link.
+                    if let Some(closer) = closer {
+                        let _ = closer.shutdown(Shutdown::Both);
+                    }
+                    *thread_writer.lock().expect("writer lock") = None;
+                    let mut shared = thread_shared.lock().expect("peer lock");
+                    shared.remote = None;
+                    shared.verack = false;
+                    shared.closed = Some(reason);
                 }
             })?;
         Ok(Self {
@@ -232,7 +244,13 @@ impl ReplayPeer {
             entries.push((wire::block_hash(&block)?, block));
         }
         let mut shared = self.shared();
-        shared.chain.truncate(height as usize);
+        let from = (height as usize).min(shared.chain.len());
+        for (hash, _) in shared.chain.split_off(from) {
+            shared.index.remove(&hash);
+        }
+        for (offset, (hash, _)) in entries.iter().enumerate() {
+            shared.index.insert(*hash, from + offset);
+        }
         shared.chain.extend(entries);
         Ok(())
     }
@@ -344,16 +362,17 @@ fn handle(
                 let shared = shared.lock().expect("peer lock");
                 let fork = locator
                     .iter()
-                    .find_map(|hash| shared.chain.iter().position(|(h, _)| h == hash))
+                    .find_map(|hash| shared.index.get(hash).copied())
                     .unwrap_or(0);
-                shared
-                    .chain
-                    .iter()
-                    .skip(fork + 1)
-                    .take(wire::MAX_HEADERS)
-                    .take_while(|(hash, _)| *hash != stop || stop == [0; 32])
-                    .map(|(_, block)| block.clone())
-                    .collect()
+                // Up to and including the stop hash, as zcashd's `getheaders` handler.
+                let mut out = Vec::new();
+                for (hash, block) in shared.chain.iter().skip(fork + 1).take(wire::MAX_HEADERS) {
+                    out.push(block.clone());
+                    if *hash == stop {
+                        break;
+                    }
+                }
+                out
             };
             let refs: Vec<&[u8]> = blocks.iter().map(Vec::as_slice).collect();
             send("headers", &wire::headers(&refs)?)?;
@@ -366,10 +385,9 @@ fn handle(
                     let shared = shared.lock().expect("peer lock");
                     match item.kind {
                         MSG_BLOCK => shared
-                            .chain
-                            .iter()
-                            .find(|(hash, _)| *hash == item.hash)
-                            .map(|(_, block)| block.clone())
+                            .index
+                            .get(&item.hash)
+                            .map(|height| shared.chain[*height].1.clone())
                             .or_else(|| shared.extra.get(&item.hash).cloned())
                             .map(|block| ("block", block)),
                         MSG_TX | MSG_WTX => shared
