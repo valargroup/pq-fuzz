@@ -380,24 +380,40 @@ impl Ctx {
     /// zcashd-compat returns the transactions of disconnected blocks to its mempool, and
     /// zakurad does not; both behaviours predate NU8. zcashd-compat does not announce them
     /// again to a peer that already knows them, so the runner sends each one that
-    /// zcashd-compat kept to zakurad, as a wallet's rebroadcast would. Oracle `V` compares
-    /// the verdicts.
+    /// zcashd-compat kept to zakurad, parents first, as a wallet's rebroadcast would.
+    /// Oracle `V` compares zakurad's verdict with zcashd-compat's acceptance.
     fn return_dropped(&mut self, dropped: &BTreeSet<String>) -> Result<()> {
         let zakura = mempool::txids(&self.pair.zakura.call("getrawmempool", json!([]))?);
         let zcashd = mempool::txids(&self.pair.zcashd.call("getrawmempool", json!([]))?);
-        let mut returned: Vec<String> = zcashd
+        let mut pending = Vec::new();
+        for txid in zcashd
             .difference(&zakura)
             .filter(|txid| dropped.contains(*txid))
-            .cloned()
-            .collect();
-        // Parents first: a transaction that spends another returned one waits for it.
-        returned.sort_by_cached_key(|txid| self.depends_on_returned(txid, dropped));
-        for txid in returned {
-            let raw = self.pair.zcashd.call("getrawtransaction", json!([txid]))?;
+        {
+            let tx = self
+                .pair
+                .zcashd
+                .call("getrawtransaction", json!([txid, 1]))?;
+            pending.push((
+                txid.clone(),
+                tx["hex"].as_str().unwrap_or_default().to_string(),
+                parents(&tx),
+            ));
+        }
+        while !pending.is_empty() {
+            let waiting: BTreeSet<String> =
+                pending.iter().map(|(txid, _, _)| txid.clone()).collect();
+            // A transaction goes once none of its parents is still waiting; a cycle cannot
+            // occur, so each round sends at least one.
+            let ready = pending
+                .iter()
+                .position(|(_, _, parents)| parents.iter().all(|parent| !waiting.contains(parent)))
+                .unwrap_or(0);
+            let (txid, raw, _) = pending.remove(ready);
             let tx = BuiltTx {
                 label: format!("returned-by-reorg/{txid}"),
                 txid,
-                raw: raw.as_str().unwrap_or_default().to_string(),
+                raw,
                 expect: None,
                 set: None,
             };
@@ -408,27 +424,16 @@ impl Ctx {
                     .try_call("sendrawtransaction", json!([tx.raw]))?,
             );
             self.step(format!("return {} to zakurad: {}", tx.txid, zakura.word()));
+            self.submitted.push(Submitted {
+                tx: tx.clone(),
+                zakura: zakura.clone(),
+                zcashd: Verdict::Accept,
+            });
             let report = verdict::compare(&tx.label, &zakura, &Verdict::Accept);
             let label = tx.label.clone();
             self.require(&label, report, Some(tx))?;
         }
         Ok(())
-    }
-
-    /// Whether `txid` spends an output of another transaction in `dropped`.
-    fn depends_on_returned(&self, txid: &str, dropped: &BTreeSet<String>) -> bool {
-        self.pair
-            .zcashd
-            .call("getrawtransaction", json!([txid, 1]))
-            .ok()
-            .and_then(|tx| tx["vin"].as_array().cloned())
-            .into_iter()
-            .flatten()
-            .any(|input| {
-                input["txid"]
-                    .as_str()
-                    .is_some_and(|parent| dropped.contains(parent))
-            })
     }
 
     // ── Coins ───────────────────────────────────────────────────────────────────
@@ -441,6 +446,14 @@ impl Ctx {
             .try_call("gettxout", json!([txid, index, true]))?
             .unwrap_or(Value::Null)
             .is_null())
+    }
+
+    /// A lower bound on the mature `OP_TRUE` coinbase coins no step has taken: one per
+    /// mature block, less every coin taken. A reorg can only replace taken coins with new
+    /// ones, so the bound holds.
+    pub fn coinbase_left(&self) -> Result<usize> {
+        let mature = self.tip()?.saturating_sub(COINBASE_MATURITY - 1) as usize;
+        Ok(mature.saturating_sub(self.used.len()))
     }
 
     /// Takes `count` mature, unspent `OP_TRUE` coinbase coins, oldest first, that no earlier
@@ -763,4 +776,13 @@ impl Ctx {
     pub fn has(&self, package: Package) -> bool {
         self.packages.has(package)
     }
+}
+
+/// The txids a verbose transaction spends from, through legacy and PQ inputs.
+fn parents(tx: &Value) -> BTreeSet<String> {
+    ["vin", "pqvin"]
+        .iter()
+        .flat_map(|field| tx[*field].as_array().cloned().unwrap_or_default())
+        .filter_map(|input| input["txid"].as_str().map(str::to_string))
+        .collect()
 }
