@@ -9,6 +9,8 @@
 pub mod common;
 #[cfg(feature = "zcashd")]
 pub mod ffi;
+#[cfg(test)]
+mod tests;
 pub mod zakura;
 pub mod zcashd;
 
