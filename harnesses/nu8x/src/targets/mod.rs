@@ -19,8 +19,10 @@
 
 pub mod known;
 mod parse;
+mod rules;
 
 pub use parse::{compare_parse, structured_v7, tx_parse};
+pub use rules::tx_rules;
 
 use crate::party::Outcome;
 
@@ -32,7 +34,7 @@ pub const BRIDGE_ENTRIES: u8 = 25;
 pub type Target = fn(&[u8]) -> Outcome;
 
 /// Every target by name, in `fuzz-plan.md` A.4 order.
-pub const TARGETS: &[(&str, Target)] = &[("nu8x_tx_parse", tx_parse)];
+pub const TARGETS: &[(&str, Target)] = &[("nu8x_tx_parse", tx_parse), ("nu8x_tx_rules", tx_rules)];
 
 /// The target named `name`.
 pub fn find(name: &str) -> Option<Target> {

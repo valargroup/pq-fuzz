@@ -35,6 +35,14 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "nu8x_tx_rules"
+path = "fuzz_targets/nu8x_tx_rules.rs"
+required-features = ["fuzz"]
+test = false
+doc = false
+bench = false
+
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 hex = "0.4"
