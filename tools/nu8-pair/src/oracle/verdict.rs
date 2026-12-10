@@ -45,7 +45,10 @@ pub fn classify(reply: &Result<Value, RpcError>) -> Verdict {
         Ok(_) => Verdict::Accept,
         Err(error) => {
             let message = error.message.to_ascii_lowercase();
-            let held = message.contains("already") && message.contains("mempool");
+            // zakurad also answers "already queued for download" when the other node's
+            // relay reached it first.
+            let held = message.contains("already")
+                && (message.contains("mempool") || message.contains("queued"));
             if held || message.contains("txn-already-known") {
                 Verdict::Accept
             } else {
@@ -81,6 +84,15 @@ mod tests {
         // zakurad, after zcashd-compat relayed the same transaction.
         assert_eq!(
             classify(&err(-25, "transaction is already in the mempool")),
+            Verdict::Accept
+        );
+        // zakurad, while it downloads the same transaction from zcashd-compat's relay
+        // (`zakura-mempool` `MempoolError::AlreadyQueued`).
+        assert_eq!(
+            classify(&err(
+                -25,
+                "transaction dropped because it is already queued for download"
+            )),
             Verdict::Accept
         );
         // zcashd-compat's policy refusal.
