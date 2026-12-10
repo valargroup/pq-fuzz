@@ -7,15 +7,20 @@ use std::{
     time::{Duration, Instant},
 };
 
-use anyhow::{anyhow, ensure, Result};
+use anyhow::{anyhow, bail, ensure, Result};
 use serde_json::{json, Value};
 
 use super::{script, Script, Tool, NU8_CHAIN, NU8_TX};
 use crate::{
-    config::{Axis, Profile, NU7_BRANCH_ID, NU8_BRANCH_ID, OP_TRUE_ADDRESS, UNIFIED_MINER_ADDRESS},
+    config::{
+        self, Axis, Layout, Profile, NU7_BRANCH_ID, NU8_BRANCH_ID, OP_TRUE_ADDRESS,
+        UNIFIED_MINER_ADDRESS,
+    },
     ctx::{Ctx, LEGACY_FEE},
     oracle::{at, zatoshis, Report},
     packages::Package::*,
+    pair,
+    rpc::Client,
     tools,
 };
 
@@ -142,32 +147,36 @@ fn history_and_commitments(ctx: &mut Ctx) -> Result<()> {
 // NU8, and v7.
 fn heights_around_h(ctx: &mut Ctx) -> Result<()> {
     let h = ctx.h();
-    ctx.mine_to(h - 2)?;
-    for _ in 0..3 {
-        let tip = ctx.tip()?;
+    for tip in [h - 2, h - 1, h] {
+        ctx.mine_to(tip)?;
         let coin = ctx.take_coinbase(1)?.remove(0);
         let current = ctx.legacy_spend(&coin)?;
         ctx.submit_all(&[current])?;
-        // v5 and v6 signed with the NU8 branch ID: refused below H.
-        let seed = ctx.next_seed();
-        let coins: Vec<String> = ctx
-            .take_coinbase(4)?
-            .iter()
-            .map(|coin| coin.gen_arg())
-            .collect();
+        // v5 and v6 signed with the NU8 branch ID, each on its own coins: refused at tip
+        // H - 2, accepted from tip H - 1.
         for builder in ["v5-at-nu8", "v6-at-nu8"] {
+            let seed = ctx.next_seed();
+            let coins: Vec<String> = ctx
+                .take_coinbase(4)?
+                .iter()
+                .map(|coin| coin.gen_arg())
+                .collect();
             let path = ctx.pair.dir.join(format!("gen-{builder}-{tip}.jsonl"));
             let generated =
                 tools::generate(&ctx.pair.bins.nu8x_gen, builder, &coins, h, seed, &path)?;
             ctx.gen_records.extend(generated.records);
-            ctx.submit_all(&generated.txs)?;
+            // Block-set transactions are fz-peer's, as in `Ctx::gen`.
+            let txs: Vec<_> = generated
+                .txs
+                .into_iter()
+                .filter(|tx| tx.set.is_none())
+                .collect();
+            ctx.submit_all(&txs)?;
         }
-        if tip + 1 >= h {
-            ctx.smoke("single-valid", None)?;
-        } else {
-            ctx.mine(1)?;
-        }
+        ctx.mine(1)?;
     }
+    // v7 once NU8 is active; v7 at lower tips needs a PQ coin, which only exists from H.
+    ctx.smoke("single-valid", None)?;
     Ok(())
 }
 
@@ -190,8 +199,11 @@ fn undo_pools(ctx: &mut Ctx) -> Result<()> {
     let h = ctx.h();
     ctx.mine_to(h + 3)?;
     ctx.gen("nsm-remove", 4)?;
+    let removal = ctx.tip()?;
     ctx.smoke("single-valid", None)?;
-    ctx.reorg(2)?;
+    // Drop every block from the removal's up: the removal, the funding and the spend.
+    let depth = ctx.tip()? - removal + 1;
+    ctx.reorg(depth)?;
     ctx.mine(1)?;
     Ok(())
 }
@@ -395,13 +407,20 @@ fn configuration_axis(ctx: &mut Ctx) -> Result<()> {
 }
 
 /// Whether zcashd-compat starts with `args` on Regtest: it is still running after a few
-/// seconds, or it exits with an error.
-fn zcashd_accepts(ctx: &Ctx, args: &[String]) -> Result<bool> {
-    let dir = ctx.pair.dir.join(format!("zcashd-probe-{}", args.len()));
+/// seconds, or it exits with an error. The probe runs without an RPC server, so no port
+/// on the host can make it fail.
+fn zcashd_accepts(ctx: &Ctx, args: &[String], name: &str) -> Result<bool> {
+    let dir = ctx.pair.dir.join(format!("zcashd-probe-{name}"));
     std::fs::create_dir_all(&dir)?;
     let mut child = Command::new(&ctx.pair.bins.zcashd)
         .arg(format!("-datadir={}", dir.display()))
-        .args(["-regtest", "-listen=0", "-connect=0", "-printtoconsole"])
+        .args([
+            "-regtest",
+            "-server=0",
+            "-listen=0",
+            "-connect=0",
+            "-printtoconsole",
+        ])
         .args(args)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -418,9 +437,55 @@ fn zcashd_accepts(ctx: &Ctx, args: &[String]) -> Result<bool> {
     Ok(true)
 }
 
-/// Whether zakurad starts with `profile`: it answers RPC, or exits with an error.
-fn zakurad_accepts(ctx: &Ctx, profile: Profile, name: &str) -> bool {
-    crate::pair::Pair::start(&ctx.pair.bins, profile, &ctx.pair.dir.join(name)).is_ok()
+/// Whether zakurad alone starts with `profile`: it answers RPC, or it exits. zakurad runs
+/// without its zcashd-compat supervisor, so the build under test cannot decide the result.
+fn zakurad_accepts(ctx: &Ctx, profile: Profile, name: &str) -> Result<bool> {
+    let dir = ctx.pair.dir.join(format!("zakurad-probe-{name}"));
+    std::fs::create_dir_all(&dir)?;
+    let layout = Layout {
+        zakura_p2p: pair::local(pair::free_port()?),
+        zakura_rpc: pair::local(pair::free_port()?),
+        zcashd_rpc: pair::local(pair::free_port()?),
+    };
+    let toml = config::zakurad_toml(&profile, &layout, &dir, &ctx.pair.bins.zcashd, &[]).replace(
+        "[zcashd_compat]\nenabled = true",
+        "[zcashd_compat]\nenabled = false",
+    );
+    ensure!(
+        toml.contains("enabled = false"),
+        "could not turn off the supervisor"
+    );
+    let config_path = dir.join("zakurad.toml");
+    std::fs::write(&config_path, toml)?;
+    let log = std::fs::File::create(dir.join("zakurad.log"))?;
+    let mut child = Command::new(&ctx.pair.bins.zakurad)
+        .arg("-c")
+        .arg(&config_path)
+        .args(["start", "--unsafe-low-specs"])
+        .stdin(Stdio::null())
+        .stdout(log.try_clone()?)
+        .stderr(log)
+        .spawn()?;
+    let client = Client::new("zakura", &layout.zakura_rpc.to_string(), None);
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let accepted = loop {
+        if child.try_wait()?.is_some() {
+            break false;
+        }
+        if client
+            .try_call("getblockcount", json!([]))
+            .is_ok_and(|reply| reply.is_ok())
+        {
+            break true;
+        }
+        if Instant::now() > deadline {
+            bail!("zakurad neither answered RPC nor exited with NU8 at {name}");
+        }
+        sleep(Duration::from_millis(250));
+    };
+    let _ = child.kill();
+    let _ = child.wait();
+    Ok(accepted)
 }
 
 // case-182: (a) NU7 and NU8 at one height; (b) NU8 at 2 and 10; (c) 2^31 - 1 starts on
@@ -433,8 +498,8 @@ fn configuration_parity(ctx: &mut Ctx) -> Result<()> {
     }
     for (height, expected) in [(i32::MAX as u32, true), (1u32 << 31, false)] {
         let profile = Profile::standard(height);
-        let zcashd = zcashd_accepts(ctx, &profile.zcashd_network_args())?;
-        let zakura = zakurad_accepts(ctx, profile, &format!("start-at-{height}"));
+        let zcashd = zcashd_accepts(ctx, &profile.zcashd_network_args(), &height.to_string())?;
+        let zakura = zakurad_accepts(ctx, profile, &height.to_string())?;
         let mut report = Report::default();
         report.compare(
             "V",
@@ -493,10 +558,10 @@ pub fn scripts() -> Vec<Script> {
         script("case-120", "case-120", "(a) a v5 with expiry H - 1 mined at H - 1, and one offered at tip H - 1; (b) needs a v7 expiry builder", NU8_TX, expiry_at_boundary),
         script("case-128", "case-128", "blocks H - 1, H, H + 1 one at a time (history tree)", NU8_TX, history_and_commitments),
         script("case-129", "case-129", "v7 transactions in blocks H and H + 1 (block commitments)", NU8_TX, history_and_commitments),
-        script("case-132", "case-132", "v5, NU8-signed v5 and v6, and v7 at tips H - 2, H - 1 and H", NU8_TX, heights_around_h),
+        script("case-132", "case-132", "v5 and NU8-signed v5 and v6 at tips H - 2, H - 1 and H, then v7", NU8_TX, heights_around_h),
         script("case-133", "case-133", "a reorg from H - 2 over PQ coins, a removal and the first NU8 blocks", NU8_TX, reorg_across_h),
         script("case-134", "case-134", "undo of a zero-value PQ coin", NU8_TX, zero_value_undo).tools(&[Tool::Crafter]),
-        script("case-135", "case-135", "a two-block reorg at H + 5 over removals, fees and deposits", NU8_TX, undo_pools),
+        script("case-135", "case-135", "a reorg from H + 3 over a removal, fees and PQ deposits", NU8_TX, undo_pools),
         script("case-137", "case-137", "the NU8 build stays connected through H and reconnects after a restart", &[Pools1, Link1], handshake_across_h),
         script("nu8:activation_follows_zakurad", "case-140", "nu7.rs activation_follows_zakurad for NU8", NU8_CHAIN, activation_follows_zakurad),
         script("nu8:fee_burn_and_wallet_transactions", "case-140", "nu7.rs fee_burn_and_wallet_transactions for NU8", NU8_TX, fee_burn),
