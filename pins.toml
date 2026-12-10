@@ -121,6 +121,17 @@ short_rev = "8e37f7d735"
 lockfile_common_rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6"
 targets = [18, 19, 20]
 
+# Stock Zakura main for the NU8 zcashd-compat differential harness (harnesses/nu8x).
+# Bump it with each Zakura move (D-6); the crates above stay at their run1 pins.
+[repos.zakura_nu8x]
+repository = "zakura-core/zakura"
+worktree = "zakura.nu8x-pin"
+ref = "origin/main"
+rev = "b613f680f920c3d5eea331705962a2d79ad4859a"
+short_rev = "b613f680f9"
+lockfile_common_rev = "38ce631413d609bbd5878c7c848d622db301ddf2"
+harness = "harnesses/nu8x"
+
 [repos.wallet_libraries]
 repository = "zakura-core/wallet-libraries"
 worktree = "wallet-libraries.tf-fuzz-pin"

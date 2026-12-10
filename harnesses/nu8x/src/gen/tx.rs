@@ -99,6 +99,12 @@ pub struct Spend<'k> {
     pub hash_type: u8,
     /// Value pool deltas to state instead of the balanced ones (v7 only).
     pub deltas: Option<ValueDeltas>,
+    /// The lock time.
+    pub lock_time: LockTime,
+    /// The sequence number of every legacy and PQ input.
+    pub sequence: u32,
+    /// The expiry height; 0 means none.
+    pub expiry_height: u32,
 }
 
 impl<'k> Spend<'k> {
@@ -115,6 +121,9 @@ impl<'k> Spend<'k> {
             fee: Fee::PerAction(zip317::MARGINAL_FEE as i64),
             hash_type: HashType::ALL.bits() as u8,
             deltas: None,
+            lock_time: LockTime::unlocked(),
+            sequence: u32::MAX,
+            expiry_height: 0,
         }
     }
 
@@ -221,14 +230,14 @@ impl<'k> Spend<'k> {
             .map(|(coin, _)| Input::PrevOut {
                 outpoint: coin.outpoint,
                 unlock_script: Script::new(&[]),
-                sequence: u32::MAX,
+                sequence: self.sequence,
             })
             .collect();
         Ok(match self.version {
             Version::V7 => Transaction::V7 {
                 network_upgrade: NetworkUpgrade::Nu8,
-                lock_time: LockTime::unlocked(),
-                expiry_height: Height(0),
+                lock_time: self.lock_time,
+                expiry_height: Height(self.expiry_height),
                 inputs,
                 outputs,
                 sapling_shielded_data: None,
@@ -250,7 +259,7 @@ impl<'k> Spend<'k> {
                         .iter()
                         .map(|(coin, _)| PqInput {
                             outpoint: coin.outpoint,
-                            sequence: u32::MAX,
+                            sequence: self.sequence,
                             unlock_script: Script::new(&[]),
                         })
                         .collect(),
@@ -264,8 +273,8 @@ impl<'k> Spend<'k> {
             }
             Version::V5 => Transaction::V5 {
                 network_upgrade: NetworkUpgrade::Nu8,
-                lock_time: LockTime::unlocked(),
-                expiry_height: Height(0),
+                lock_time: self.lock_time,
+                expiry_height: Height(self.expiry_height),
                 inputs,
                 outputs,
                 sapling_shielded_data: None,
@@ -273,8 +282,8 @@ impl<'k> Spend<'k> {
             },
             Version::V6 => Transaction::V6 {
                 network_upgrade: NetworkUpgrade::Nu8,
-                lock_time: LockTime::unlocked(),
-                expiry_height: Height(0),
+                lock_time: self.lock_time,
+                expiry_height: Height(self.expiry_height),
                 inputs,
                 outputs,
                 sapling_shielded_data: None,

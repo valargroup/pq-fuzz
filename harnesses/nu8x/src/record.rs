@@ -10,6 +10,8 @@
 //!   file, so a mempool replay must submit that transaction first.
 //! - `set`: the record is one transaction of a block that `fz-peer`'s crafter assembles. The
 //!   set's verdict is the block's: per-transaction verdicts stay in `expect`.
+//! - `ops`: for kind `coins`, the steps applied to the coin set that `coins` starts with.
+//!   `bytes` is then empty, and the verdict is whether every step applies.
 
 use std::io::{BufRead, Write};
 
@@ -25,7 +27,8 @@ pub struct Record {
     pub schema: String,
     /// A unique ID within its file.
     pub id: String,
-    /// `tx`, `block`, `chain`, `wire`, `bridge` or `wallet`. The generator writes `tx`.
+    /// `tx`, `coins`, `block`, `chain`, `wire`, `bridge` or `wallet`. The generator writes
+    /// `tx`; `nu8x_replay --project` writes `tx` and `coins`.
     pub kind: String,
     /// `regtest`, `testnet` or `mainnet`.
     pub network: String,
@@ -52,6 +55,26 @@ pub struct Record {
     /// The block this transaction belongs to, for block-level cases.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub set: Option<BlockSet>,
+    /// The coin set steps of a `coins` record.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ops: Vec<RecordOp>,
+}
+
+/// One step of a `coins` record.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordOp {
+    /// `apply` or `undo`.
+    pub op: String,
+    /// For `apply`, the transaction bytes, hex.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub bytes: String,
+    /// For `apply`, the height of the block that holds the transaction.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub height: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 /// A coin in a record.
@@ -196,6 +219,19 @@ mod tests {
         assert_eq!(parsed[0].coins[0].kind, "legacy");
         assert_eq!(parsed[3].expect.zakura, "accept");
         assert_eq!(parsed[4].expect.zakura, "reject");
+    }
+
+    /// A `coins` record keeps its steps, and a record without `ops` still parses.
+    #[test]
+    fn coins_records_keep_their_steps() {
+        let line = br#"{"schema":"nu8x-repro-v1","id":"x","kind":"coins","network":"regtest","upgrades":{},"height":1,"mtp":0,"bytes":"","coins":[],"context":"block","expect":{"zakura":"accept","zcashd":"accept"},"case":"case-134","source":"x","pins":{"zakura":"z","common":"c"},"ops":[{"op":"apply","bytes":"00","height":10},{"op":"undo"}]}"#;
+        let parsed = parse(&line[..]).expect("a coins record parses");
+        assert_eq!(parsed[0].ops.len(), 2);
+        assert_eq!(parsed[0].ops[0].height, 10);
+        assert_eq!(parsed[0].ops[1].op, "undo");
+        let mut bytes = Vec::new();
+        write(&mut bytes, &parsed).expect("writing to a vector succeeds");
+        assert_eq!(parse(&bytes[..]).expect("it parses again"), parsed);
     }
 
     #[test]

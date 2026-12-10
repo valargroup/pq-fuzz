@@ -8,12 +8,125 @@ description = "NU8 zcashd-compat differential harness: builders, records and tie
 
 [workspace]
 
+# `cargo fuzz` reads this crate as its own fuzz directory: `cargo +nightly-2026-07-15 fuzz
+# run --fuzz-dir . --features fuzz nu8x_tx_parse`.
+[package.metadata]
+cargo-fuzz = true
+
+[features]
+# Links zcashd-compat's `libzcashd_nu8diff.so` from `NU8DIFF_LIB_DIR` (`build.rs`). Without
+# it, the zcashd-compat party skips every check.
+zcashd = []
+# The libFuzzer targets in `fuzz_targets/`.
+fuzz = ["zcashd", "dep:libfuzzer-sys"]
+
 [lib]
 path = "src/lib.rs"
 
 [[bin]]
 name = "nu8x-gen"
 path = "src/bin/nu8x-gen.rs"
+
+[[bin]]
+name = "nu8x_replay"
+path = "src/bin/nu8x_replay.rs"
+required-features = ["zcashd"]
+
+[[bin]]
+name = "nu8x_tx_parse"
+path = "fuzz_targets/nu8x_tx_parse.rs"
+required-features = ["fuzz"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nu8x_tx_rules"
+path = "fuzz_targets/nu8x_tx_rules.rs"
+required-features = ["fuzz"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nu8x_tx_inputs"
+path = "fuzz_targets/nu8x_tx_inputs.rs"
+required-features = ["fuzz"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nu8x_pq_script"
+path = "fuzz_targets/nu8x_pq_script.rs"
+required-features = ["fuzz"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nu8x_legacy_script"
+path = "fuzz_targets/nu8x_legacy_script.rs"
+required-features = ["fuzz"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nu8x_sighash"
+path = "fuzz_targets/nu8x_sighash.rs"
+required-features = ["fuzz"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nu8x_sigops"
+path = "fuzz_targets/nu8x_sigops.rs"
+required-features = ["fuzz"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nu8x_coins"
+path = "fuzz_targets/nu8x_coins.rs"
+required-features = ["fuzz"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nu8x_coinbase"
+path = "fuzz_targets/nu8x_coinbase.rs"
+required-features = ["fuzz"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nu8x_policy"
+path = "fuzz_targets/nu8x_policy.rs"
+required-features = ["fuzz"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nu8x_bridge_abort"
+path = "fuzz_targets/nu8x_bridge_abort.rs"
+required-features = ["fuzz"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nu8x_wallet_build"
+path = "fuzz_targets/nu8x_wallet_build.rs"
+required-features = ["fuzz"]
+test = false
+doc = false
+bench = false
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
@@ -26,6 +139,7 @@ thiserror = "2"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 tokio = { version = "1.44", features = ["rt", "rt-multi-thread", "macros", "sync"] }
 tower = { version = "0.5.3", features = ["util"] }
+libfuzzer-sys = { version = "0.4", optional = true }
 
 # Stock Zakura main (`b613f680f9`, #2975). Move this rev together with the Common rev below.
 zakura-chain = { git = "https://github.com/zakura-core/zakura.git", rev = "b613f680f920c3d5eea331705962a2d79ad4859a" }
@@ -34,6 +148,7 @@ zakura-consensus = { git = "https://github.com/zakura-core/zakura.git", rev = "b
 zakura-node-services = { git = "https://github.com/zakura-core/zakura.git", rev = "b613f680f920c3d5eea331705962a2d79ad4859a" }
 zakura-mempool = { git = "https://github.com/zakura-core/zakura.git", rev = "b613f680f920c3d5eea331705962a2d79ad4859a" }
 zakura-state = { git = "https://github.com/zakura-core/zakura.git", rev = "b613f680f920c3d5eea331705962a2d79ad4859a" }
+zakura-script = { git = "https://github.com/zakura-core/zakura.git", rev = "b613f680f920c3d5eea331705962a2d79ad4859a" }
 
 # Common at the rev Zakura pins (`38ce631413d609bbd5878c7c848d622db301ddf2`), through the patch section below.
 incrementalmerkletree = { version = "0.8.2", features = ["legacy-api"] }

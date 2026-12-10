@@ -14,7 +14,7 @@ pub mod shielded;
 pub mod tx;
 
 mod blocks;
-mod coinbase;
+pub mod coinbase;
 mod fees;
 mod legacy_kinds;
 mod mixed;
@@ -266,7 +266,8 @@ pub enum Context {
 }
 
 impl Context {
-    fn word(self) -> &'static str {
+    /// The record word: `block` or `mempool`.
+    pub fn word(self) -> &'static str {
         match self {
             Context::Block => "block",
             Context::Mempool => "mempool",
@@ -591,12 +592,14 @@ pub fn records(ctx: &Ctx, case: &Case, outcomes: &[Outcome]) -> Vec<Record> {
                     zcashd: None,
                 },
                 set,
+                ops: Vec::new(),
             }
         })
         .collect()
 }
 
-fn record_coin(coin: &Coin) -> RecordCoin {
+/// A coin as a record carries it.
+pub fn record_coin(coin: &Coin) -> RecordCoin {
     let (kind, entry) = match &coin.output {
         CreatedOutput::Legacy(output) => ("legacy", hex::encode(output.lock_script.as_raw_bytes())),
         CreatedOutput::Pq(output) => ("pq", hex::encode(output.lock.lookup_key())),
