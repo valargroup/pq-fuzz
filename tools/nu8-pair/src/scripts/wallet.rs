@@ -260,11 +260,14 @@ fn wallet_view(ctx: &mut Ctx, step: &str) -> Result<()> {
             out["valueZat"].as_i64().or_else(|| zatoshis(&out["value"]))
         } else {
             // `gettxout` returns null for PQ outpoints (case-173); use the address index.
+            // `z_listunspent` names the coin's Unified Address, and zakurad's address index
+            // takes the PQ lookup string of its PQ receiver (case-213).
             let address = coin["address"].as_str().unwrap_or_default();
+            let lookup = pq_receiver(ctx, address)?;
             let utxos = ctx
                 .pair
                 .zakura
-                .call("getaddressutxos", json!([{"addresses": [address]}]))?;
+                .call("getaddressutxos", json!([{"addresses": [lookup]}]))?;
             utxos
                 .as_array()
                 .into_iter()
