@@ -123,8 +123,9 @@ targets = [18, 19, 20]
 
 # Stock Zakura main for the NU8 zcashd-compat differential harness (harnesses/nu8x).
 # Bump it with each Zakura move (D-6); the crates above stay at their run1 pins.
-[repos."zakura.nu8x-pin"]
+[repos.zakura_nu8x]
 repository = "zakura-core/zakura"
+worktree = "zakura.nu8x-pin"
 ref = "origin/main"
 rev = "b613f680f920c3d5eea331705962a2d79ad4859a"
 short_rev = "b613f680f9"
