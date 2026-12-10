@@ -27,6 +27,14 @@ path = "src/lib.rs"
 name = "nu8x-gen"
 path = "src/bin/nu8x-gen.rs"
 
+[[bin]]
+name = "nu8x_tx_parse"
+path = "fuzz_targets/nu8x_tx_parse.rs"
+required-features = ["fuzz"]
+test = false
+doc = false
+bench = false
+
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 hex = "0.4"
