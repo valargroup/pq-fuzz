@@ -157,10 +157,18 @@ fn replay_records(records: &[record::Record]) -> bool {
                 for (party, answer) in &replayed.answers {
                     println!("  {party}: {answer}");
                 }
+                let mut unexplained = 0;
                 for divergence in &replayed.outcome.divergences {
-                    println!("  DIVERGENCE: {divergence}");
+                    // A record names no target, so any target's known divergence applies.
+                    match targets::known::known_any(divergence) {
+                        Some(known) => println!("  KNOWN ({}): {divergence}", known.owner),
+                        None => {
+                            println!("  DIVERGENCE: {divergence}");
+                            unexplained += 1;
+                        }
+                    }
                 }
-                clean &= matches && replayed.outcome.divergences.is_empty();
+                clean &= matches && unexplained == 0;
             }
             Err(error) => {
                 println!("{}: cannot replay: {error}", record.id);
