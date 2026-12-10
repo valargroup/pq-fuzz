@@ -20,7 +20,7 @@ use std::sync::OnceLock;
 
 use sha2::{Digest, Sha256};
 use zakura_chain::{
-    amount::Amount,
+    amount::{Amount, NegativeAllowed},
     block::Height,
     serialization::ZcashSerialize,
     transaction::{self, LockTime, Transaction},
@@ -414,6 +414,7 @@ pub fn tx_inputs(data: &[u8]) -> Outcome {
                 }
                 CreatedOutput::Pq(output) => output.value = Amount::try_from(value).expect("valid"),
             }
+            shift_to_transparent_delta(&mut plan.tx, 1);
         }
         7 if plan.tx.pq_inputs().len() >= 2 => {
             let (legacy, mut pq) = unlocks(&plan.tx);
@@ -605,6 +606,9 @@ pub fn sighash(data: &[u8]) -> Outcome {
     };
     plan.context = Context::Block;
     let mutation = r.small(6);
+    // A changed value also moves the fee into the transparent delta, so that ZIP 248's
+    // deltas still balance and only the signature digest changes (case-83, case-86).
+    let mut moved = 0;
     if let Transaction::V7 {
         lock_time,
         expiry_height,
@@ -623,9 +627,12 @@ pub fn sighash(data: &[u8]) -> Outcome {
             4 if !outputs.is_empty() => {
                 let value = i64::from(outputs[0].value);
                 outputs[0].value = Amount::try_from(value ^ 1).expect("valid");
+                moved = value - (value ^ 1);
             }
             5 => {
-                let value = i64::from(plan.coins[0].value()) ^ 1;
+                let old = i64::from(plan.coins[0].value());
+                let value = old ^ 1;
+                moved = value - old;
                 match &mut plan.coins[0].output {
                     CreatedOutput::Legacy(output) => {
                         output.value = Amount::try_from(value).expect("valid")
@@ -638,6 +645,7 @@ pub fn sighash(data: &[u8]) -> Outcome {
             _ => {}
         }
     }
+    shift_to_transparent_delta(&mut plan.tx, moved);
     let mut outcome = Outcome::default();
     let bytes = plan.bytes();
     compare(
@@ -649,6 +657,20 @@ pub fn sighash(data: &[u8]) -> Outcome {
         Context::Block,
     );
     outcome
+}
+
+/// Moves `value` zatoshis from the fee delta to the transparent delta of a v7 `tx`, after a
+/// change that adds `value` to the spent coins or removes it from the created outputs.
+/// Other versions have no deltas.
+fn shift_to_transparent_delta(tx: &mut Transaction, value: i64) {
+    if let Transaction::V7 { v7_fields, .. } = tx {
+        let deltas = &mut v7_fields.value_deltas;
+        let shift = |amount: Amount<NegativeAllowed>, by: i64| {
+            Amount::try_from(i64::from(amount) + by).expect("a one-zatoshi shift stays valid")
+        };
+        deltas.transparent = shift(deltas.transparent, value);
+        deltas.fee = shift(deltas.fee, -value);
+    }
 }
 
 /// B1: one single-key PQ spend at the first NU8 block, with its coin.
