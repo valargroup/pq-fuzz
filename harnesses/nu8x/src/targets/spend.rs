@@ -650,3 +650,130 @@ pub fn sighash(data: &[u8]) -> Outcome {
     );
     outcome
 }
+
+/// B1: one single-key PQ spend at the first NU8 block, with its coin.
+pub fn b1() -> (Env, Vec<u8>, Coin) {
+    let key = pq_key(0);
+    let body = key.single_body().expect("a body");
+    let coin = pq_coin(outpoint(0x6266, 0), 100_000_000, &body, 1, false);
+    let mut spend = Spend::v7(op_true_p2sh());
+    spend.pq_inputs.push((coin.clone(), PqSigner::Single(key)));
+    let tx = spend.build().expect("B1 builds");
+    let bytes = tx
+        .zcash_serialize_to_vec()
+        .expect("writing to a vector succeeds");
+    (Env::nu8(), bytes, coin)
+}
+
+/// The bits of one Bonsai signature: 7,812 bytes.
+pub const BITFLIP_BITS: usize = 62_496;
+
+/// `sweep:bitflip` (case-66): B1, one single-key PQ spend, with each of the first `limit`
+/// bits of its signature flipped in turn. Zakura must reject every flip, and no party may
+/// accept one (Common's PQ input check counts when it rejects); the unflipped spend must
+/// verify in Zakura. Returns the outcome over all flips.
+pub fn bitflip_sweep(limit: usize, mut progress: impl FnMut(usize)) -> Outcome {
+    let mut outcome = Outcome::default();
+    let (env, bytes, coin) = b1();
+    let tx = crate::party::zakura::decode(&bytes).expect("B1 decodes");
+    let coins = [coin];
+    let base = ZAKURA.verify(&env, &bytes, &coins, Context::Block);
+    outcome.require("B1 verifies in Zakura", base.is_pass(), base.describe());
+    let (legacy, pq) = unlocks(&tx);
+    let items = pushes(&pq[0]).expect("a push-only PQ input");
+    let signature_bits = items[0].len() * 8;
+    for bit in 0..limit.min(signature_bits) {
+        let mut flipped = items.clone();
+        flipped[0][bit / 8] ^= 1 << (bit % 8);
+        let mut tx = tx.clone();
+        set_unlocks(
+            &mut tx,
+            legacy.clone(),
+            vec![flipped.iter().flat_map(|item| push(item)).collect()],
+        );
+        let bytes = tx
+            .zcash_serialize_to_vec()
+            .expect("writing to a vector succeeds");
+        let zakura = ZAKURA.verify(&env, &bytes, &coins, Context::Block);
+        let common = COMMON.verify(&env, &bytes, &coins, Context::Block);
+        let zcashd = ZCASHD.verify(&env, &bytes, &coins, Context::Block);
+        outcome.require(
+            &format!("bit {bit}: Zakura rejects the flipped signature"),
+            matches!(zakura, Answer::Reject(_)),
+            zakura.describe(),
+        );
+        outcome.verdicts(
+            &format!("bit {bit}"),
+            &[("zakura", zakura), ("common", common), ("zcashd", zcashd)],
+        );
+        progress(bit);
+    }
+    outcome
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A plan's push parser reads back what `push` writes, for every length class.
+    #[test]
+    fn pushes_read_back_push() {
+        let items: Vec<Vec<u8>> = [0usize, 1, 75, 76, 255, 256, 7_812]
+            .iter()
+            .map(|&len| vec![0x42; len])
+            .collect();
+        let script: Vec<u8> = items.iter().flat_map(|item| push(item)).collect();
+        let read = pushes(&script).expect("push-only");
+        // `push` writes a one-byte 0x42 as a data push, not an opcode.
+        assert_eq!(read.len(), items.len());
+        assert_eq!(read[6].len(), 7_812);
+    }
+
+    /// A plan from zero bytes is an unmutated v5 spend of one `OP_TRUE` coin at the first
+    /// NU8 block, and a v7 one with a PQ input from a version byte of 2; Zakura accepts
+    /// both. The zero bytes sit on the defaults so that short inputs build valid spends.
+    #[test]
+    fn zero_plans_verify_in_zakura() {
+        let mut v7 = vec![0u8; 64];
+        v7[1] = 2;
+        v7[5] = 1;
+        for data in [vec![0u8; 64], v7] {
+            let mut r = Reader::new(&data);
+            let mutation = r.small(12);
+            assert_eq!(mutation, 0);
+            let plan = plan(
+                &mut r,
+                &Shape {
+                    v7_only: false,
+                    min_pq: 0,
+                    max_pq: 2,
+                    max_legacy: 2,
+                    one_pq_key: false,
+                },
+            )
+            .expect("a plan");
+            let verdict = ZAKURA.verify(&plan.env, &plan.bytes(), &plan.coins, plan.context);
+            assert!(matches!(verdict, Answer::Accept(_)), "{verdict:?}");
+        }
+    }
+
+    /// case-85 (c), PQ half: a hand-signed input with 20 checks verifies in Zakura, and no
+    /// party diverges.
+    #[test]
+    fn twenty_check_input_verifies() {
+        let input = pq_script_threshold_input(20);
+        let (_, env, bytes, coin) = pq_script_spend(&input).expect("the spend builds");
+        let verdict = ZAKURA.verify(&env, &bytes, &[coin], Context::Block);
+        assert!(matches!(verdict, Answer::Accept(_)), "{verdict:?}");
+        let outcome = pq_script(&input);
+        assert!(outcome.divergences.is_empty(), "{:?}", outcome.divergences);
+    }
+
+    /// The unmutated single-key spend, B1, is accepted by Zakura, and a flip of its first
+    /// signature bit is rejected (case-66 sweep, first bit).
+    #[test]
+    fn bitflip_sweep_first_bit() {
+        let outcome = bitflip_sweep(1, |_| {});
+        assert!(outcome.divergences.is_empty(), "{:?}", outcome.divergences);
+    }
+}

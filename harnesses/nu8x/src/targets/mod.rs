@@ -31,7 +31,10 @@ pub use coins::coins;
 pub use parse::{compare_parse, structured_v7, tx_parse};
 pub use policy::{coinbase, policy, sigops};
 pub use rules::tx_rules;
-pub use spend::{legacy_script, pq_script, pq_script_threshold_input, sighash, tx_inputs};
+pub use spend::{
+    b1, bitflip_sweep, legacy_script, pq_script, pq_script_threshold_input, sighash, tx_inputs,
+    BITFLIP_BITS,
+};
 
 use crate::party::Outcome;
 
