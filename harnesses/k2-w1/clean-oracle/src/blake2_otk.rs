@@ -1,4 +1,5 @@
-//! Clean-room oracle for `zpq-blake2-160 0.3.0` (BLAKE2s-256 F + BLAKE2b-512 T/M + WOTS+C)
+//! Clean-room oracle for `zpq-blake2-160` 0.4.0 (BLAKE2s-256 F and H parents (bonsai#46) +
+//! BLAKE2b-512 T/M + WOTS+C)
 //! and Direct OTK Chain-Exposure / Frontier Forgery Oracle (`valargroup/bonsai#42`, `#47`).
 //!
 //! Strictly isolated (`tool-10`): imports ONLY `blake2` and `std` — zero imports from
@@ -32,7 +33,22 @@ pub fn b2_hash_f(pk_seed: &Node, addr: &Addr, val: &Node) -> Node {
     d[..N].try_into().unwrap()
 }
 
-/// Clean-room BLAKE2b-512 `T(pk_seed, addr, nodes)` truncated to `N = 20` bytes.
+/// Clean-room BLAKE2s-256 `H(pk_seed, addr, left, right)` for FORS and XMSS parents (bonsai#46):
+/// the padded seed block, then the address and both children, truncated to `N = 20` bytes.
+pub fn b2_hash_h(pk_seed: &Node, addr: &Addr, left: &Node, right: &Node) -> Node {
+    let mut pad = [0u8; 64];
+    pad[..N].copy_from_slice(pk_seed);
+    let mut h = Blake2s256::new();
+    h.update(pad);
+    h.update(addr);
+    h.update(left);
+    h.update(right);
+    let d = h.finalize();
+    d[..N].try_into().unwrap()
+}
+
+/// Clean-room BLAKE2b-512 `T(pk_seed, addr, nodes)` truncated to `N = 20` bytes. Compresses the
+/// FORS roots and the WOTS chain ends.
 pub fn b2_hash_t(pk_seed: &Node, addr: &Addr, nodes: &[Node]) -> Node {
     let mut pad = [0u8; 128];
     pad[..N].copy_from_slice(pk_seed);
@@ -123,7 +139,7 @@ pub fn b2_fold_path(
             [sib, node]
         };
         index >>= 1;
-        node = b2_hash_t(pk_seed, &addr_fn(h, index), &pair);
+        node = b2_hash_h(pk_seed, &addr_fn(h, index), &pair[0], &pair[1]);
     }
     node
 }

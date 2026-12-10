@@ -86,12 +86,18 @@ pub fn budget(input_bytes: usize) -> pq::CheckBudget {
     pq::CheckBudget::new(input_bytes, NonZeroUsize::new(SIG).unwrap())
 }
 
-/// A `PqOutput` committing to `body`.
+/// A `PqOutput` committing to `body` (personalized BLAKE2b-256 on Common main, #862).
 pub fn pq_output(body: &[u8]) -> PqOutput {
-    PqOutput::new(ParameterSet::Bonsai, sha256(body))
+    PqOutput::new(ParameterSet::Bonsai, commitment(body))
 }
 
-/// Mock signature checker enforcing Bonsai length rules (`40B` pk, `7813B` non-empty sig).
+/// The output commitment to `body`, as Common main computes it.
+pub fn commitment(body: &[u8]) -> [u8; 32] {
+    transparent::pq::output::commitment_to(body)
+}
+
+/// Mock signature checker enforcing Bonsai length rules (`40B` pk, raw `7812B` non-empty sig;
+/// Common main dropped the trailing hash-type byte in #865).
 pub struct MockChecker {
     pub calls: Cell<usize>,
     pub non_empty: Cell<usize>,
@@ -140,7 +146,7 @@ impl pq::SignatureChecker for MockChecker {
             return Ok(false);
         }
         self.non_empty.set(self.non_empty.get() + 1);
-        if signature.len() != SIG + 1 {
+        if signature.len() != SIG {
             return Err(interpreter::Error::PqSignatureSize);
         }
         if self.accept_all_sized {
@@ -176,9 +182,8 @@ impl ModelMock {
     }
 
     pub fn signature(id: u8, filler: u8) -> Vec<u8> {
-        let mut s = vec![filler; SIG + 1];
+        let mut s = vec![filler; SIG];
         s[0] = id;
-        s[SIG] = 0x01;
         s
     }
 }
@@ -207,10 +212,10 @@ impl pq::SignatureChecker for ModelMock {
             return Ok(false);
         }
         *self.non_empty_calls.borrow_mut() += 1;
-        if signature.len() != SIG + 1 {
+        if signature.len() != SIG {
             return Err(interpreter::Error::PqSignatureSize);
         }
-        let body = &signature[..SIG];
+        let body = &signature[..];
         self.verified.borrow_mut().push(Verification {
             signature: body.to_vec(),
             public_key: public_key.to_vec(),
@@ -333,12 +338,12 @@ pub fn decode_compact_args(data: &[u8], max_args: usize) -> (Vec<Vec<u8>>, usize
                 args.push(ModelMock::signature(id, id.wrapping_mul(17)));
             }
             2 => {
-                // 7,813-byte mock signature with fuzzed hash type byte
+                // 7,812-byte mock signature with a fuzzed last byte (was the hash type)
                 let id = (tag >> 3) & 0x07;
                 let ht = data.get(pos).copied().unwrap_or(0x02);
                 pos = (pos + 1).min(data.len());
                 let mut s = ModelMock::signature(id, 0x33);
-                s[SIG] = ht;
+                s[SIG - 1] = ht;
                 args.push(s);
             }
             3 => {

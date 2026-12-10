@@ -43,6 +43,18 @@
 
 #![no_main]
 
+// The Keystone #45 variant (`ks45/`) has one Common (e5c78bf0), so "latest Common" is `wl_*` there.
+#[cfg(feature = "keystone")]
+extern crate wl_address as common_address;
+#[cfg(feature = "keystone")]
+extern crate wl_keys as common_keys;
+#[cfg(feature = "keystone")]
+extern crate wl_primitives as common_primitives;
+#[cfg(feature = "keystone")]
+extern crate wl_protocol as common_protocol;
+#[cfg(feature = "keystone")]
+extern crate wl_transparent as common_transparent;
+
 use core::convert::Infallible;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::OnceLock;
@@ -55,8 +67,23 @@ use pczt::v3::Pczt;
 use rand_chacha::{ChaCha20Rng, rand_core::SeedableRng};
 use sha2::{Sha256, Sha512};
 
-use zakura_pq_keys::{PqScheme as KeysPqScheme, spend_signing_context};
+use zakura_pq_keys::PqScheme as KeysPqScheme;
+
+// Shims for wallet-libraries main and Bonsai rc.2 (2026-12-10 replay port): Common now fixes
+// the spend context (`SIGNING_CONTEXT`) and Bonsai rc.2 takes a FIPS 205 context.
+
+/// The spend context, which Common now fixes for every network.
+fn spend_signing_context(_network: wl_protocol::consensus::NetworkType, _scheme: KeysPqScheme) -> &'static [u8] {
+    wl_transparent::pq::output::SIGNING_CONTEXT
+}
+
+/// Bonsai rc.2 signature of `msg` under the empty context.
+fn b2_sign(sk: &zpq_blake2_160::SigningKey, msg: &[u8]) -> [u8; SIG_BYTES] {
+    sk.sign(msg, b"").expect("empty context")
+}
+#[cfg(feature = "keystone")]
 use zips45_keystone_bonsai_wrap as keystone_bonsai;
+#[cfg(feature = "keystone")]
 use zips45_keystone_signer_wrap as keystone_signer;
 use zips45_ledger_pr28_wrap::{
     self as pr28, ApduHeader as Pr28Header, AppSW as Pr28SW, EXPECTED_CLA as PR28_CLA,
@@ -250,6 +277,9 @@ type Node = [u8; N];
 enum Suite {
     Sha2v020,
     Blake2v030,
+    /// `zpq-blake2-160` 0.4.0-rc.1 (bonsai#28's Ledger app): 0.3.0 with BLAKE2s-256 parents
+    /// (bonsai#46) and one 40-byte secret (bonsai#49).
+    Blake2v040rc1,
 }
 
 #[derive(Clone, Debug)]
@@ -328,7 +358,7 @@ impl CleanOracle {
                     .finalize();
                 d[..N].try_into().unwrap()
             }
-            Suite::Blake2v030 => {
+            Suite::Blake2v030 | Suite::Blake2v040rc1 => {
                 let d = Blake2s256::new()
                     .chain_update(&pad)
                     .chain_update(&addr)
@@ -345,6 +375,18 @@ impl CleanOracle {
         match self.suite {
             Suite::Sha2v020 => {
                 let d = Sha512::new()
+                    .chain_update(&pad)
+                    .chain_update(&addr)
+                    .chain_update(left)
+                    .chain_update(right)
+                    .finalize();
+                d[..N].try_into().unwrap()
+            }
+            Suite::Blake2v040rc1 => {
+                // bonsai#46: BLAKE2s-256 parents, the public seed padded to one 64-byte block.
+                let mut pad = [0u8; 64];
+                pad[..N].copy_from_slice(&self.pk_seed);
+                let d = Blake2s256::new()
                     .chain_update(&pad)
                     .chain_update(&addr)
                     .chain_update(left)
@@ -378,7 +420,7 @@ impl CleanOracle {
                 }
                 st.finalize()[..N].try_into().unwrap()
             }
-            Suite::Blake2v030 => {
+            Suite::Blake2v030 | Suite::Blake2v040rc1 => {
                 let mut st = Blake2b512::new();
                 st.update(&pad);
                 st.update(&addr);
@@ -408,7 +450,7 @@ impl CleanOracle {
                     .finalize()
                     .into()
             }
-            Suite::Blake2v030 => {
+            Suite::Blake2v030 | Suite::Blake2v040rc1 => {
                 let inner = Blake2b512::new()
                     .chain_update(b"ZPQ-B2SB-160/FORS/v1")
                     .chain_update(r)
@@ -451,7 +493,7 @@ impl CleanOracle {
                     .finalize();
                 d[..N].try_into().unwrap()
             }
-            Suite::Blake2v030 => {
+            Suite::Blake2v030 | Suite::Blake2v040rc1 => {
                 let d = Blake2s256::new()
                     .chain_update(b"ZPQ-B2SB-160/WOTS/v1")
                     .chain_update(&self.pk_seed)
@@ -787,15 +829,14 @@ fn frame_zcash_spend_message(
     network: wl_protocol::consensus::NetworkType,
     digest: &[u8; 32],
 ) -> Vec<u8> {
+    // FIPS 205 framing as Bonsai rc.2 applies it inside `sign`: `0 || len(ctx) || ctx || M`.
     let ctx = spend_signing_context(network, KeysPqScheme::Bonsai);
-    let mut msg = Vec::with_capacity(1 + ctx.len() + 32);
+    let mut msg = Vec::with_capacity(2 + ctx.len() + 32);
+    msg.push(0);
     msg.push(u8::try_from(ctx.len()).expect("ctx fits u8"));
     msg.extend_from_slice(ctx);
     msg.extend_from_slice(digest);
-    let expected = match network {
-        wl_protocol::consensus::NetworkType::Main | wl_protocol::consensus::NetworkType::Test => 52,
-        wl_protocol::consensus::NetworkType::Regtest => 55,
-    };
+    let expected = 2 + 6 + 32;
     assert_eq!(msg.len(), expected);
     msg
 }
@@ -809,22 +850,20 @@ struct CachedPr28Key {
     sk_seed: [u8; 20],
     sk_prf: [u8; 20],
     levels: Vec<Vec<[u8; 20]>>,
-    ref_sk: pr28::zpq_sha2_160::SigningKey,
+    ref_sk: pr28::zpq_blake2_160::SigningKey,
 }
 
 fn cached_pr28_key(iter: u32) -> &'static CachedPr28Key {
     static SLOTS: [OnceLock<CachedPr28Key>; 2] = [OnceLock::new(), OnceLock::new()];
     let idx = (iter & 1) as usize;
     SLOTS[idx].get_or_init(|| {
-        let k1 = pr28::fixture::seed(5, idx as u32);
-        let k2 = pr28::fixture::seed(6, idx as u32);
-        let s = pr28::fixture::seed(7, idx as u32);
-        let (sk_seed, sk_prf) = pr28::derive_sha2_regular_secret_needles(&k1, &k2);
-        let ref_sk = pr28::zpq_sha2_160::SigningKey::from_seeds(
-            pr28::zpq_sha2_160::KeyMode::Regular,
-            k1,
-            k2,
-            s,
+        let secret = pr28::fixture::secret(idx as u32);
+        let pk_seed = pr28::fixture::public_seed(idx as u32);
+        let (sk_seed, sk_prf) = pr28::derive_regular_secret_needles(&secret);
+        let ref_sk = pr28::zpq_blake2_160::SigningKey::from_seed(
+            pr28::zpq_blake2_160::KeyMode::Regular,
+            secret,
+            pk_seed,
         );
         pr28::reset_rng(0x2800 + idx as u64);
         let mut signer = Pr28Signer::new();
@@ -873,7 +912,7 @@ fn cached_pr28_key(iter: u32) -> &'static CachedPr28Key {
         assert_eq!(
             pk,
             ref_sk.public_key(),
-            "PR #28 Ledger 0x28 PK differs from reference zpq-sha2-160 SigningKey!"
+            "PR #28 Ledger 0x28 PK differs from reference zpq-blake2-160 SigningKey!"
         );
 
         let (sw_up, raw_upper) = pr28::dispatch_apdu(
@@ -906,7 +945,7 @@ fn cached_pr28_key(iter: u32) -> &'static CachedPr28Key {
                 ) {
                     assert_eq!(ref_sk.sign(&m).as_slice(), s.as_slice());
                     let (canon, _) =
-                        CleanOracle::is_canonical(Suite::Sha2v020, &pk, &m, &s).expect("vector verify");
+                        CleanOracle::is_canonical(Suite::Blake2v040rc1, &pk, &m, &s).expect("vector verify");
                     assert!(canon, "PR #28 vector {name} not canonical");
                 }
             }
@@ -1157,7 +1196,7 @@ fn run_lane0_pr28_ledger(cur: &mut Cursor<'_>) {
     }
 
     let r: Node = sig1[..N].try_into().unwrap();
-    let clean = CleanOracle::new(Suite::Sha2v020, cached.pk[..N].try_into().unwrap());
+    let clean = CleanOracle::new(Suite::Blake2v040rc1, cached.pk[..N].try_into().unwrap());
     let (_, mut index) = clean.message_digest(&r, &cached.pk, &msg);
     assert_eq!(u32::from(top_leaf), index >> 16);
 
@@ -1227,11 +1266,11 @@ fn run_lane0_pr28_ledger(cur: &mut Cursor<'_>) {
         "PR #28 Ledger {}-byte signature diverged from reference zpq-sha2-160!",
         msg.len()
     );
-    assert!(pr28::zpq_sha2_160::verify(&cached.pk, &msg, &sig1));
-    let (is_canon, parsed1) = CleanOracle::is_canonical(Suite::Sha2v020, &cached.pk, &msg, &sig1)
+    assert!(pr28::zpq_blake2_160::verify(&cached.pk, &msg, &sig1));
+    let (is_canon, parsed1) = CleanOracle::is_canonical(Suite::Blake2v040rc1, &cached.pk, &msg, &sig1)
         .expect("PR #28 signature failed clean-room SHA-2 verification");
     assert!(is_canon, "PR #28 Ledger emitted a non-canonical WOTS+C counter!");
-    let verdict1 = oracle.observe_signature(Suite::Sha2v020, &cached.pk, &msg, &sig1, &parsed1, false);
+    let verdict1 = oracle.observe_signature(Suite::Blake2v040rc1, &cached.pk, &msg, &sig1, &parsed1, false);
     assert_eq!(verdict1, OtkExposureVerdict::FirstObservation);
     PR28_SIGS_VERIFIED.fetch_add(1, Ordering::Relaxed);
     if is_zcash_spend {
@@ -1285,10 +1324,10 @@ fn run_lane0_pr28_ledger(cur: &mut Cursor<'_>) {
     }
     pr28_drain_to(&mut signer, &mut oracle, &mut sig2, SIG_BYTES);
     assert_eq!(pr28_send(&mut signer, &mut oracle, 0x21, 0, 0, &[]).0, Pr28SW::Ok);
-    let (is_canon2, parsed2) = CleanOracle::is_canonical(Suite::Sha2v020, &cached.pk, &msg, &sig2)
+    let (is_canon2, parsed2) = CleanOracle::is_canonical(Suite::Blake2v040rc1, &cached.pk, &msg, &sig2)
         .expect("PR #28 cached retry verify");
     assert!(is_canon2);
-    let verdict2 = oracle.observe_signature(Suite::Sha2v020, &cached.pk, &msg, &sig2, &parsed2, false);
+    let verdict2 = oracle.observe_signature(Suite::Blake2v040rc1, &cached.pk, &msg, &sig2, &parsed2, false);
     assert_eq!(verdict2, OtkExposureVerdict::BitIdenticalRetry);
 
     // 7. Mid-piece abort & strict post-abort memory erasure audit on PR #28!
@@ -1357,8 +1396,10 @@ fn run_lane0_pr28_ledger(cur: &mut Cursor<'_>) {
         let honest_entry = lower_cache.get(&(0, tree0)).unwrap();
         let honest_root = honest_entry.levels.last().unwrap()[0];
         let compute_pr28_tag = |root: &Node| -> [u8; 32] {
-            let mut mac = Hmac::<Sha256>::new_from_slice(&cache_secret).unwrap();
-            mac.update(b"ZPQ-SHA2-160/cache-root/v1");
+            // `ledger/src/scheme/cache_tag.rs` on the BLAKE2 port (`cb52acc`).
+            let mut mac =
+                <blake2::Blake2sMac256 as HmacMac>::new_from_slice(&cache_secret).unwrap();
+            mac.update(b"ZPQ-B2SB-160/cache-root/v1");
             mac.update(&cached.pk);
             mac.update(&[0u8]);
             mac.update(&tree0.to_be_bytes());
@@ -1424,7 +1465,7 @@ fn run_lane0_pr28_ledger(cur: &mut Cursor<'_>) {
         let mut grafted_sig = sig1.clone();
         grafted_sig[honest_l1_off..honest_l1_off + WOTS_BYTES].copy_from_slice(grafted_l1_wots);
         let verdict = oracle.observe_signature(
-            Suite::Sha2v020,
+            Suite::Blake2v040rc1,
             &cached.pk,
             &msg,
             &grafted_sig,
@@ -1567,15 +1608,15 @@ fn run_lane0_pr28_ledger(cur: &mut Cursor<'_>) {
     // 7d. Probe `Key::drop` erasure with fuzzed arbitrary `(k1, k2, s)` on `KeySetup::new`
     //     AND probe `Signer` in-place drop mid-piece (`Signer` has no `Drop` impl!).
     if sub_sel % 4 == 2 {
-        let mut k1 = cur.next_array::<20>();
-        let mut k2 = cur.next_array::<20>();
+        let k1 = cur.next_array::<20>();
+        let k2 = cur.next_array::<20>();
         let s = cur.next_array::<20>();
-        // Avoid all-zero needles
-        k1[0] |= 1;
-        k2[0] |= 2;
-        let (want_seed, want_prf) = pr28::derive_sha2_regular_secret_needles(&k1, &k2);
-        let (key, _) = pr28::setup_key_from_seeds(k1, k2, s);
-        let (seed_left, prf_left) = pr28::verify_key_drop_erasure(key, &want_seed, &want_prf);
+        let mut secret = [0u8; 40];
+        secret[..20].copy_from_slice(&k1);
+        secret[20..].copy_from_slice(&k2);
+        let (want_seed, want_prf) = pr28::derive_regular_secret_needles(&secret);
+        let (setup, _) = pr28::setup_key_from_secret(secret, s);
+        let (seed_left, prf_left) = pr28::verify_key_drop_erasure(setup, &want_seed, &want_prf);
         assert!(!seed_left, "PR #28 Key::drop failed to wipe SK.seed!");
         assert!(!prf_left, "PR #28 Key::drop failed to wipe SK.prf!");
         PR28_ERASURE_CHECKS_PASSED.fetch_add(1, Ordering::Relaxed);
@@ -1703,14 +1744,10 @@ struct CachedB2Key {
 fn cached_b2_key() -> &'static CachedB2Key {
     static CELL: OnceLock<CachedB2Key> = OnceLock::new();
     CELL.get_or_init(|| {
-        let k1 = b2_ledger::fixture::seed(5, 0);
-        let k2 = b2_ledger::fixture::seed(6, 0);
-        let s = b2_ledger::fixture::seed(7, 0);
-        let ref_sk = zpq_blake2_160::SigningKey::from_seeds(
+        let ref_sk = zpq_blake2_160::SigningKey::from_seed(
             zpq_blake2_160::KeyMode::Regular,
-            k1,
-            k2,
-            s,
+            b2_ledger::fixture::secret(0),
+            b2_ledger::fixture::public_seed(0),
         );
         b2_ledger::reset_rng(0xB200);
         let mut signer = B2Signer::new();
@@ -1835,8 +1872,8 @@ fn run_lane1_blake2_ledger(cur: &mut Cursor<'_>) {
     };
     let spend_msg = frame_zcash_spend_message(net, &digest);
     if sub_sel % 4 == 0 {
-        let sig = cached.ref_sk.sign(&spend_msg);
-        assert!(zpq_blake2_160::verify(&cached.pk, &spend_msg, &sig));
+        let sig = b2_sign(&cached.ref_sk, &spend_msg);
+        assert!(zpq_blake2_160::verify(&cached.pk, &spend_msg, b"", &sig));
         // Now that bonsai.tf-pin@3b823a81 and common@28a1c5ae5 BOTH use zpq-blake2-160 0.3.0
         // (BLAKE2b parents), verify cross-crate parity with Common's verifier too!
         let common_net = match net {
@@ -1844,10 +1881,8 @@ fn run_lane1_blake2_ledger(cur: &mut Cursor<'_>) {
             wl_protocol::consensus::NetworkType::Test => common_protocol::consensus::NetworkType::Test,
             wl_protocol::consensus::NetworkType::Regtest => common_protocol::consensus::NetworkType::Regtest,
         };
-        let common_ctx = common_transparent::pq::output::signing_context(
-            common_net,
-            common_transparent::pq::ParameterSet::Bonsai,
-        );
+        let _ = common_net;
+        let common_ctx = common_transparent::pq::output::SIGNING_CONTEXT;
         assert!(
             common_transparent::pq::verify(
                 common_transparent::pq::ParameterSet::Bonsai,
@@ -1865,7 +1900,7 @@ fn run_lane1_blake2_ledger(cur: &mut Cursor<'_>) {
         assert!(canon, "BLAKE2 0.3.0 emitted non-canonical counter on {}-byte Zcash spend!", spend_msg.len());
         oracle.observe_signature(Suite::Blake2v030, &cached.pk, &spend_msg, &sig, &parsed, false);
         // Retry must be bit-identical
-        let sig_retry = cached.ref_sk.sign(&spend_msg);
+        let sig_retry = b2_sign(&cached.ref_sk, &spend_msg);
         let (_, parsed_r) =
             CleanOracle::is_canonical(Suite::Blake2v030, &cached.pk, &spend_msg, &sig_retry).unwrap();
         assert_eq!(
@@ -1930,7 +1965,7 @@ fn run_lane1_blake2_ledger(cur: &mut Cursor<'_>) {
     }
     b2_drain_to(&mut signer, &mut oracle, &mut sig, SIG_BYTES);
     assert_eq!(b2_send(&mut signer, &mut oracle, 0x21, 0, 0, &[]).0, B2SW::Ok);
-    assert_eq!(sig.as_slice(), &cached.ref_sk.sign(&msg36)[..]);
+    assert_eq!(sig.as_slice(), &b2_sign(&cached.ref_sk, &msg36)[..]);
     let (canon, parsed) = CleanOracle::is_canonical(Suite::Blake2v030, &cached.pk, &msg36, &sig)
         .expect("bonsai.tf-pin Ledger sig failed clean-room BLAKE2b verify");
     assert!(canon);
@@ -1967,9 +2002,11 @@ fn run_lane1_blake2_ledger(cur: &mut Cursor<'_>) {
 //         Partial-Failure Leakage, Hidden Ironwood Shielding, & OTK Retries
 // ============================================================================
 
+#[cfg(feature = "keystone")]
 const KS_TARGET: wl_protocol::consensus::BlockHeight =
     wl_protocol::consensus::BlockHeight::from_u32(112);
 
+#[cfg(feature = "keystone")]
 fn ks_regtest_network() -> wl_protocol::local_consensus::LocalNetwork {
     let early = Some(wl_protocol::consensus::BlockHeight::from_u32(1));
     let later = Some(wl_protocol::consensus::BlockHeight::from_u32(103));
@@ -1989,6 +2026,7 @@ fn ks_regtest_network() -> wl_protocol::local_consensus::LocalNetwork {
     }
 }
 
+#[cfg(feature = "keystone")]
 struct KeystoneMultiFixture {
     seed: [u8; 32],
     pq_keys: [u32; 2],
@@ -2005,6 +2043,7 @@ struct KeystoneMultiFixture {
     hidden_ironwood_pq_key: u32,
 }
 
+#[cfg(feature = "keystone")]
 fn build_keystone_multi_fixture(distinct_keys: bool) -> KeystoneMultiFixture {
     use wl_primitives::transaction::{
         Authorized, TransactionData, TxVersion,
@@ -2236,6 +2275,7 @@ fn build_keystone_multi_fixture(distinct_keys: bool) -> KeystoneMultiFixture {
     }
 }
 
+#[cfg(feature = "keystone")]
 fn cached_ks_multi_fixture(distinct_keys: bool) -> &'static KeystoneMultiFixture {
     static SAME: OnceLock<KeystoneMultiFixture> = OnceLock::new();
     static DIFF: OnceLock<KeystoneMultiFixture> = OnceLock::new();
@@ -2243,6 +2283,7 @@ fn cached_ks_multi_fixture(distinct_keys: bool) -> &'static KeystoneMultiFixture
     cell.get_or_init(|| build_keystone_multi_fixture(distinct_keys))
 }
 
+#[cfg(feature = "keystone")]
 fn run_lane2_keystone_wire_exposure(cur: &mut Cursor<'_>) {
     LANE2_KS_RUNS.fetch_add(1, Ordering::Relaxed);
     let sub_sel = cur.next_u8();
@@ -2442,7 +2483,7 @@ fn run_lane2_keystone_wire_exposure(cur: &mut Cursor<'_>) {
                     .signature()
                     .expect("signed input must carry 7812B signature");
                 let (is_canon, parsed_otk) = CleanOracle::is_canonical(
-                    Suite::Sha2v020,
+                    Suite::Blake2v040rc1,
                     &fix.pks[inp_idx],
                     &fix.input_spend_msgs[inp_idx],
                     sig,
@@ -2453,7 +2494,7 @@ fn run_lane2_keystone_wire_exposure(cur: &mut Cursor<'_>) {
                     "Keystone emitted a non-canonical WOTS+C counter on input {inp_idx}!"
                 );
                 oracle.observe_signature(
-                    Suite::Sha2v020,
+                    Suite::Blake2v040rc1,
                     &fix.pks[inp_idx],
                     &fix.input_spend_msgs[inp_idx],
                     sig,
@@ -2586,19 +2627,19 @@ fn run_lane3_otk_negative_controls(cur: &mut Cursor<'_>) {
 
     let sig_honest = cached.ref_sk.sign(&msg);
     let (canon_h, parsed_h) =
-        CleanOracle::is_canonical(Suite::Sha2v020, &cached.pk, &msg, &sig_honest)
+        CleanOracle::is_canonical(Suite::Blake2v040rc1, &cached.pk, &msg, &sig_honest)
             .expect("honest sig must verify");
     assert!(canon_h);
 
     let mut oracle = HostTranscriptOracle::new();
     assert_eq!(
-        oracle.observe_signature(Suite::Sha2v020, &cached.pk, &msg, &sig_honest, &parsed_h, false),
+        oracle.observe_signature(Suite::Blake2v040rc1, &cached.pk, &msg, &sig_honest, &parsed_h, false),
         OtkExposureVerdict::FirstObservation
     );
 
     // Control 1 (`bonsai#42` retry rule): identical signature bytes received twice -> ZERO new exposure!
     assert_eq!(
-        oracle.observe_signature(Suite::Sha2v020, &cached.pk, &msg, &sig_honest, &parsed_h, false),
+        oracle.observe_signature(Suite::Blake2v040rc1, &cached.pk, &msg, &sig_honest, &parsed_h, false),
         OtkExposureVerdict::BitIdenticalRetry
     );
 
@@ -2612,7 +2653,7 @@ fn run_lane3_otk_negative_controls(cur: &mut Cursor<'_>) {
         let mut bad_root = parsed_h.signed_roots[layer];
         bad_root[flip_byte] ^= 1u8 << flip_bit;
         let (c_bad, digs_bad) = CleanOracle::next_qualifying_counter(
-            Suite::Sha2v020,
+            Suite::Blake2v040rc1,
             &cached.pk,
             layer,
             tree,
@@ -2628,7 +2669,7 @@ fn run_lane3_otk_negative_controls(cur: &mut Cursor<'_>) {
         let loff = layer_offset(layer);
         fake_sig[loff..loff + 4].copy_from_slice(&c_bad.to_be_bytes());
         let verdict =
-            oracle.observe_signature(Suite::Sha2v020, &cached.pk, &msg, &fake_sig, &grafted_parsed, true);
+            oracle.observe_signature(Suite::Blake2v040rc1, &cached.pk, &msg, &fake_sig, &grafted_parsed, true);
         match verdict {
             OtkExposureVerdict::DistinctCandidateExposure {
                 layer: l,
@@ -2654,9 +2695,9 @@ fn run_lane3_otk_negative_controls(cur: &mut Cursor<'_>) {
         let v = parsed_h.signed_roots[layer];
         let c1 = parsed_h.counters[layer];
         let (c2, digs2) =
-            CleanOracle::next_qualifying_counter(Suite::Sha2v020, &cached.pk, layer, tree, leaf, &v, c1)
+            CleanOracle::next_qualifying_counter(Suite::Blake2v040rc1, &cached.pk, layer, tree, leaf, &v, c1)
                 .expect("second qualifying counter");
-        let clean = CleanOracle::new(Suite::Sha2v020, cached.pk[..N].try_into().unwrap());
+        let clean = CleanOracle::new(Suite::Blake2v040rc1, cached.pk[..N].try_into().unwrap());
         let mut sig_noncanon = sig_honest;
         let loff = layer_offset(layer);
         sig_noncanon[loff..loff + 4].copy_from_slice(&c2.to_be_bytes());
@@ -2670,12 +2711,12 @@ fn run_lane3_otk_negative_controls(cur: &mut Cursor<'_>) {
         }
         // Standard `verify()` ACCEPTS this non-canonical signature!
         assert!(
-            pr28::zpq_sha2_160::verify(&cached.pk, &msg, &sig_noncanon),
+            pr28::zpq_blake2_160::verify(&cached.pk, &msg, &sig_noncanon),
             "non-canonical counter signature should pass permissive verify()"
         );
         // Clean-room `is_canonical()` MUST reject it (`Ok(false)`)!
         let (canon_nc, parsed_nc) =
-            CleanOracle::is_canonical(Suite::Sha2v020, &cached.pk, &msg, &sig_noncanon)
+            CleanOracle::is_canonical(Suite::Blake2v040rc1, &cached.pk, &msg, &sig_noncanon)
                 .expect("clean-room verify should accept non-canonical sig");
         assert!(
             !canon_nc,
@@ -2683,7 +2724,7 @@ fn run_lane3_otk_negative_controls(cur: &mut Cursor<'_>) {
         );
         // Host-Transcript Oracle MUST flag incomparable WOTS chain exposure!
         let verdict = oracle.observe_signature(
-            Suite::Sha2v020,
+            Suite::Blake2v040rc1,
             &cached.pk,
             &msg,
             &sig_noncanon,
@@ -2709,6 +2750,7 @@ fn run_lane3_otk_negative_controls(cur: &mut Cursor<'_>) {
     // Control 4: Cross-firmware 55B Regtest interoperability parity between
     //            PR #28 Ledger (`KeySetup::new` + `Key::start` streaming) and
     //            Keystone `zcash_bonsai::derive_regular_key` on the SAME ZIP-32 derived seeds!
+    #[cfg(feature = "keystone")]
     if sub_sel % 4 == 1 {
         let seed_bytes = cur.next_array::<32>();
         let acct = u32::from(cur.next_u8() % 4);
@@ -2717,7 +2759,7 @@ fn run_lane3_otk_negative_controls(cur: &mut Cursor<'_>) {
         let ks_pk = ks_sk.public_key();
         let ks_sig = ks_sk.sign(&msg);
         let (canon_ks, parsed_ks) =
-            CleanOracle::is_canonical(Suite::Sha2v020, &ks_pk, &msg, &ks_sig)
+            CleanOracle::is_canonical(Suite::Blake2v040rc1, &ks_pk, &msg, &ks_sig)
                 .expect("Keystone 55B Regtest sig failed clean-room verify");
         assert!(canon_ks);
         // Retry on Keystone must be bit-identical
@@ -2725,11 +2767,11 @@ fn run_lane3_otk_negative_controls(cur: &mut Cursor<'_>) {
         assert_eq!(ks_sig, ks_sig2, "Keystone sign() was non-deterministic across retry!");
         let mut ks_oracle = HostTranscriptOracle::new();
         assert_eq!(
-            ks_oracle.observe_signature(Suite::Sha2v020, &ks_pk, &msg, &ks_sig, &parsed_ks, false),
+            ks_oracle.observe_signature(Suite::Blake2v040rc1, &ks_pk, &msg, &ks_sig, &parsed_ks, false),
             OtkExposureVerdict::FirstObservation
         );
         assert_eq!(
-            ks_oracle.observe_signature(Suite::Sha2v020, &ks_pk, &msg, &ks_sig2, &parsed_ks, false),
+            ks_oracle.observe_signature(Suite::Blake2v040rc1, &ks_pk, &msg, &ks_sig2, &parsed_ks, false),
             OtkExposureVerdict::BitIdenticalRetry
         );
         CROSS_FW_PARITY_CHECKS.fetch_add(1, Ordering::Relaxed);
@@ -2750,7 +2792,11 @@ fuzz_target!(|data: &[u8]| {
     match cur.next_u8() % 4 {
         0 => run_lane0_pr28_ledger(&mut cur),
         1 => run_lane1_blake2_ledger(&mut cur),
+        // Keystone #45 builds only in the `ks45/` variant (`--features keystone`).
+        #[cfg(feature = "keystone")]
         2 => run_lane2_keystone_wire_exposure(&mut cur),
+        #[cfg(not(feature = "keystone"))]
+        2 => {}
         _ => run_lane3_otk_negative_controls(&mut cur),
     }
 });

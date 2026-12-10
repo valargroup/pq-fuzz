@@ -10,7 +10,7 @@ pub mod scheme;
 #[path = "../../../../vendor-pins/bonsai.tf-pin/ledger/src/sign.rs"]
 pub mod sign;
 
-use blake2::{Blake2b512, Digest};
+use blake2::{Blake2s256, Digest};
 pub use ledger_device_sdk::reset_rng;
 use sign::{Signer, CHUNK_BYTES, LEAF_PAGE_BYTES};
 pub use zpq_blake2_160;
@@ -177,7 +177,8 @@ fn b2b_t2(
     left: &[u8; 20],
     right: &[u8; 20],
 ) -> [u8; 20] {
-    let mut padded = [0u8; 128];
+    // bonsai#46: BLAKE2s-256 parents over the public seed padded to one 64-byte block.
+    let mut padded = [0u8; 64];
     padded[..20].copy_from_slice(pk_seed);
     let mut addr = [0u8; 22];
     addr[0] = layer;
@@ -185,7 +186,7 @@ fn b2b_t2(
     addr[9] = 2; // Tree
     addr[14..18].copy_from_slice(&h.to_be_bytes());
     addr[18..22].copy_from_slice(&idx.to_be_bytes());
-    let d = Blake2b512::new()
+    let d = Blake2s256::new()
         .chain_update(&padded)
         .chain_update(&addr)
         .chain_update(left)
@@ -242,14 +243,10 @@ pub fn start_with_36b(key: &scheme::Key, msg: &[u8; 36]) -> Option<scheme::Strea
     key.start(msg)
 }
 
-/// Complete a Ledger `KeySetup` from explicit `(K_1, K_2, S)` and return the finished `Key`
-/// plus all 512 streamed top leaves (`device-4` transfer check).
-pub fn setup_key_from_seeds(
-    k1: [u8; 20],
-    k2: [u8; 20],
-    s: [u8; 20],
-) -> (scheme::Key, Vec<u8>) {
-    let mut setup = scheme::KeySetup::new(k1, k2, s);
+/// Complete a Ledger `KeySetup` from an explicit 40-byte secret and public seed (bonsai#49) and
+/// return the finished `Key` plus all 512 streamed top leaves (`device-4` transfer check).
+pub fn setup_key_from_seeds(secret: [u8; 40], pk_seed: [u8; 20]) -> (scheme::Key, Vec<u8>) {
+    let mut setup = scheme::KeySetup::new(secret, pk_seed);
     let mut leaves = Vec::with_capacity(512 * 20);
     let mut page = [0u8; LEAF_PAGE_BYTES];
     loop {

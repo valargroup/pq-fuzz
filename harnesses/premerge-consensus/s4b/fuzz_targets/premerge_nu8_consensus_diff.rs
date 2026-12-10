@@ -42,7 +42,7 @@ use zcash_transparent::{
     pq::{
         ParameterSet,
         bonsai::{KeyMode, SEED_BYTES, SigningKey as BonsaiSigningKey},
-        output::{PqOutput as CommonPqOutput, signing_context},
+        output::{PqOutput as CommonPqOutput, SIGNING_CONTEXT},
         single_key,
     },
     sighash::{SignableInput as TransparentSignableInput, SighashType, TransparentAuthorizingContext},
@@ -199,7 +199,7 @@ fn fixtures() -> &'static CachedFixtures {
         let bonsai_body = single_key::body(ParameterSet::Bonsai, &bonsai_pk)
             .expect("bonsai body")
             .0;
-        let bonsai_commitment: [u8; 32] = Sha256::digest(&bonsai_body).into();
+        let bonsai_commitment: [u8; 32] = zcash_transparent::pq::output::commitment_to(&bonsai_body); // common#862
 
         CachedFixtures {
             base_tx,
@@ -975,14 +975,12 @@ fn run_real_sig_verify_case(c: &mut Cursor<'_>) {
     let c_hashes = V7SignatureHashes::new(&c_resolved, &pq_prevs_c).expect("c_hashes");
     let pq_digest: [u8; 32] = *c_hashes.pq_signature_hash(0).expect("pq digest").as_ref();
 
-    let ctx = signing_context(NetworkType::Regtest, ParameterSet::Bonsai);
+    // Common #865/#871: fixed `ZcashT` context, no trailing hash-type byte.
     let bonsai_sk = BonsaiSigningKey::from_seed(KeyMode::Regular, &fx.bonsai_seed);
     let bonsai_sig = bonsai_sk
-        .sign(&pq_digest, &ctx)
+        .sign(&pq_digest, SIGNING_CONTEXT)
         .expect("bonsai sign");
-    let mut pq_sig_with_ht = bonsai_sig;
-    pq_sig_with_ht.push(0x01); // SIGHASH_ALL
-    let mut pq_script_sig = push_data(&pq_sig_with_ht);
+    let mut pq_script_sig = push_data(&bonsai_sig);
     pq_script_sig.extend_from_slice(&push_data(&fx.bonsai_body));
 
     // Install both scriptSigs into the v7 transaction (txid unchanged!).

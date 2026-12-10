@@ -6,15 +6,29 @@ publish = false
 
 [workspace]
 
+[features]
+default = ["k2w1-candidates"]
+# The K2/W1 candidates, the Keystone and Ledger wraps and the shipping SHA-2 signer (#25-#28,
+# #31). #33 and #37 need none of them: build those with `--no-default-features`.
+k2w1-candidates = [
+    "dep:cand-fs",
+    "dep:cand-cs",
+    "dep:cand-top",
+    "dep:keystone-bonsai-wrap",
+    "dep:k2-w1-ledger-wrap",
+    "dep:zpq-sha2-160",
+]
+bonsai-pr23 = ["cand-blake2-040/bonsai-pr23"]
+
 [dependencies]
-cand-fs = { path = "cand-fs", default-features = false, features = ["sign", "std", "ring-verifier"] }
-cand-cs = { path = "cand-cs", default-features = false, features = ["sign", "std", "ring-verifier"] }
-cand-top = { path = "cand-top", default-features = false, features = ["sign", "std", "ring-verifier"] }
+cand-fs = { path = "cand-fs", default-features = false, features = ["sign", "std", "ring-verifier"], optional = true }
+cand-cs = { path = "cand-cs", default-features = false, features = ["sign", "std", "ring-verifier"], optional = true }
+cand-top = { path = "cand-top", default-features = false, features = ["sign", "std", "ring-verifier"], optional = true }
 cand-blake2-040 = { path = "cand-blake2-040", default-features = false, features = ["sign", "std"] }
 k2-w1-clean-oracle = { path = "clean-oracle" }
-keystone-bonsai-wrap = { path = "keystone-bonsai-wrap" }
-k2-w1-ledger-wrap = { path = "ledger-wrap" }
-zpq-sha2-160 = { version = "0.2.0", default-features = false, features = ["sign", "std"] }
+keystone-bonsai-wrap = { path = "keystone-bonsai-wrap", optional = true }
+k2-w1-ledger-wrap = { path = "ledger-wrap", optional = true }
+zpq-sha2-160 = { version = "0.2.0", default-features = false, features = ["sign", "std"], optional = true }
 libc = "0.2"
 serde_json = "1.0"
 sha2 = { version = "0.10.9", default-features = false }

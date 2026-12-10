@@ -112,8 +112,9 @@ Complete severity-ranked catalog, root causes, and live fix PR tracking live in 
 All harness `Cargo.toml`, `build.rs`, `#[path = ...]`, and `go.mod` references resolve relative to `./vendor-pins/<worktree>`:
 
 ```bash
-# Option A: Fetch exact 40-char commit SHAs from pins.toml into ./vendor-pins/
-python3 scripts/fetch_pinned_repos.py
+# Option A: Fetch exact 40-char commit SHAs into ./vendor-pins/. The harnesses build against
+# the 2026-12-10 main pins. pins.toml keeps the revisions the Dec 6 campaign ran on.
+python3 scripts/fetch_pinned_repos.py --pins-toml pins.main-20261210.toml
 # (pass --ssh to use git@github.com URLs, or --include-deferred to include lightwalletd)
 
 # Option B: Symlink an existing local workspace holding the detached worktrees (instant + SHA-verified)

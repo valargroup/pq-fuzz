@@ -1,5 +1,5 @@
 //! Portable x86_64 host substitute for ARM Thumb `rounds.S` in `bonsai.tf-pin/ledger/src/scheme/fast.rs`
-//! (`3b823a81`, PR #45 restored BLAKE2b parents — `Short::hash` takes fixed `&[u8; 20]`).
+//! (bonsai main: `Short::hash` takes F's 20-byte or H's 40-byte value, BLAKE2s parents since #46).
 //! Computes the exact RFC 7693 BLAKE2s-256 truncated to 20 bytes over `seed || [0; 44] || address || value`.
 use blake2::{
     digest::{consts::U32, core_api::UpdateCore},
@@ -17,7 +17,7 @@ impl Short {
         Self(core)
     }
 
-    pub(super) fn hash(&self, address: &[u8; 22], value: &[u8; 20]) -> [u8; 20] {
+    pub(super) fn hash(&self, address: &[u8; 22], value: &[u8]) -> [u8; 20] {
         let digest = Blake2s256::from_core(self.0.clone())
             .chain_update(address)
             .chain_update(value)

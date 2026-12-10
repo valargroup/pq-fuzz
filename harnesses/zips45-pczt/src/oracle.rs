@@ -77,13 +77,19 @@ pub fn register_atexit(once: &Once, f: extern "C" fn()) {
 // Minimal script push and SHA-256 single-key commitment oracle (transaction-10)
 // =============================================================================
 
-pub fn sha256(data: &[u8]) -> [u8; 32] {
-    let mut h = Sha256::new();
-    h.update(data);
-    h.finalize().into()
+/// Format 0 script commitment on main: BLAKE2b-256 personalized `ZcashIP273Script`
+/// (it was SHA-256 at the campaign's pins).
+pub fn script_commitment(data: &[u8]) -> [u8; 32] {
+    Params::new()
+        .hash_length(32)
+        .personal(b"ZcashIP273Script")
+        .hash(data)
+        .as_bytes()
+        .try_into()
+        .unwrap()
 }
 
-/// Independent single-key commitment: `SHA256(0x28 || pk || 0xba)` for 40-byte Bonsai pk.
+/// Independent single-key body `0x28 || pk || 0xba` for a 40-byte Bonsai pk.
 pub fn independent_single_key_body(pk: &[u8]) -> Vec<u8> {
     let mut body = Vec::with_capacity(pk.len() + 2);
     body.push(pk.len() as u8);
@@ -93,7 +99,7 @@ pub fn independent_single_key_body(pk: &[u8]) -> Vec<u8> {
 }
 
 pub fn independent_single_key_commitment(pk: &[u8]) -> [u8; 32] {
-    sha256(&independent_single_key_body(pk))
+    script_commitment(&independent_single_key_body(pk))
 }
 
 /// Shortest (canonical) Bitcoin/Zcash push of `value`.
@@ -760,6 +766,285 @@ pub fn forge_noncanonical_l0_sha2(
     assert!(
         digits2.iter().zip(l0.digits.iter()).any(|(&d2, &d1)| d2 < d1),
         "non-canonical counter c2 must strictly reveal lower WOTS chain position on at least 1 chain"
+    );
+    (forged, c_min, c2)
+}
+
+// =============================================================================
+// Clean-room ZPQ-BLAKE2-160 0.4.0-rc.2 oracle (2026-12-10 port; no zpq-blake2-160 imports)
+// =============================================================================
+//
+// Same shape as the SHA2 0.2.0 oracle above. Differences in rc.2: F and H are BLAKE2s-256 over
+// `pad64(pk_seed) || address || data`, T is BLAKE2b-512 over `pad128(pk_seed) || ...`, the
+// message is `[0, ctx_len] || ctx || msg` under BLAKE2b personas, digits come from a BLAKE2s
+// persona `ZPQWOTv1`, and SK.seed is a keyed BLAKE2b-512 of `[mode, 0] || BLAKE2b-512(params)`.
+
+const BLAKE2_WOTS_PERSONA: &[u8; 8] = b"ZPQWOTv1";
+
+/// Rebuilds rc.2's parameter block from the published parameters and labels.
+fn blake2_parameter_block() -> Vec<u8> {
+    let ints: [u32; 16] = [20, 18, 10, 0, 3, 8, 7, 8, 7, 16, 9, 3, 53, 232, 1, 4];
+    let labels: [&[u8]; 6] = [
+        b"ZPQMSGv1\0\0\0\0\0\0\0\0",
+        b"ZPQDGSv1\0\0\0\0\0\0\0\0",
+        b"ZPQRNDv1\0\0\0\0\0\0\0\0",
+        b"ZPQWOTv1",
+        b"ZPQPRNv1\0\0\0\0\0\0\0\0",
+        b"BLAKE2s-256",
+    ];
+    let mut out = Vec::new();
+    for i in ints {
+        out.extend_from_slice(&i.to_be_bytes());
+    }
+    for l in labels {
+        out.extend_from_slice(&(l.len() as u32).to_be_bytes());
+        out.extend_from_slice(l);
+    }
+    out
+}
+
+fn blake2_short(pk_seed: &[u8; BONSAI_N], addr: &[u8; 22], parts: &[&[u8]]) -> [u8; BONSAI_N] {
+    let mut pad = [0u8; 64];
+    pad[..BONSAI_N].copy_from_slice(pk_seed);
+    let mut st = blake2s_simd::Params::new().hash_length(32).to_state();
+    st.update(&pad);
+    st.update(addr);
+    for p in parts {
+        st.update(p);
+    }
+    st.finalize().as_bytes()[..BONSAI_N].try_into().unwrap()
+}
+
+fn blake2_t(pk_seed: &[u8; BONSAI_N], addr: &[u8; 22], nodes: &[[u8; BONSAI_N]]) -> [u8; BONSAI_N] {
+    let mut pad = [0u8; 128];
+    pad[..BONSAI_N].copy_from_slice(pk_seed);
+    let mut st = Params::new().hash_length(64).to_state();
+    st.update(&pad);
+    st.update(addr);
+    for n in nodes {
+        st.update(n);
+    }
+    st.finalize().as_bytes()[..BONSAI_N].try_into().unwrap()
+}
+
+fn blake2_message_digest(
+    randomizer: &[u8; BONSAI_N],
+    public_key: &[u8; 40],
+    ctx: &[u8],
+    msg: &[u8],
+) -> ([u32; BONSAI_FORS_TREES], u32) {
+    let inner = Params::new()
+        .hash_length(64)
+        .personal(b"ZPQMSGv1\0\0\0\0\0\0\0\0")
+        .to_state()
+        .update(randomizer)
+        .update(public_key)
+        .update(&[0, u8::try_from(ctx.len()).expect("ctx <= 255")])
+        .update(ctx)
+        .update(msg)
+        .finalize();
+    let d = Params::new()
+        .hash_length(64)
+        .personal(b"ZPQDGSv1\0\0\0\0\0\0\0\0")
+        .to_state()
+        .update(randomizer)
+        .update(&public_key[..BONSAI_N])
+        .update(inner.as_bytes())
+        .finalize();
+    let d = d.as_bytes();
+    let fors_leaves = core::array::from_fn(|t| be_bits(d, t * BONSAI_FORS_HEIGHT, BONSAI_FORS_HEIGHT));
+    let index = be_bits(d, BONSAI_FORS_TREES * BONSAI_FORS_HEIGHT, 32);
+    (fors_leaves, index)
+}
+
+fn blake2_wots_digits(
+    pk_seed: &[u8; BONSAI_N],
+    layer: usize,
+    tree: u32,
+    leaf: u32,
+    signed_node: &[u8; BONSAI_N],
+    counter_be: [u8; 4],
+) -> (bool, [u32; BONSAI_WOTS_CHAINS]) {
+    let addr = sha2_address(layer, tree, 0, leaf, 0, 0);
+    let digest = blake2s_simd::Params::new()
+        .hash_length(32)
+        .personal(BLAKE2_WOTS_PERSONA)
+        .to_state()
+        .update(pk_seed)
+        .update(&addr)
+        .update(signed_node)
+        .update(&counter_be)
+        .finalize();
+    let digest = digest.as_bytes();
+    let clear = be_bits(digest, 0, 1) == 0;
+    let digits = core::array::from_fn(|c| be_bits(digest, 1 + c * 3, 3));
+    (clear, digits)
+}
+
+/// Clean-room extraction of all 3 WOTS+C layers from a 7,812-byte ZPQ-BLAKE2-160 rc.2
+/// signature over `msg` under `ctx`. Returns `None` unless the signature verifies.
+pub fn extract_blake2_wots_layers(
+    public_key: &[u8; 40],
+    ctx: &[u8],
+    msg: &[u8],
+    sig: &[u8],
+) -> Option<[ExtractedWotsLayer; 3]> {
+    if sig.len() != 7812 || ctx.len() > 255 {
+        return None;
+    }
+    let pk_seed: [u8; BONSAI_N] = public_key[..BONSAI_N].try_into().ok()?;
+    let randomizer: [u8; BONSAI_N] = sig[..BONSAI_N].try_into().ok()?;
+    let (fors_leaves, mut index) = blake2_message_digest(&randomizer, public_key, ctx, msg);
+
+    let mut pos = BONSAI_N;
+    let l0_tree = index >> BONSAI_LAYER_HEIGHTS[0];
+    let l0_leaf = index & ((1 << BONSAI_LAYER_HEIGHTS[0]) - 1);
+    let mut fors_roots = [[0u8; BONSAI_N]; BONSAI_FORS_TREES];
+    for t in 0..BONSAI_FORS_TREES {
+        let mut idx = ((t as u32) << BONSAI_FORS_HEIGHT) + fors_leaves[t];
+        let sec: [u8; BONSAI_N] = sig[pos..pos + BONSAI_N].try_into().ok()?;
+        pos += BONSAI_N;
+        let mut node = blake2_short(&pk_seed, &sha2_address(0, l0_tree, 3, l0_leaf, 0, idx), &[&sec]);
+        for h in 1..=(BONSAI_FORS_HEIGHT as u32) {
+            let sib: [u8; BONSAI_N] = sig[pos..pos + BONSAI_N].try_into().ok()?;
+            pos += BONSAI_N;
+            let pair = if idx & 1 == 0 { [node, sib] } else { [sib, node] };
+            idx >>= 1;
+            node = blake2_short(
+                &pk_seed,
+                &sha2_address(0, l0_tree, 3, l0_leaf, h, idx),
+                &[&pair[0], &pair[1]],
+            );
+        }
+        fors_roots[t] = node;
+    }
+    let mut signed = blake2_t(&pk_seed, &sha2_address(0, l0_tree, 4, l0_leaf, 0, 0), &fors_roots);
+
+    let mut out = Vec::with_capacity(3);
+    for (layer, height) in BONSAI_LAYER_HEIGHTS.into_iter().enumerate() {
+        let tree = index >> height;
+        let leaf = index & ((1 << height) - 1);
+        let c_bytes: [u8; 4] = sig[pos..pos + 4].try_into().ok()?;
+        pos += 4;
+        let (clear, digits) = blake2_wots_digits(&pk_seed, layer, tree, leaf, &signed, c_bytes);
+        if !clear || digits.iter().sum::<u32>() != BONSAI_WOTS_DIGIT_SUM {
+            return None;
+        }
+        let mut endpoints = [[0u8; BONSAI_N]; BONSAI_WOTS_CHAINS];
+        for c in 0..BONSAI_WOTS_CHAINS {
+            let mut val: [u8; BONSAI_N] = sig[pos..pos + BONSAI_N].try_into().ok()?;
+            pos += BONSAI_N;
+            for step in digits[c]..BONSAI_WOTS_MAX_DIGIT {
+                val = blake2_short(&pk_seed, &sha2_address(layer, tree, 0, leaf, c as u32, step), &[&val]);
+            }
+            endpoints[c] = val;
+        }
+        let mut node = blake2_t(&pk_seed, &sha2_address(layer, tree, 1, leaf, 0, 0), &endpoints);
+        let mut cur_idx = leaf;
+        for h in 1..=(height as u32) {
+            let sib: [u8; BONSAI_N] = sig[pos..pos + BONSAI_N].try_into().ok()?;
+            pos += BONSAI_N;
+            let pair = if cur_idx & 1 == 0 { [node, sib] } else { [sib, node] };
+            cur_idx >>= 1;
+            node = blake2_short(
+                &pk_seed,
+                &sha2_address(layer, tree, 2, 0, h, cur_idx),
+                &[&pair[0], &pair[1]],
+            );
+        }
+        out.push(ExtractedWotsLayer {
+            layer,
+            tree,
+            leaf,
+            signed_node: signed,
+            counter: u32::from_be_bytes(c_bytes),
+            digits,
+        });
+        signed = node;
+        index = tree;
+    }
+    if signed != public_key[BONSAI_N..] {
+        return None;
+    }
+    out.try_into().ok()
+}
+
+/// Clean-room non-canonical L0 signature for ZPQ-BLAKE2-160 rc.2: takes an honest signature
+/// and its 60-byte key material (`secret40 || pk_seed`), finds the next qualifying L0 counter
+/// `c2 > c_min`, and replaces only L0's counter and 53 chain values. The result verifies for
+/// the same `(pk, ctx, msg)` but is not what the honest signer emits. Returns
+/// `(forged, c_min, c2)`. Panics if the derived chain values disagree with the honest ones.
+pub fn forge_noncanonical_l0_blake2(
+    raw_seed_60: &[u8],
+    mode_byte: u8,
+    public_key: &[u8; 40],
+    ctx: &[u8],
+    msg: &[u8],
+    honest_sig: &[u8],
+) -> (Vec<u8>, u32, u32) {
+    assert_eq!(raw_seed_60.len(), 60);
+    assert_eq!(honest_sig.len(), 7812);
+    let pk_seed: [u8; BONSAI_N] = public_key[..BONSAI_N].try_into().unwrap();
+    assert_eq!(pk_seed.as_slice(), &raw_seed_60[40..60]);
+
+    let layers = extract_blake2_wots_layers(public_key, ctx, msg, honest_sig)
+        .expect("honest_sig must verify in the clean-room oracle");
+    let l0 = &layers[0];
+    let c_min = l0.counter;
+
+    let params_hash = Params::new().hash_length(64).hash(&blake2_parameter_block());
+    let tag = Params::new()
+        .hash_length(64)
+        .key(&raw_seed_60[..40])
+        .to_state()
+        .update(&[mode_byte, 0])
+        .update(params_hash.as_bytes())
+        .finalize();
+    let sk_seed: [u8; BONSAI_N] = tag.as_bytes()[..BONSAI_N].try_into().unwrap();
+    let chain_to = |chain: usize, to: u32| {
+        let mut val = blake2_short(
+            &pk_seed,
+            &sha2_address(0, l0.tree, 5, l0.leaf, chain as u32, 0),
+            &[&sk_seed],
+        );
+        for step in 0..to {
+            val = blake2_short(
+                &pk_seed,
+                &sha2_address(0, l0.tree, 0, l0.leaf, chain as u32, step),
+                &[&val],
+            );
+        }
+        val
+    };
+    // Rederived SK.seed must reproduce the honest L0 chain values.
+    for chain in 0..BONSAI_WOTS_CHAINS {
+        let at = BONSAI_L0_OFFSET + 4 + chain * BONSAI_N;
+        assert_eq!(
+            chain_to(chain, l0.digits[chain]).as_slice(),
+            &honest_sig[at..at + BONSAI_N],
+            "clean-room SK.seed derivation disagrees with the honest signature"
+        );
+    }
+
+    let mut c2 = c_min.checked_add(1).expect("counter space");
+    let digits2 = loop {
+        let (clear, digits) =
+            blake2_wots_digits(&pk_seed, 0, l0.tree, l0.leaf, &l0.signed_node, c2.to_be_bytes());
+        if clear && digits.iter().sum::<u32>() == BONSAI_WOTS_DIGIT_SUM {
+            break digits;
+        }
+        c2 = c2.checked_add(1).expect("counter search");
+    };
+
+    let mut forged = honest_sig.to_vec();
+    forged[BONSAI_L0_OFFSET..BONSAI_L0_OFFSET + 4].copy_from_slice(&c2.to_be_bytes());
+    for chain in 0..BONSAI_WOTS_CHAINS {
+        let at = BONSAI_L0_OFFSET + 4 + chain * BONSAI_N;
+        forged[at..at + BONSAI_N].copy_from_slice(&chain_to(chain, digits2[chain]));
+    }
+    assert!(
+        digits2.iter().zip(l0.digits.iter()).any(|(&d2, &d1)| d2 < d1),
+        "non-canonical counter c2 must reveal a lower chain position on at least one chain"
     );
     (forged, c_min, c2)
 }

@@ -181,7 +181,7 @@ fn check_tx_sighashes(
     );
     WIRE_TXID_MATCHED.inc();
 
-    let hashes = V7SignatureHashes::new(&effects_tx).expect("V7SignatureHashes::new");
+    let hashes = V7SignatureHashes::new(&effects_tx, pq_spent).expect("V7SignatureHashes::new");
 
     let ref_legacy: Vec<RefLegacyCoin<'_>> = legacy_spent
         .iter()
@@ -203,7 +203,7 @@ fn check_tx_sighashes(
     let mut out_hashes = Vec::with_capacity(pq_in.len());
     for (idx, (op, seq, _)) in pq_in.iter().enumerate() {
         let common_h = hashes
-            .pq_signature_hash(idx, pq_spent)
+            .pq_signature_hash(idx)
             .expect("Common pq_signature_hash");
         let ref_h = ref_digest::ref_pq_digest(
             &ref_wire.txid,
@@ -225,7 +225,7 @@ fn check_tx_sighashes(
     }
 
     // Also verify out-of-range index returns Err cleanly.
-    assert!(hashes.pq_signature_hash(pq_in.len(), pq_spent).is_err());
+    assert!(hashes.pq_signature_hash(pq_in.len()).is_err());
 
     Some(out_hashes)
 }

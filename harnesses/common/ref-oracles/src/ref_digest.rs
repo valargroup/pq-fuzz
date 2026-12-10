@@ -78,13 +78,13 @@ fn write_compact_size(out: &mut Vec<u8>, n: u64) {
 /// - `txid` (32 bytes)
 /// - `BLAKE2b-256("ZTxTrAmountsHash", legacy_spent_amounts)` (S.3)
 /// - `BLAKE2b-256("ZTxTrScriptsHash", legacy_spent_scripts)` (S.4)
+/// - `BLAKE2b-256("ZTxPqSpentOutHsh", pq_spent_outputs)` (S.4b, ZIP 248 at zips 12f2f0ef)
 /// - `0x00, 0x00` (`BundleId::TRANSPARENT` = CompactSize(0) || CompactSize(0)) (S.5-S.6)
 /// - `"ZTxPqSigContext_"` (P.1)
-/// - `BLAKE2b-256("ZTxPqSpentOutHsh", pq_spent_outputs)` (P.2)
-/// - `prevout_hash || prevout_n` (P.3)
-/// - `spent_pq_output` (42 bytes: P.4..P.7)
-/// - `sequence` (u32 LE: P.8)
-/// - `pq_input_index` (u16 LE: P.9)
+/// - `prevout_hash || prevout_n` (P.2)
+/// - `spent_pq_output` (42 bytes: P.3..P.6)
+/// - `sequence` (u32 LE: P.7)
+/// - `pq_input_index` (u16 LE: P.8)
 pub fn ref_pq_digest(
     txid: &[u8; 32],
     legacy_spent: &[RefLegacyCoin<'_>],
@@ -115,14 +115,14 @@ pub fn ref_pq_digest(
     m.extend_from_slice(txid);
     m.extend_from_slice(&blake(b"ZTxTrAmountsHash", &amounts));
     m.extend_from_slice(&blake(b"ZTxTrScriptsHash", &scripts));
+    m.extend_from_slice(&blake(b"ZTxPqSpentOutHsh", &pq_spent_bytes)); // S.4b
     m.extend_from_slice(&[0x00, 0x00]); // bundleType 0, bundleVariant 0
     m.extend_from_slice(b"ZTxPqSigContext_"); // P.1
-    m.extend_from_slice(&blake(b"ZTxPqSpentOutHsh", &pq_spent_bytes)); // P.2
-    m.extend_from_slice(prevout_hash); // P.3
+    m.extend_from_slice(prevout_hash); // P.2
     m.extend_from_slice(&prevout_n.to_le_bytes());
-    m.extend_from_slice(&spent_coin.to_wire_bytes()); // P.4..P.7
-    m.extend_from_slice(&sequence.to_le_bytes()); // P.8
-    m.extend_from_slice(&idx_u16.to_le_bytes()); // P.9
+    m.extend_from_slice(&spent_coin.to_wire_bytes()); // P.3..P.6
+    m.extend_from_slice(&sequence.to_le_bytes()); // P.7
+    m.extend_from_slice(&idx_u16.to_le_bytes()); // P.8
 
     Some(blake(b"ZcashSigHash_v7_", &m))
 }

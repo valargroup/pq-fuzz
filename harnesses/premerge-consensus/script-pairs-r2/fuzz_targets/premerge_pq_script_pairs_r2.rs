@@ -23,52 +23,12 @@ use premerge_ref_oracles::{
 };
 use sha2::{Digest, Sha256};
 
-// Lane A: common#830 (aff3fcb0a)
-use zcash_script::{
-    interpreter as zs_interp,
-    pq::{
-        CheckBudget, Error as PqScriptError, MAX_COPY_BYTES, SignatureChecker as PqSigChecker,
-        SpendingInput, eval_script, signature_check_count,
-    },
-    script as zs_script,
-};
-
-// Lane B: common#831 (9241a4c2c) + zakura#2938 (507d69a07d)
-use zakura_chain::{
-    amount::{Amount, NegativeAllowed, NonNegative},
-    block,
-    parameters::{Network, NetworkUpgrade, testnet},
-    serialization::{ZcashDeserialize, ZcashSerialize},
-    transaction::{
-        Hash as ZakuraTxHash, LockTime, Transaction as ZakuraTx,
-        v7::{V7Fields, ValueDeltas},
-    },
-    transparent::{self as zt, PqInput, PqLock, PqOutput},
-};
-use zakura_consensus::transaction::check as zcheck;
-use zcash_primitives::transaction::{
-    Transaction as CommonTx,
-    pq::{
-        PqPairError,
-        pczt::{Input as PcztPqInput, Output as PcztPqOutput, ParseError as PcztParseError},
-    },
-    v7::{PqTxOut, pq_parameters, pq_parameters_at},
-};
-use zcash_protocol::{
-    consensus::{BlockHeight, BranchId, NetworkUpgrade as CommonNu, Parameters as CommonParams},
-    value::Zatoshis,
-};
-
 // Lane C1: common#848 stacked on #833 (f8e84376f, zakura-address 7.0.0-alpha.3)
-use zcash_address_r2::{
+use zcash_address::{
     ZcashAddress as R2ZcashAddress,
     unified::{self as u_r2, Encoding as _},
 };
-use zcash_protocol_r2::consensus::NetworkType as R2NetType;
-
-// Lane C2: common#834 stacked on #816 (69d648d30, zakura-address 7.0.0-alpha.1)
-use zcash_address_uivk::unified::{self as u_uivk, Encoding as _};
-use zcash_protocol_uivk::consensus::NetworkType as UivkNetType;
+use zcash_protocol::consensus::NetworkType as R2NetType;
 
 static TRACE_ENABLED: OnceLock<bool> = OnceLock::new();
 fn trace_on() -> bool {
@@ -214,6 +174,377 @@ fn minimal_push(payload: &[u8]) -> Vec<u8> {
         }
     }
 }
+
+// ============================================================================
+// LANE C: common#848 on #833 (R2 UA/UFVK/BIP350/opaque) + common#834 on #816 (UIVK)
+// ============================================================================
+
+/// Re-encodes a valid R2 Bech32m string with either non-zero trailing padding bits or
+/// an extra 5-bit zero group (valid checksum, invalid BIP 350 padding!).
+fn corrupt_r2_padding(valid_bech32m: &str, extra_zero_group: bool) -> Option<String> {
+    let sep = valid_bech32m.rfind('1')?;
+    let hrp_str = &valid_bech32m[..sep];
+    let data_part = &valid_bech32m[sep + 1..];
+    if data_part.len() < 7 {
+        return None;
+    }
+    let payload_chars = &data_part[..data_part.len() - 6];
+    let mut fes: Vec<Fe32> = payload_chars
+        .bytes()
+        .map(|b| Fe32::from_char(b as char).ok())
+        .collect::<Option<Vec<_>>>()?;
+
+    if extra_zero_group {
+        // Appending an extra 5-bit zero group creates >= 5 trailing padding bits (invalid BIP 350).
+        fes.push(Fe32::Q); // 0
+    } else {
+        // Check how many padding bits exist in the final 5-bit group: `(len * 5) % 8`.
+        let pad_bits = (fes.len() * 5) % 8;
+        if pad_bits == 0 || pad_bits >= 5 {
+            return None;
+        }
+        let last = fes.last_mut()?;
+        let toggled = last.to_u8() ^ 1u8; // flip lowest padding bit to 1
+        *last = Fe32::try_from(toggled).ok()?;
+    }
+
+    let hrp = Hrp::parse(hrp_str).ok()?;
+    // Encode directly from Fe32 with Bech32mZip316 (length <= 4_194_368, standard Bech32m checksum).
+    let encoded: String = fes
+        .into_iter()
+        .with_checksum::<Bech32m>(&hrp)
+        .chars()
+        .collect();
+    Some(encoded)
+}
+
+use bech32::Fe32IterExt;
+
+fn run_lane_c1_r2_ua_and_ufvk(c: &mut Cursor<'_>) {
+    LANE_C1_UA.fetch_add(1, Ordering::Relaxed);
+
+    let rev = if (c.u8() & 1) == 0 {
+        u_r2::Revision::R0
+    } else {
+        u_r2::Revision::R2
+    };
+    let rev_o = match rev {
+        u_r2::Revision::R0 => RevisionOracle::R0,
+        u_r2::Revision::R2 => RevisionOracle::R2,
+    };
+    let net = match c.u8() % 3 {
+        0 => R2NetType::Main,
+        1 => R2NetType::Test,
+        _ => R2NetType::Regtest,
+    };
+
+    // Build 1..=4 address receivers, deliberately mixing typed receivers AND opaque
+    // `Receiver::Unknown` carrying BOTH recognized (0x00..=0x04), metadata (0xc0..=0xff),
+    // and genuinely unknown (0x05..=0xbf, 0x100+) typecodes (#848)!
+    let n_items = usize::from(c.u8() % 4) + 1;
+    let mut items: Vec<u_r2::Uitem<u_r2::Receiver>> = Vec::with_capacity(n_items);
+    let mut oracle_items: Vec<(u32, Vec<u8>)> = Vec::with_capacity(n_items);
+
+    for _ in 0..n_items {
+        let kind = c.u8() % 11;
+        let (rx, tc, bytes) = match kind {
+            0 => {
+                let d = c.bytes::<20>();
+                (u_r2::Receiver::P2pkh(d), 0x00u32, d.to_vec())
+            }
+            1 => {
+                let d = c.bytes::<20>();
+                (u_r2::Receiver::P2sh(d), 0x01u32, d.to_vec())
+            }
+            2 => {
+                let d = c.bytes::<43>();
+                (u_r2::Receiver::Sapling(d), 0x02u32, d.to_vec())
+            }
+            3 => {
+                let d = c.bytes::<43>();
+                (u_r2::Receiver::Orchard(d), 0x03u32, d.to_vec())
+            }
+            4 => {
+                let d = c.bytes::<33>();
+                (
+                    u_r2::Receiver::PqTransparent(u_r2::PqReceiver::from_bytes(d)),
+                    0x04u32,
+                    d.to_vec(),
+                )
+            }
+            5 => {
+                // Unknown valid companion typecode (0x05..=0xbf)
+                let tc = u32::from(5 + (c.u8() % 0xbb));
+                let len = (usize::from(c.u8()) % 48) + 1;
+                let mut d = vec![0u8; len];
+                for b in &mut d {
+                    *b = c.u8();
+                }
+                (u_r2::Receiver::Unknown { typecode: tc, data: d.clone() }, tc, d)
+            }
+            6 => {
+                // Opaque known typecode (0x00..=0x04) with MALFORMED length (#848!)
+                let tc = u32::from(c.u8() % 5);
+                let len = usize::from(c.u8() % 19); // never 20, 33, or 43!
+                let d = vec![0x33; len];
+                (u_r2::Receiver::Unknown { typecode: tc, data: d.clone() }, tc, d)
+            }
+            7 => {
+                // Opaque known typecode (0x00..=0x04) with VALID length (#848!)
+                let tc = u32::from(c.u8() % 5);
+                let len = match tc {
+                    0 | 1 => 20,
+                    2 | 3 => 43,
+                    _ => 33,
+                };
+                let d = vec![0x44; len];
+                (u_r2::Receiver::Unknown { typecode: tc, data: d.clone() }, tc, d)
+            }
+            8 => {
+                // Opaque metadata typecode in Receiver::Unknown (0xc0..=0xff) -> MUST reject (#848!)
+                let tc = u32::from(0xc0u8 + (c.u8() % 0x40));
+                let d = vec![0x55; 4];
+                (u_r2::Receiver::Unknown { typecode: tc, data: d.clone() }, tc, d)
+            }
+            9 => {
+                // Unknown high typecode above metadata (0x100..=0x200)
+                let tc = 0x100 + u32::from(c.u8());
+                let d = vec![0x66; 8];
+                (u_r2::Receiver::Unknown { typecode: tc, data: d.clone() }, tc, d)
+            }
+            _ => {
+                // Duplicate / boundary typecode > MAX_COMPACT_SIZE
+                let tc = 0x0200_0001u32;
+                let d = vec![0x77; 4];
+                (u_r2::Receiver::Unknown { typecode: tc, data: d.clone() }, tc, d)
+            }
+        };
+        items.push(u_r2::Uitem::Data(rx));
+        oracle_items.push((tc, bytes));
+    }
+
+    let oracle_slices: Vec<(u32, &[u8])> = oracle_items
+        .iter()
+        .map(|(tc, b)| (*tc, b.as_slice()))
+        .collect();
+    let expected_ok = expected_address_items_valid(rev_o, &oracle_slices);
+    let res = u_r2::Address::try_from_items(rev, items);
+
+    assert_eq!(
+        res.is_ok(),
+        expected_ok,
+        "common#833/#848 Address::try_from_items mismatch!\n  rev={rev:?} expected_ok={expected_ok} res={res:?}\n  items={oracle_items:?}"
+    );
+
+    if let Ok(addr) = res {
+        let encoded = addr.encode(&net);
+        let (d_net, d_rev, d_addr) = u_r2::Address::decode(&encoded)
+            .expect("Encoded valid Address MUST decode back identically");
+        assert_eq!((d_net, d_rev, d_addr), (net, rev, addr.clone()));
+
+        let upper = encoded.to_uppercase();
+        if rev == u_r2::Revision::R2 {
+            // BIP 350: R2 MUST accept all-uppercase!
+            let (u_net, u_rev, u_addr) = u_r2::Address::decode(&upper)
+                .expect("BIP 350: R2 Address MUST accept all-uppercase!");
+            assert_eq!((u_net, u_rev, u_addr), (net, rev, addr.clone()));
+
+            // Mixed case MUST be rejected!
+            let mut mixed = encoded.clone().into_bytes();
+            mixed[0] = mixed[0].to_ascii_uppercase();
+            if let Ok(mixed_str) = String::from_utf8(mixed) {
+                if mixed_str != encoded && mixed_str != upper {
+                    assert!(
+                        u_r2::Address::decode(&mixed_str).is_err(),
+                        "Mixed-case R2 string MUST be rejected"
+                    );
+                }
+            }
+
+            // BIP 350: non-zero padding bits & extra 5-bit zero group MUST be rejected!
+            for extra in [false, true] {
+                if let Some(bad_pad) = corrupt_r2_padding(&encoded, extra) {
+                    let pad_res = u_r2::Address::decode(&bad_pad);
+                    assert!(
+                        matches!(pad_res, Err(u_r2::ParseError::InvalidEncoding(_))),
+                        "BIP 350 VIOLATION: R2 accepted invalid padding (extra={extra}): {pad_res:?}"
+                    );
+                    LANE_C1_BIP350.fetch_add(1, Ordering::Relaxed);
+                }
+            }
+
+            // Verify ZcashAddress string parse & pq_lookup::parse parity on R2 PQ addresses!
+            let parsed_zaddr: R2ZcashAddress = encoded
+                .parse()
+                .expect("Valid encoded R2 unified address must parse as ZcashAddress");
+            assert_eq!(parsed_zaddr.encode(), encoded);
+            let upper_zaddr: R2ZcashAddress = upper
+                .parse()
+                .expect("Uppercase R2 unified address must parse as ZcashAddress");
+            assert_eq!(upper_zaddr.encode(), encoded);
+            let has_pq = oracle_items.iter().any(|(tc, _)| *tc == 0x04);
+            if has_pq {
+                // pq_lookup::parse accepts single-receiver PQ-only R2 UAs and returns
+                // NotSinglePqReceiver when companion receivers are present; lowercase == uppercase.
+                let lookup_low = u_r2::pq_lookup::parse(&encoded, net);
+                let lookup_up = u_r2::pq_lookup::parse(&upper, net);
+                assert_eq!(lookup_low, lookup_up, "pq_lookup::parse uppercase parity failed");
+                if oracle_items.len() == 1 {
+                    assert!(
+                        lookup_low.is_ok(),
+                        "pq_lookup::parse failed on single-receiver R2 PQ UA: {lookup_low:?}"
+                    );
+                } else {
+                    assert!(
+                        lookup_low.is_err(),
+                        "pq_lookup::parse must reject multi-receiver R2 PQ UA"
+                    );
+                }
+            }
+        } else {
+            // R0 MUST reject all-uppercase!
+            assert!(
+                u_r2::Address::decode(&upper).is_err(),
+                "R0 Address MUST reject all-uppercase!"
+            );
+        }
+    }
+
+    // UFVK 0x04 ban at BOTH R0 and R2 (#833)
+    {
+        LANE_C1_UFVK_BAN.fetch_add(1, Ordering::Relaxed);
+        let pq_len = if (c.u8() & 1) == 0 { 33 } else { 66 };
+        let pq_item = u_r2::Uitem::Data(u_r2::Fvk::Unknown {
+            typecode: 0x04,
+            data: vec![0xaa; pq_len],
+        });
+        let mut fvk_items = vec![pq_item];
+        if (c.u8() & 1) != 0 {
+            fvk_items.push(u_r2::Uitem::Data(u_r2::Fvk::Orchard([0x11; 96])));
+        }
+        let fvk_res = u_r2::Ufvk::try_from_items(rev, fvk_items);
+        if rev == u_r2::Revision::R0 {
+            assert!(
+                matches!(
+                    fvk_res,
+                    Err(u_r2::ParseError::NotDefinedInRevision { .. })
+                        | Err(u_r2::ParseError::PqItemInFullViewingKey)
+                ),
+                "UFVK with 0x04 MUST be rejected at R0, got {fvk_res:?}"
+            );
+        } else {
+            assert!(
+                matches!(fvk_res, Err(u_r2::ParseError::PqItemInFullViewingKey)),
+                "UFVK with 0x04 MUST fail with PqItemInFullViewingKey at R2, got {fvk_res:?}"
+            );
+        }
+    }
+
+    // Opaque known-typecode roundtrip check on Ufvk / Uivk (testing if #848 missed viewing keys!).
+    if (c.u8() & 3) == 0 {
+        let bad_tc = match c.u8() % 5 {
+            0 => 0x00,
+            1 => 0x01,
+            2 => 0x02,
+            3 => 0x03,
+            _ => 0xe0,
+        };
+        let bad_data = vec![0x22; 5]; // invalid length for 0x00..=0x03 and metadata for 0xe0
+        let fvk_items = vec![
+            u_r2::Uitem::Data(u_r2::Fvk::Unknown {
+                typecode: bad_tc,
+                data: bad_data.clone(),
+            }),
+            u_r2::Uitem::Data(u_r2::Fvk::Unknown {
+                typecode: 0x05,
+                data: vec![0x99; 32],
+            }),
+        ];
+        if let Ok(ufvk) = u_r2::Ufvk::try_from_items(u_r2::Revision::R2, fvk_items) {
+            let enc = ufvk.encode(&net);
+            let dec = u_r2::Ufvk::decode(&enc);
+            if dec.is_err() {
+                if defer_known() {
+                    LANE_C1_VK_OPAQUE_DEFER.fetch_add(1, Ordering::Relaxed);
+                } else {
+                    panic!(
+                        "DEFECT-COMMON-848-VK: Ufvk::try_from_items accepted opaque known/metadata \
+                         typecode {bad_tc:#x} with malformed payload ({}B), produced un-decodable \
+                         bech32m string: decode err = {dec:?}",
+                        bad_data.len()
+                    );
+                }
+            }
+        }
+    }
+}
+
+fuzz_target!(|data: &[u8]| {
+    ensure_stats();
+    EXECS.fetch_add(1, Ordering::Relaxed);
+    if data.is_empty() {
+        return;
+    }
+    let lane = data[0] % 4;
+    if trace_on() {
+        eprintln!("[script_pairs_r2] lane={lane} len={}", data.len());
+    }
+    let mut c = Cursor::new(&data[1..]);
+    match lane {
+        2 => run_lane_c1_r2_ua_and_ufvk(&mut c),
+        // Lanes A, B and C2 are retired on main; see `retired_lanes`.
+        _ => {}
+    }
+});
+
+
+// Lanes A (closed PQ script body, common#830), B (height-gated raw PQ pairs,
+// common#831 + zakura#2938) and C2 (UIVK PqReceivers, common#834 on #816) fuzz pre-merge
+// APIs that main replaced (PQ copy-opcode rules #855-#859, typed PqLock parameters, the
+// #878 UIVK item rules). Their oracles would need a rewrite, so they are compiled out for
+// the 2026-12-10 replay on main; only Lane C1 (R2 UA/UFVK, FF-COMMON-07) runs.
+#[cfg(any())]
+mod retired_lanes {
+use super::*;
+// Lane A: common#830 (aff3fcb0a)
+use zcash_script::{
+    interpreter as zs_interp,
+    pq::{
+        CheckBudget, Error as PqScriptError, MAX_COPY_BYTES, SignatureChecker as PqSigChecker,
+        SpendingInput, eval_script, signature_check_count,
+    },
+    script as zs_script,
+};
+
+// Lane B: common#831 (9241a4c2c) + zakura#2938 (507d69a07d)
+use zakura_chain::{
+    amount::{Amount, NegativeAllowed, NonNegative},
+    block,
+    parameters::{Network, NetworkUpgrade, testnet},
+    serialization::{ZcashDeserialize, ZcashSerialize},
+    transaction::{
+        Hash as ZakuraTxHash, LockTime, Transaction as ZakuraTx,
+        v7::{V7Fields, ValueDeltas},
+    },
+    transparent::{self as zt, PqInput, PqLock, PqOutput},
+};
+use zakura_consensus::transaction::check as zcheck;
+use zcash_primitives::transaction::{
+    Transaction as CommonTx,
+    pq::{
+        PqPairError,
+        pczt::{Input as PcztPqInput, Output as PcztPqOutput, ParseError as PcztParseError},
+    },
+    v7::{PqTxOut, pq_parameters, pq_parameters_at},
+};
+use zcash_protocol::{
+    consensus::{BlockHeight, BranchId, NetworkUpgrade as CommonNu, Parameters as CommonParams},
+    value::Zatoshis,
+};
+
+// Lane C2: common#834 stacked on #816 (69d648d30, zakura-address 7.0.0-alpha.1)
+use zcash_address::unified::{self as u_uivk, Encoding as _};
+use zcash_protocol::consensus::NetworkType as UivkNetType;
 
 // ============================================================================
 // LANE A: common#830 (closed PQ script body language + 520B OP_DUP cap)
@@ -943,310 +1274,6 @@ fn run_lane_b_raw_pairs(c: &mut Cursor<'_>) {
     }
 }
 
-// ============================================================================
-// LANE C: common#848 on #833 (R2 UA/UFVK/BIP350/opaque) + common#834 on #816 (UIVK)
-// ============================================================================
-
-/// Re-encodes a valid R2 Bech32m string with either non-zero trailing padding bits or
-/// an extra 5-bit zero group (valid checksum, invalid BIP 350 padding!).
-fn corrupt_r2_padding(valid_bech32m: &str, extra_zero_group: bool) -> Option<String> {
-    let sep = valid_bech32m.rfind('1')?;
-    let hrp_str = &valid_bech32m[..sep];
-    let data_part = &valid_bech32m[sep + 1..];
-    if data_part.len() < 7 {
-        return None;
-    }
-    let payload_chars = &data_part[..data_part.len() - 6];
-    let mut fes: Vec<Fe32> = payload_chars
-        .bytes()
-        .map(|b| Fe32::from_char(b as char).ok())
-        .collect::<Option<Vec<_>>>()?;
-
-    if extra_zero_group {
-        // Appending an extra 5-bit zero group creates >= 5 trailing padding bits (invalid BIP 350).
-        fes.push(Fe32::Q); // 0
-    } else {
-        // Check how many padding bits exist in the final 5-bit group: `(len * 5) % 8`.
-        let pad_bits = (fes.len() * 5) % 8;
-        if pad_bits == 0 || pad_bits >= 5 {
-            return None;
-        }
-        let last = fes.last_mut()?;
-        let toggled = last.to_u8() ^ 1u8; // flip lowest padding bit to 1
-        *last = Fe32::try_from(toggled).ok()?;
-    }
-
-    let hrp = Hrp::parse(hrp_str).ok()?;
-    // Encode directly from Fe32 with Bech32mZip316 (length <= 4_194_368, standard Bech32m checksum).
-    let encoded: String = fes
-        .into_iter()
-        .with_checksum::<Bech32m>(&hrp)
-        .chars()
-        .collect();
-    Some(encoded)
-}
-
-use bech32::Fe32IterExt;
-
-fn run_lane_c1_r2_ua_and_ufvk(c: &mut Cursor<'_>) {
-    LANE_C1_UA.fetch_add(1, Ordering::Relaxed);
-
-    let rev = if (c.u8() & 1) == 0 {
-        u_r2::Revision::R0
-    } else {
-        u_r2::Revision::R2
-    };
-    let rev_o = match rev {
-        u_r2::Revision::R0 => RevisionOracle::R0,
-        u_r2::Revision::R2 => RevisionOracle::R2,
-    };
-    let net = match c.u8() % 3 {
-        0 => R2NetType::Main,
-        1 => R2NetType::Test,
-        _ => R2NetType::Regtest,
-    };
-
-    // Build 1..=4 address receivers, deliberately mixing typed receivers AND opaque
-    // `Receiver::Unknown` carrying BOTH recognized (0x00..=0x04), metadata (0xc0..=0xff),
-    // and genuinely unknown (0x05..=0xbf, 0x100+) typecodes (#848)!
-    let n_items = usize::from(c.u8() % 4) + 1;
-    let mut items: Vec<u_r2::Uitem<u_r2::Receiver>> = Vec::with_capacity(n_items);
-    let mut oracle_items: Vec<(u32, Vec<u8>)> = Vec::with_capacity(n_items);
-
-    for _ in 0..n_items {
-        let kind = c.u8() % 11;
-        let (rx, tc, bytes) = match kind {
-            0 => {
-                let d = c.bytes::<20>();
-                (u_r2::Receiver::P2pkh(d), 0x00u32, d.to_vec())
-            }
-            1 => {
-                let d = c.bytes::<20>();
-                (u_r2::Receiver::P2sh(d), 0x01u32, d.to_vec())
-            }
-            2 => {
-                let d = c.bytes::<43>();
-                (u_r2::Receiver::Sapling(d), 0x02u32, d.to_vec())
-            }
-            3 => {
-                let d = c.bytes::<43>();
-                (u_r2::Receiver::Orchard(d), 0x03u32, d.to_vec())
-            }
-            4 => {
-                let d = c.bytes::<33>();
-                (
-                    u_r2::Receiver::PqTransparent(u_r2::PqReceiver::from_bytes(d)),
-                    0x04u32,
-                    d.to_vec(),
-                )
-            }
-            5 => {
-                // Unknown valid companion typecode (0x05..=0xbf)
-                let tc = u32::from(5 + (c.u8() % 0xbb));
-                let len = (usize::from(c.u8()) % 48) + 1;
-                let mut d = vec![0u8; len];
-                for b in &mut d {
-                    *b = c.u8();
-                }
-                (u_r2::Receiver::Unknown { typecode: tc, data: d.clone() }, tc, d)
-            }
-            6 => {
-                // Opaque known typecode (0x00..=0x04) with MALFORMED length (#848!)
-                let tc = u32::from(c.u8() % 5);
-                let len = usize::from(c.u8() % 19); // never 20, 33, or 43!
-                let d = vec![0x33; len];
-                (u_r2::Receiver::Unknown { typecode: tc, data: d.clone() }, tc, d)
-            }
-            7 => {
-                // Opaque known typecode (0x00..=0x04) with VALID length (#848!)
-                let tc = u32::from(c.u8() % 5);
-                let len = match tc {
-                    0 | 1 => 20,
-                    2 | 3 => 43,
-                    _ => 33,
-                };
-                let d = vec![0x44; len];
-                (u_r2::Receiver::Unknown { typecode: tc, data: d.clone() }, tc, d)
-            }
-            8 => {
-                // Opaque metadata typecode in Receiver::Unknown (0xc0..=0xff) -> MUST reject (#848!)
-                let tc = u32::from(0xc0u8 + (c.u8() % 0x40));
-                let d = vec![0x55; 4];
-                (u_r2::Receiver::Unknown { typecode: tc, data: d.clone() }, tc, d)
-            }
-            9 => {
-                // Unknown high typecode above metadata (0x100..=0x200)
-                let tc = 0x100 + u32::from(c.u8());
-                let d = vec![0x66; 8];
-                (u_r2::Receiver::Unknown { typecode: tc, data: d.clone() }, tc, d)
-            }
-            _ => {
-                // Duplicate / boundary typecode > MAX_COMPACT_SIZE
-                let tc = 0x0200_0001u32;
-                let d = vec![0x77; 4];
-                (u_r2::Receiver::Unknown { typecode: tc, data: d.clone() }, tc, d)
-            }
-        };
-        items.push(u_r2::Uitem::Data(rx));
-        oracle_items.push((tc, bytes));
-    }
-
-    let oracle_slices: Vec<(u32, &[u8])> = oracle_items
-        .iter()
-        .map(|(tc, b)| (*tc, b.as_slice()))
-        .collect();
-    let expected_ok = expected_address_items_valid(rev_o, &oracle_slices);
-    let res = u_r2::Address::try_from_items(rev, items);
-
-    assert_eq!(
-        res.is_ok(),
-        expected_ok,
-        "common#833/#848 Address::try_from_items mismatch!\n  rev={rev:?} expected_ok={expected_ok} res={res:?}\n  items={oracle_items:?}"
-    );
-
-    if let Ok(addr) = res {
-        let encoded = addr.encode(&net);
-        let (d_net, d_rev, d_addr) = u_r2::Address::decode(&encoded)
-            .expect("Encoded valid Address MUST decode back identically");
-        assert_eq!((d_net, d_rev, d_addr), (net, rev, addr.clone()));
-
-        let upper = encoded.to_uppercase();
-        if rev == u_r2::Revision::R2 {
-            // BIP 350: R2 MUST accept all-uppercase!
-            let (u_net, u_rev, u_addr) = u_r2::Address::decode(&upper)
-                .expect("BIP 350: R2 Address MUST accept all-uppercase!");
-            assert_eq!((u_net, u_rev, u_addr), (net, rev, addr.clone()));
-
-            // Mixed case MUST be rejected!
-            let mut mixed = encoded.clone().into_bytes();
-            mixed[0] = mixed[0].to_ascii_uppercase();
-            if let Ok(mixed_str) = String::from_utf8(mixed) {
-                if mixed_str != encoded && mixed_str != upper {
-                    assert!(
-                        u_r2::Address::decode(&mixed_str).is_err(),
-                        "Mixed-case R2 string MUST be rejected"
-                    );
-                }
-            }
-
-            // BIP 350: non-zero padding bits & extra 5-bit zero group MUST be rejected!
-            for extra in [false, true] {
-                if let Some(bad_pad) = corrupt_r2_padding(&encoded, extra) {
-                    let pad_res = u_r2::Address::decode(&bad_pad);
-                    assert!(
-                        matches!(pad_res, Err(u_r2::ParseError::InvalidEncoding(_))),
-                        "BIP 350 VIOLATION: R2 accepted invalid padding (extra={extra}): {pad_res:?}"
-                    );
-                    LANE_C1_BIP350.fetch_add(1, Ordering::Relaxed);
-                }
-            }
-
-            // Verify ZcashAddress string parse & pq_lookup::parse parity on R2 PQ addresses!
-            let parsed_zaddr: R2ZcashAddress = encoded
-                .parse()
-                .expect("Valid encoded R2 unified address must parse as ZcashAddress");
-            assert_eq!(parsed_zaddr.encode(), encoded);
-            let upper_zaddr: R2ZcashAddress = upper
-                .parse()
-                .expect("Uppercase R2 unified address must parse as ZcashAddress");
-            assert_eq!(upper_zaddr.encode(), encoded);
-            let has_pq = oracle_items.iter().any(|(tc, _)| *tc == 0x04);
-            if has_pq {
-                // pq_lookup::parse accepts single-receiver PQ-only R2 UAs and returns
-                // NotSinglePqReceiver when companion receivers are present; lowercase == uppercase.
-                let lookup_low = u_r2::pq_lookup::parse(&encoded, net);
-                let lookup_up = u_r2::pq_lookup::parse(&upper, net);
-                assert_eq!(lookup_low, lookup_up, "pq_lookup::parse uppercase parity failed");
-                if oracle_items.len() == 1 {
-                    assert!(
-                        lookup_low.is_ok(),
-                        "pq_lookup::parse failed on single-receiver R2 PQ UA: {lookup_low:?}"
-                    );
-                } else {
-                    assert!(
-                        lookup_low.is_err(),
-                        "pq_lookup::parse must reject multi-receiver R2 PQ UA"
-                    );
-                }
-            }
-        } else {
-            // R0 MUST reject all-uppercase!
-            assert!(
-                u_r2::Address::decode(&upper).is_err(),
-                "R0 Address MUST reject all-uppercase!"
-            );
-        }
-    }
-
-    // UFVK 0x04 ban at BOTH R0 and R2 (#833)
-    {
-        LANE_C1_UFVK_BAN.fetch_add(1, Ordering::Relaxed);
-        let pq_len = if (c.u8() & 1) == 0 { 33 } else { 66 };
-        let pq_item = u_r2::Uitem::Data(u_r2::Fvk::Unknown {
-            typecode: 0x04,
-            data: vec![0xaa; pq_len],
-        });
-        let mut fvk_items = vec![pq_item];
-        if (c.u8() & 1) != 0 {
-            fvk_items.push(u_r2::Uitem::Data(u_r2::Fvk::Orchard([0x11; 96])));
-        }
-        let fvk_res = u_r2::Ufvk::try_from_items(rev, fvk_items);
-        if rev == u_r2::Revision::R0 {
-            assert!(
-                matches!(
-                    fvk_res,
-                    Err(u_r2::ParseError::NotDefinedInRevision { .. })
-                        | Err(u_r2::ParseError::PqItemInFullViewingKey)
-                ),
-                "UFVK with 0x04 MUST be rejected at R0, got {fvk_res:?}"
-            );
-        } else {
-            assert!(
-                matches!(fvk_res, Err(u_r2::ParseError::PqItemInFullViewingKey)),
-                "UFVK with 0x04 MUST fail with PqItemInFullViewingKey at R2, got {fvk_res:?}"
-            );
-        }
-    }
-
-    // Opaque known-typecode roundtrip check on Ufvk / Uivk (testing if #848 missed viewing keys!).
-    if (c.u8() & 3) == 0 {
-        let bad_tc = match c.u8() % 5 {
-            0 => 0x00,
-            1 => 0x01,
-            2 => 0x02,
-            3 => 0x03,
-            _ => 0xe0,
-        };
-        let bad_data = vec![0x22; 5]; // invalid length for 0x00..=0x03 and metadata for 0xe0
-        let fvk_items = vec![
-            u_r2::Uitem::Data(u_r2::Fvk::Unknown {
-                typecode: bad_tc,
-                data: bad_data.clone(),
-            }),
-            u_r2::Uitem::Data(u_r2::Fvk::Unknown {
-                typecode: 0x05,
-                data: vec![0x99; 32],
-            }),
-        ];
-        if let Ok(ufvk) = u_r2::Ufvk::try_from_items(u_r2::Revision::R2, fvk_items) {
-            let enc = ufvk.encode(&net);
-            let dec = u_r2::Ufvk::decode(&enc);
-            if dec.is_err() {
-                if defer_known() {
-                    LANE_C1_VK_OPAQUE_DEFER.fetch_add(1, Ordering::Relaxed);
-                } else {
-                    panic!(
-                        "DEFECT-COMMON-848-VK: Ufvk::try_from_items accepted opaque known/metadata \
-                         typecode {bad_tc:#x} with malformed payload ({}B), produced un-decodable \
-                         bech32m string: decode err = {dec:?}",
-                        bad_data.len()
-                    );
-                }
-            }
-        }
-    }
-}
-
 fn make_distinct_pq_receivers(seed: u8, count: usize) -> Vec<u_uivk::PqReceiver> {
     let mut out = Vec::with_capacity(count);
     for i in 0..count {
@@ -1431,21 +1458,4 @@ fn run_lane_c2_uivk_pq_receivers(c: &mut Cursor<'_>) {
     }
 }
 
-fuzz_target!(|data: &[u8]| {
-    ensure_stats();
-    EXECS.fetch_add(1, Ordering::Relaxed);
-    if data.is_empty() {
-        return;
-    }
-    let lane = data[0] % 4;
-    if trace_on() {
-        eprintln!("[script_pairs_r2] lane={lane} len={}", data.len());
-    }
-    let mut c = Cursor::new(&data[1..]);
-    match lane {
-        0 => run_lane_a_closed_script(&mut c),
-        1 => run_lane_b_raw_pairs(&mut c),
-        2 => run_lane_c1_r2_ua_and_ufvk(&mut c),
-        _ => run_lane_c2_uivk_pq_receivers(&mut c),
-    }
-});
+}

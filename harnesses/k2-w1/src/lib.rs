@@ -5,15 +5,23 @@
 #![allow(dead_code)]
 
 pub use cand_blake2_040;
+#[cfg(feature = "k2w1-candidates")]
 pub use cand_cs;
+#[cfg(feature = "k2w1-candidates")]
 pub use cand_fs;
+#[cfg(feature = "k2w1-candidates")]
 pub use cand_top;
 pub use k2_w1_clean_oracle as oracle;
+#[cfg(feature = "k2w1-candidates")]
 pub use k2_w1_ledger_wrap as ledger_wrap;
+#[cfg(feature = "k2w1-candidates")]
 pub use keystone_bonsai_wrap;
+#[cfg(feature = "k2w1-candidates")]
 pub use zpq_sha2_160 as shipping_bonsai;
 
-use oracle::{Candidate, Mode, OracleKey, SECRET_KEY_BYTES};
+#[cfg(feature = "k2w1-candidates")]
+use oracle::{Candidate, OracleKey};
+use oracle::{Mode, SECRET_KEY_BYTES};
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -62,18 +70,21 @@ pub fn pool_secret(idx: usize) -> [u8; SECRET_KEY_BYTES] {
     core::array::from_fn(|i| 0x42u8.wrapping_add(tag).wrapping_add((i as u8).wrapping_mul(11)))
 }
 
+#[cfg(feature = "k2w1-candidates")]
 pub struct FsPoolEntry {
     pub secret: [u8; SECRET_KEY_BYTES],
     pub key: cand_fs::SigningKey,
     pub oracle: OracleKey,
 }
 
+#[cfg(feature = "k2w1-candidates")]
 pub struct CsPoolEntry {
     pub secret: [u8; SECRET_KEY_BYTES],
     pub key: cand_cs::SigningKey,
     pub oracle: OracleKey,
 }
 
+#[cfg(feature = "k2w1-candidates")]
 pub struct TopPoolEntry {
     pub secret: [u8; SECRET_KEY_BYTES],
     pub key: cand_top::SigningKey,
@@ -177,10 +188,16 @@ pub fn blake2_040_custody_key() -> &'static Blake2040PoolEntry {
 pub fn blake2_040_kats() -> &'static [CandidateKat] {
     static KATS: OnceLock<Vec<CandidateKat>> = OnceLock::new();
     KATS.get_or_init(|| {
-        load_kats_from_rel("../../vendor-pins/bonsai.tf-zips45-checked/vectors/kat.json")
+        // Same pin as `cand-blake2-040`.
+        if cfg!(feature = "bonsai-pr23") {
+            load_kats_from_rel("../../vendor-pins/bonsai.pr23/vectors/kat.json")
+        } else {
+            load_kats_from_rel("../../vendor-pins/bonsai.fuzz-fixes-checked/vectors/kat.json")
+        }
     })
 }
 
+#[cfg(feature = "k2w1-candidates")]
 pub fn fs_regular_pool() -> &'static Vec<FsPoolEntry> {
     static POOL: OnceLock<Vec<FsPoolEntry>> = OnceLock::new();
     POOL.get_or_init(|| {
@@ -207,6 +224,7 @@ pub fn fs_regular_pool() -> &'static Vec<FsPoolEntry> {
     })
 }
 
+#[cfg(feature = "k2w1-candidates")]
 pub fn cs_regular_pool() -> &'static Vec<CsPoolEntry> {
     static POOL: OnceLock<Vec<CsPoolEntry>> = OnceLock::new();
     POOL.get_or_init(|| {
@@ -233,6 +251,7 @@ pub fn cs_regular_pool() -> &'static Vec<CsPoolEntry> {
     })
 }
 
+#[cfg(feature = "k2w1-candidates")]
 pub fn top_regular_pool() -> &'static Vec<TopPoolEntry> {
     static POOL: OnceLock<Vec<TopPoolEntry>> = OnceLock::new();
     POOL.get_or_init(|| {
@@ -347,6 +366,7 @@ fn load_kats_from_rel(rel: &str) -> Vec<CandidateKat> {
     out
 }
 
+#[cfg(feature = "k2w1-candidates")]
 pub fn candidate_kats(cand: Candidate) -> &'static [CandidateKat] {
     match cand {
         Candidate::Fs => {
@@ -423,6 +443,7 @@ pub fn keystone_shipping_gap() -> Option<&'static str> {
 /// Cached Keystone Bonsai signing key (derived via the REAL verbatim
 /// `keystone_bonsai_wrap::derive_regular_key`) so Targets #25 and #28 can exercise
 /// live Keystone signing without repeating 512-leaf setup on every fuzz iteration.
+#[cfg(feature = "k2w1-candidates")]
 pub fn keystone_cached_key() -> &'static (shipping_bonsai::SigningKey, [u8; 40], [u8; 32]) {
     static KEY: OnceLock<(shipping_bonsai::SigningKey, [u8; 40], [u8; 32])> = OnceLock::new();
     KEY.get_or_init(|| {

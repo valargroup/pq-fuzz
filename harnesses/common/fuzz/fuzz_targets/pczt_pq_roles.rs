@@ -20,7 +20,7 @@ use std::sync::Once;
 use common_fuzz_support::{
     defer_known_bugs,
     reach::{Counter, register_atexit},
-    script_support::{push, sha256},
+    script_support::{commitment, push},
 };
 use libfuzzer_sys::fuzz_target;
 use transparent::{bundle::OutPoint, pq::ParameterSet};
@@ -188,9 +188,9 @@ fuzz_target!(|data: &[u8]| {
             _ => vec![0x51; MAX_BODY_BYTES + 1], // Oversized body
         };
         let commitment = if flags & 0x20 == 0 {
-            sha256(&body)
+            commitment(&body)
         } else {
-            let mut bad = sha256(&body);
+            let mut bad = commitment(&body);
             bad[0] ^= 1;
             bad
         };
@@ -261,12 +261,12 @@ fuzz_target!(|data: &[u8]| {
         };
 
         let origin1 = if opt_sig_kind & 8 != 0 {
-            Some(KeyOrigin::new([0xaa; 32], 0, i as u32, 0, 0))
+            Some(KeyOrigin::new([0xaa; 32], 0, 0, i as u32, 0, 0))
         } else {
             None
         };
         let origin2 = if conflict_mode == 2 {
-            Some(KeyOrigin::new([0xbb; 32], 0, i as u32, 0, 0))
+            Some(KeyOrigin::new([0xbb; 32], 0, 0, i as u32, 0, 0))
         } else {
             origin1.clone()
         };

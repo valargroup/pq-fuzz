@@ -9,10 +9,15 @@ cargo-fuzz = true
 
 [workspace]
 
+[features]
+default = ["k2w1-candidates"]
+k2w1-candidates = ["k2-w1-fuzz-support/k2w1-candidates"]
+bonsai-pr23 = ["k2-w1-fuzz-support/bonsai-pr23"]
+
 [dependencies]
 arbitrary = "1.4"
 libfuzzer-sys = "0.4"
-k2-w1-fuzz-support = { path = ".." }
+k2-w1-fuzz-support = { path = "..", default-features = false }
 sha2 = { version = "0.10.9", default-features = false }
 zeroize = { version = "1.8", default-features = false }
 

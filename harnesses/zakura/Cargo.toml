@@ -15,16 +15,16 @@ sha2 = "0.10"
 tempfile = "3.20"
 tokio = { version = "1.44", features = ["rt", "macros", "sync"] }
 tower = "0.5.3"
-zakura-chain = { path = "../../vendor-pins/zakura.tf-fuzz-pin/crates/zakura-chain", features = ["nu8-private"] }
+zakura-chain = { path = "../../vendor-pins/zakura.tf-fuzz-pin/crates/zakura-chain" }
 zakura-consensus = { path = "../../vendor-pins/zakura.tf-fuzz-pin/crates/zakura-consensus" }
 zakura-node-services = { path = "../../vendor-pins/zakura.tf-fuzz-pin/crates/zakura-node-services" }
 zakura-script = { path = "../../vendor-pins/zakura.tf-fuzz-pin/crates/zakura-script" }
 zakura-state = { path = "../../vendor-pins/zakura.tf-fuzz-pin/crates/zakura-state" }
-zcash_address = { version = "=7.0.0-alpha.2", package = "zakura-address", default-features = false, features = ["std"] }
-zcash_primitives = { version = "=7.0.0-alpha.2", package = "zakura-primitives", default-features = false, features = ["std", "circuits", "multicore", "backend-halo2"] }
-zcash_protocol = { version = "=7.0.0-alpha.2", package = "zakura-protocol", default-features = false, features = ["std"] }
-zcash_script = { version = "=0.0.4-alpha.2", package = "zakura-zcash-script" }
-zcash_transparent = { version = "=7.0.0-alpha.2", package = "zakura-transparent", default-features = false, features = ["std"] }
+zcash_address = { version = "=7.0.0-alpha.5", package = "zakura-address", default-features = false, features = ["std"] }
+zcash_primitives = { version = "=7.0.0-alpha.5", package = "zakura-primitives", default-features = false, features = ["std", "circuits", "multicore", "backend-halo2"] }
+zcash_protocol = { version = "=7.0.0-alpha.5", package = "zakura-protocol", default-features = false, features = ["std"] }
+zcash_script = { version = "=0.0.4-alpha.5", package = "zakura-zcash-script" }
+zcash_transparent = { version = "=7.0.0-alpha.5", package = "zakura-transparent", default-features = false, features = ["std"] }
 
 [[bin]]
 name = "pq_tx_diff"
@@ -52,33 +52,34 @@ bench = false
 [profile.dev.package.zpq-sha2-160]
 opt-level = 3
 
+# Common main b8d7b60e1 (after #870-#878), from the local worktree.
 [patch.crates-io]
-zakura-address = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-bellman = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-bento = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-bento-core = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-bento-macros = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-bls12-381 = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-equihash = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-halo2-gadgets = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-halo2-poseidon = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-halo2-proofs = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-jubjub = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-note-encryption = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-orchard = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-orchard-legacy = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-pairing = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-pasta-curves = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-primitives = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-protocol = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-reddsa = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-redjubjub = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-sapling-crypto = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-sensei = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-sensei-artifacts = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-sensei-macros = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-sensei-shared = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-sinsemilla = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-transparent = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-udon = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
-zakura-zcash-script = { git = "https://github.com/zakura-core/common.git", rev = "ae5f68ebefe38b8f7381b55741a487f0827295d6" }
+zakura-address = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_address" }
+zakura-bellman = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/bellman" }
+zakura-bento = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/bento" }
+zakura-bento-core = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/bento-core" }
+zakura-bento-macros = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/bento-macros" }
+zakura-bls12-381 = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/bls12_381" }
+zakura-equihash = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/equihash" }
+zakura-halo2-gadgets = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/halo2_gadgets" }
+zakura-halo2-poseidon = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/halo2_poseidon" }
+zakura-halo2-proofs = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/halo2_proofs" }
+zakura-jubjub = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/jubjub" }
+zakura-note-encryption = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_note_encryption" }
+zakura-orchard = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/orchard" }
+zakura-orchard-legacy = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/orchard-legacy" }
+zakura-pairing = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/pairing" }
+zakura-pasta-curves = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/pasta_curves" }
+zakura-primitives = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_primitives" }
+zakura-protocol = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_protocol" }
+zakura-reddsa = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/reddsa" }
+zakura-redjubjub = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/redjubjub" }
+zakura-sapling-crypto = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/sapling-crypto" }
+zakura-sensei = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/sensei" }
+zakura-sensei-artifacts = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/sensei-artifacts" }
+zakura-sensei-macros = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/sensei-macros" }
+zakura-sensei-shared = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/sensei-shared" }
+zakura-sinsemilla = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/sinsemilla" }
+zakura-transparent = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_transparent" }
+zakura-udon = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/udon" }
+zakura-zcash-script = { path = "../../vendor-pins/common.tf-fuzz-pin/crates/zcash_script" }

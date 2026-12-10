@@ -12,7 +12,7 @@ ledger_device_sdk = { path = "../ledger-wrap/shim-sdk" }
 hybrid-array = { version = "0.3", features = ["extra-sizes"] }
 typenum = "1"
 zerocopy = { version = "0.7.34", features = ["derive"] }
-sha2 = { version = "0.10", default-features = false }
-hmac = "0.12"
+blake2 = { version = "0.10.6", default-features = false }
 zeroize = { version = "1.8", default-features = false }
-zpq-sha2-160 = { path = "../../../vendor-pins/bonsai.tf-ledger-pr28", default-features = false, features = ["sign", "std"] }
+# The reference signer at the same revision as the Ledger app (0.4.0-rc.1 on bonsai#28).
+zpq-blake2-160 = { path = "../../../vendor-pins/bonsai.tf-ledger-pr28", default-features = false, features = ["sign", "std"] }

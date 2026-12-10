@@ -18,12 +18,12 @@ use transparent::{
     pq::{ParameterSet, bonsai, single_key},
 };
 use zakura_pq_keys::{
-    PqKeyIndex, PqKeyOrigin, PqKeyPolicy, PqProfile, SeedPqSigner,
-    derive_pq_key_material,
+    PqKeyIndex, PqKeyOrigin, PqKeyPolicy, PqKeyScope, PqProfile, PqPublicKeyRecord, PqScheme,
+    SeedPqSigner, derive_pq_key_material,
 };
 use zcash_client_backend::{
     data_api::{AccountBirthday, WalletWrite, chain::ChainState, testing::TestRng},
-    pq_transparent::{PqTransparentReceiver, signing::PqWatchedKeys},
+    pq_transparent::PqTransparentReceiver,
     proto::service::BlockId,
 };
 use zcash_client_sqlite::{
@@ -45,6 +45,47 @@ use zcash_protocol::{
     value::Zatoshis,
 };
 use zip32::{AccountId, fingerprint::SeedFingerprint};
+
+/// The `derivation_version` that wallet main writes into every Common `KeyOrigin`
+/// (`zcash_client_sqlite::wallet::pq_transparent::selection::SIGNING_REQUEST_DERIVATION_VERSION`).
+pub const SIGNING_REQUEST_DERIVATION_VERSION: u8 = 1;
+
+/// Stand-in for the removed `zcash_client_backend::pq_transparent::signing::PqWatchedKeys`
+/// (wallet#465): resolves a Common `KeyOrigin` to a watched public key with the same rules
+/// (seed fingerprint, account, key index, scheme, profile, derivation version), plus the
+/// external scope that main's `KeyOrigin` now carries.
+pub struct PqWatchedKeys {
+    seed_fingerprint: [u8; 32],
+    keys: std::collections::BTreeMap<(u32, u32), PqPublicKeyRecord>,
+}
+
+impl PqWatchedKeys {
+    pub fn new(seed_fingerprint: SeedFingerprint, keys: impl IntoIterator<Item = PqPublicKeyRecord>) -> Self {
+        Self {
+            seed_fingerprint: seed_fingerprint.to_bytes(),
+            keys: keys
+                .into_iter()
+                .map(|key| ((u32::from(key.origin.account), key.origin.index.index()), key))
+                .collect(),
+        }
+    }
+
+    pub fn public_key(&self, origin: &KeyOrigin, parameters: ParameterSet) -> Option<Vec<u8>> {
+        if origin.seed_fingerprint() != &self.seed_fingerprint {
+            return None;
+        }
+        let key = self.keys.get(&(origin.account(), origin.key_index()))?;
+        let policy = key.origin.policy;
+        let scheme = match parameters {
+            ParameterSet::Bonsai => PqScheme::Bonsai,
+        };
+        (policy.scheme == scheme
+            && policy.profile.code() == origin.profile()
+            && key.origin.scope.code() == origin.scope()
+            && origin.derivation_version() == SIGNING_REQUEST_DERIVATION_VERSION)
+            .then(|| key.public_key.to_vec())
+    }
+}
 
 /// Height at which NU8 activates on our local regtest network.
 pub const NU8_HEIGHT: u32 = 12;
@@ -103,7 +144,7 @@ impl CachedKey {
         let commitment = single_key::commitment(ParameterSet::Bonsai, &public_key)
             .expect("valid Bonsai commitment");
         Self {
-            origin: KeyOrigin::new(seed_fp, account, index, profile, derivation_version),
+            origin: KeyOrigin::new(seed_fp, account, 0, index, profile, derivation_version),
             wallet_origin: None,
             public_key,
             body,
@@ -125,6 +166,7 @@ impl CachedKey {
             network,
             account,
             policy,
+            scope: PqKeyScope::External,
             index: key_index,
         };
         let material = derive_pq_key_material(seed, &wallet_origin).expect("derive PQ material");
@@ -142,9 +184,10 @@ impl CachedKey {
         let origin = KeyOrigin::new(
             seed_fp.to_bytes(),
             u32::from(account),
+            PqKeyScope::External.code(),
             index,
             policy.profile.code(),
-            policy.derivation_version,
+            SIGNING_REQUEST_DERIVATION_VERSION,
         );
         Self {
             origin,
@@ -202,11 +245,17 @@ pub struct Fixtures {
     pub host_ironwood_fvk: FullViewingKey,
     /// Pre-built real funding transaction paying `legacy_addr` + `watched[0..5]`.
     pub multi_funding_tx: Transaction,
-    /// Pre-migrated in-memory SQLite DB template for `transaction-6` real `WalletDb` tests.
-    pub sqlite_template: Mutex<Connection>,
-    pub sqlite_account: AccountUuid,
-    pub sqlite_funding_tx: Transaction,
-    pub sqlite_tip: BlockId,
+    /// Pre-migrated in-memory SQLite DB template for real `WalletDb` tests, or why it
+    /// could not be built against this wallet revision.
+    pub sqlite: Result<SqliteFixture, String>,
+}
+
+/// A funded, pre-migrated in-memory wallet database.
+pub struct SqliteFixture {
+    pub template: Mutex<Connection>,
+    pub account: AccountUuid,
+    pub funding_tx: Transaction,
+    pub tip: BlockId,
 }
 
 impl Fixtures {
@@ -353,10 +402,13 @@ impl Fixtures {
         .freeze()
         .expect("freeze multi funding tx");
 
-        // Build in-memory SQLite WalletDb template once (zero /tmp files!)
-        let mut conn = Connection::open_in_memory().expect("open in-memory sqlite");
-        rusqlite::vtab::array::load_module(&conn).expect("load rarray module");
-        let (sqlite_account, sqlite_funding_tx, sqlite_tip) = {
+        // Build in-memory SQLite WalletDb template once (zero /tmp files!). Only
+        // `host_exposure` mode 3 uses it, so a schema mismatch with wallet main is recorded
+        // there instead of aborting every input.
+        let sqlite = (|| -> Result<SqliteFixture, String> {
+        let mut conn = Connection::open_in_memory().map_err(|e| format!("{}: {e:?}", "open in-memory sqlite"))?;
+        rusqlite::vtab::array::load_module(&conn).map_err(|e| format!("{}: {e:?}", "load rarray module"))?;
+        let (account, funding_tx, tip) = {
             let mut db = WalletDb::from_connection(
                 &mut conn,
                 network,
@@ -365,22 +417,23 @@ impl Fixtures {
             );
             WalletMigrator::new()
                 .init_or_migrate(&mut db)
-                .expect("migrate wallet db");
+                .map_err(|e| format!("{}: {e:?}", "migrate wallet db"))?;
             let birthday = AccountBirthday::from_parts(
                 ChainState::empty(BlockHeight::from_u32(1), BlockHash([0; 32])),
                 None,
             );
             let (account, _) = db
                 .create_account("HostileHostFuzz", &secret_seed, &birthday, None)
-                .expect("create account");
+                .map_err(|e| format!("{}: {e:?}", "create account"))?;
             db.update_chain_tip(BlockHeight::from_u32(11))
-                .expect("update chain tip");
+                .map_err(|e| format!("{}: {e:?}", "update chain tip"))?;
             db.provision_pq_transparent_keys(
                 account,
                 &mut seed_signer,
-                PqKeyIndex::new(0).unwrap()..PqKeyIndex::new(10).unwrap(),
+                // Wallet main provisions one key past the last paid one (`PQ_KEY_WINDOW` = 1).
+                PqKeyIndex::new(0).unwrap()..PqKeyIndex::new(1).unwrap(),
             )
-            .expect("provision pq keys 0..10");
+            .map_err(|e| format!("{}: {e:?}", "provision pq key 0"))?;
 
             // Drop db borrow so we can insert the funded PQ receipt directly on `conn`
             drop(db);
@@ -391,7 +444,7 @@ impl Fixtures {
                     [account.expose_uuid().as_bytes().as_slice()],
                     |r| r.get(0),
                 )
-                .expect("account row");
+                .map_err(|e| format!("{}: {e:?}", "account row"))?;
             let funding_coin = PqTxOut::new(
                 Zatoshis::const_from_u64(WALLET_COIN_ZATS),
                 ParameterSet::Bonsai,
@@ -416,25 +469,25 @@ impl Fixtures {
                 V7Fields::default(),
                 Some(PqParts::from_parts(vec![], vec![funding_coin])),
             )
-            .expect("wallet funding tx")
+            .map_err(|e| format!("{}: {e:?}", "wallet funding tx"))?
             .freeze()
-            .expect("freeze wallet funding tx");
+            .map_err(|e| format!("{}: {e:?}", "freeze wallet funding tx"))?;
 
             let mut raw = Vec::new();
-            funding_tx.write(&mut raw).expect("write funding tx");
+            funding_tx.write(&mut raw).map_err(|e| format!("{}: {e:?}", "write funding tx"))?;
             let txid = funding_tx.txid();
             conn.execute(
                 "INSERT INTO pq_transparent_transactions (account_id, key_index, txid, mined_height, raw)
                  VALUES (?1, 0, ?2, 11, ?3)",
                 params![account_id, txid.as_ref(), raw],
             )
-            .expect("insert pq tx");
+            .map_err(|e| format!("{}: {e:?}", "insert pq tx"))?;
             conn.execute(
                 "INSERT INTO pq_transparent_receipts (account_id, key_index, txid, output_index, mined_height, value_zat)
                  VALUES (?1, 0, ?2, 0, 11, ?3)",
                 params![account_id, txid.as_ref(), WALLET_COIN_ZATS],
             )
-            .expect("insert pq receipt");
+            .map_err(|e| format!("{}: {e:?}", "insert pq receipt"))?;
 
             let tip = BlockId {
                 height: 11,
@@ -447,17 +500,24 @@ impl Fixtures {
                  WHERE account_id = ?1",
                 params![account_id, tip.height, &tip.hash],
             )
-            .expect("update pool scan coverage");
+            .map_err(|e| format!("{}: {e:?}", "update pool scan coverage"))?;
             conn.execute(
                 "UPDATE pq_transparent_keys
                  SET scanned_height = ?1, scanned_hash = ?2, scanned_start = ?3
                  WHERE account_id = ?4",
                 params![tip.height, &tip.hash, NU8_HEIGHT, account_id],
             )
-            .expect("update key scan coverage");
+            .map_err(|e| format!("{}: {e:?}", "update key scan coverage"))?;
 
             (account, funding_tx, tip)
         };
+        Ok(SqliteFixture {
+            template: Mutex::new(conn),
+            account,
+            funding_tx,
+            tip,
+        })
+        })();
 
         Self {
             network,
@@ -477,16 +537,19 @@ impl Fixtures {
             host_legacy_addr,
             host_ironwood_fvk,
             multi_funding_tx,
-            sqlite_template: Mutex::new(conn),
-            sqlite_account,
-            sqlite_funding_tx,
-            sqlite_tip,
+            sqlite,
         }
     }
 
     /// Clones the pre-migrated, funded in-memory SQLite database into a fresh `:memory:` `WalletDb`.
     pub fn clone_wallet_db(&self) -> WalletDb<Connection, LocalNetwork, FixedClock, TestRng> {
-        let src = self.sqlite_template.lock().expect("template lock");
+        let src = self
+            .sqlite
+            .as_ref()
+            .expect("wallet DB fixture")
+            .template
+            .lock()
+            .expect("template lock");
         let mut dst = Connection::open_in_memory().expect("open dst memory sqlite");
         {
             let backup = Backup::new(&src, &mut dst).expect("sqlite backup init");

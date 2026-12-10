@@ -1,0 +1,123 @@
+# UNFINISHED (F5, 2026-12-10): resolves, but the targets don't compile here yet. Keystone #45
+# redesigned the signer (`Request::review` -> `Reviewed::sign`, no funding transactions, no
+# `Declined`/`Funding` errors, approval moved to the caller) and its wallet-libraries 96dc5eb9 has
+# no `PqKeyScope`/`ProvisionalMainnet` and the per-network `signing_context`. About 60 errors remain.
+# Keystone #45 variant of zips45-edge: the same fuzz targets with the Keystone lanes, built on
+# keystone3-firmware#45 (ac364cfa5) pins: wallet-libraries 96dc5eb9, Common e5c78bf0, Bonsai rc.1.
+[package]
+name = "zips45-edge-fuzz-ks45"
+version = "0.1.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+arbitrary = { version = "1", features = ["derive"] }
+blake2 = { version = "0.10.6", default-features = false }
+hex = "0.4"
+hmac = "0.12"
+libc = "0.2"
+libfuzzer-sys = "0.4"
+rand_chacha = { version = "0.10", default-features = false }
+rusqlite = { version = "0.37", features = ["bundled", "backup", "array"] }
+secp256k1 = { version = "0.33", default-features = false, features = ["alloc"] }
+secrecy = "0.8"
+sha2 = "0.10"
+zeroize = "1.8"
+zip32 = { version = "0.2", default-features = false }
+
+# wallet-libraries main (wallet-libraries.tf-zips45-guards@3277adfc)
+zakura-pq-keys = { git = "https://github.com/zakura-core/wallet-libraries.git", rev = "96dc5eb99427345d9a1ff9ec8f223e7b927eb13b", features = ["test-dependencies"] }
+zcash_client_backend = { git = "https://github.com/zakura-core/wallet-libraries.git", rev = "96dc5eb99427345d9a1ff9ec8f223e7b927eb13b", package = "zakura-client-backend", features = ["orchard", "transparent-inputs", "lightwalletd-tonic-transport", "test-dependencies", "non-standard-fees"] }
+zcash_client_sqlite = { git = "https://github.com/zakura-core/wallet-libraries.git", rev = "96dc5eb99427345d9a1ff9ec8f223e7b927eb13b", package = "zakura-client-sqlite", features = ["orchard", "transparent-inputs", "test-dependencies"] }
+pczt = { git = "https://github.com/zakura-core/wallet-libraries.git", rev = "96dc5eb99427345d9a1ff9ec8f223e7b927eb13b", package = "zakura-pczt", features = ["v3"] }
+
+# Common rev pinned by wallet-libraries 96dc5eb9 (e5c78bf0)
+wl_address = { package = "zakura-address", version = "7.0.0-alpha.5", default-features = false, features = ["std"], git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+wl_keys = { package = "zakura-keys", version = "7.0.0-alpha.5", default-features = false, features = ["std", "sapling", "orchard", "zip32-addresses", "transparent-inputs"], git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+wl_primitives = { package = "zakura-primitives", version = "7.0.0-alpha.5", default-features = false, features = ["std", "circuits", "wallet", "transparent-inputs", "non-standard-fees", "backend-halo2"], git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+wl_protocol = { package = "zakura-protocol", version = "7.0.0-alpha.5", default-features = false, features = ["local-consensus"], git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+wl_transparent = { package = "zakura-transparent", version = "7.0.0-alpha.5", default-features = false, features = ["transparent-inputs"], git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+wl_orchard = { package = "zakura-orchard", version = "7.0.0-alpha.5", default-features = false, features = ["wallet"], git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+
+# `common_*` is aliased to `wl_*` (Common e5c78bf0) in the targets: Common main needs Bonsai rc.2,
+# which cannot share crates.io with Keystone's `=0.4.0-rc.1`.
+
+# Bonsai rc.1 as Keystone #45 signs it (patched below), the Ledger wraps, and Keystone #45
+# (keystone3-firmware.bf@ac364cfa5)
+zpq-blake2-160 = { version = "=0.4.0-rc.1", default-features = false, features = ["sign", "std"] }
+zpq-sha2-160 = { version = "0.2.0", default-features = false, features = ["sign", "std"] }
+zips45-ledger-wrap = { path = "../ledger-wrap" }
+zips45-ledger-pr28-wrap = { path = "../ledger-pr28-wrap" }
+zips45-keystone-bonsai-wrap = { path = "../keystone-bonsai-wrap" }
+zips45-keystone-signer-wrap = { path = "../keystone-signer-wrap" }
+
+[features]
+default = ["keystone"]
+keystone = []
+
+[[bin]]
+name = "uivk_context_and_device_host"
+path = "../fuzz_targets/uivk_context_and_device_host.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "device_host_byte_exposure"
+path = "../fuzz_targets/device_host_byte_exposure.rs"
+test = false
+doc = false
+bench = false
+
+[patch.crates-io]
+# As keystone3-firmware#45 `bonsai-regtest-signer/Cargo.toml`: Common e5c78bf0 and Bonsai rc.1.
+zakura-address = { git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+zakura-bls12-381 = { git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+zakura-halo2-poseidon = { git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+zakura-jubjub = { git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+zakura-note-encryption = { git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+zakura-orchard = { git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+zakura-orchard-legacy = { git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+zakura-pasta-curves = { git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+zakura-primitives = { git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+zakura-protocol = { git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+zakura-reddsa = { git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+zakura-redjubjub = { git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+zakura-sapling-crypto = { git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+zakura-sinsemilla = { git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+zakura-transparent = { git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+zakura-zcash-script = { git = "https://github.com/zakura-core/common.git", rev = "e5c78bf0b0e604d8d46c02e5c036c6abae4a7b23" }
+# bonsai#28 head 98bf6b0 has the same `src/` as Keystone's bf0cd61 (only `src/tests.rs` differs).
+zpq-blake2-160 = { path = "../../../vendor-pins/bonsai.tf-ledger-pr28" }
+
+[workspace]
+
+[profile.dev.package.zpq-blake2-160]
+opt-level = 3
+
+[profile.dev.package.zpq-sha2-160]
+opt-level = 3
+
+[profile.dev.package.zips45-ledger-wrap]
+opt-level = 3
+
+[profile.dev.package.zips45-ledger-pr28-wrap]
+opt-level = 3
+
+[profile.dev.package.zips45-keystone-bonsai-wrap]
+opt-level = 3
+
+[profile.dev.package.zips45-keystone-signer-wrap]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.hmac]
+opt-level = 3

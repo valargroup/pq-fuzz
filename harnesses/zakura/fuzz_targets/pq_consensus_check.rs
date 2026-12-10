@@ -196,10 +196,9 @@ fn fixture() -> &'static CachedFixture {
         let digest = tx
             .v7_pq_input_sighash(&[], &[pq_coin], HashType::ALL, 0)
             .expect("v7 pq sighash");
-        let ctx = output::signing_context(NetworkType::Regtest, ParameterSet::Bonsai);
-        let mut sig_with_ht = key.sign(&digest.0, ctx).unwrap();
-        sig_with_ht.push(u8::try_from(HashType::ALL.bits()).unwrap());
-        let mut script_bytes = minimal_push(&sig_with_ht);
+        // Common #865/#871: fixed `ZcashT` context, no trailing hash-type byte.
+        let sig = key.sign(&digest.0, output::SIGNING_CONTEXT).unwrap();
+        let mut script_bytes = minimal_push(&sig);
         script_bytes.extend(minimal_push(&body.0));
         if let Transaction::V7 { v7_fields, .. } = &mut tx {
             v7_fields.pq_inputs[0].unlock_script = Script::new(&script_bytes);
@@ -413,7 +412,7 @@ fn fuzz_pq_consensus_check(data: &[u8]) {
             // #2942 (20-check PQ multisig relay) + #2930 (170 KiB consensus cap vs standardness cap)
             let checks = 16 + (data[1] as usize % 5); // 16..=20, above legacy MAX_P2SH_SIGOPS (15)
             let ms_body = vec![OP_CHECKPQSIG; checks];
-            let ms_commit: [u8; 32] = Sha256::digest(&ms_body).into();
+            let ms_commit: [u8; 32] = output::commitment_to(&ms_body); // common#862: personalized BLAKE2b-256
             let ms_coin = PqOutput {
                 value: Amount::try_from(100_000i64).unwrap(),
                 lock: PqLock {
@@ -473,7 +472,7 @@ fn fuzz_pq_consensus_check(data: &[u8]) {
 
             // Check exact boundary sizes: standard cap, standard cap + 1, 170 KiB cap, 170 KiB cap + 1
             let cap_body = [0x51u8, 0x51u8];
-            let cap_commit: [u8; 32] = Sha256::digest(cap_body).into();
+            let cap_commit: [u8; 32] = output::commitment_to(&cap_body); // common#862: personalized BLAKE2b-256
             let cap_coin = PqOutput {
                 value: Amount::try_from(100_000i64).unwrap(),
                 lock: PqLock {
@@ -540,7 +539,7 @@ fn fuzz_pq_consensus_check(data: &[u8]) {
             // #2939: mempool_standard_sigops combines legacy + PQ sigops against MAX_STANDARD_TX_SIGOPS (4000)
             let pq_checks = 1 + (data[1] as usize % MAX_INPUT_CHECKS);
             let body = vec![OP_CHECKPQSIG; pq_checks];
-            let commit: [u8; 32] = Sha256::digest(&body).into();
+            let commit: [u8; 32] = output::commitment_to(&body); // common#862: personalized BLAKE2b-256
             let coin = PqOutput {
                 value: Amount::try_from(100_000i64).unwrap(),
                 lock: PqLock {
@@ -612,7 +611,7 @@ fn fuzz_pq_consensus_check(data: &[u8]) {
     let body = &data[3..3 + body_len];
     let arg_bytes = &data[3 + body_len..];
 
-    let commitment: [u8; 32] = Sha256::digest(body).into();
+    let commitment: [u8; 32] = output::commitment_to(body); // common#862: personalized BLAKE2b-256
     let coin = PqOutput {
         value: Amount::try_from(100_000i64).unwrap(),
         lock: PqLock {

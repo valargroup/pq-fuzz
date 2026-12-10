@@ -24,7 +24,22 @@ impl KeyedProbe {
     }
 
     pub fn finalize(self) -> [u8; 64] {
-        self.0.finalize()
+        finalize(self.0)
+    }
+}
+
+/// The tag of `mac`: bonsai#23 only has `finalize_into`.
+fn finalize(mut mac: KeyedBlake2b) -> [u8; 64] {
+    #[cfg(feature = "bonsai-pr23")]
+    {
+        let mut tag = [0; 64];
+        mac.finalize_into(&mut tag);
+        tag
+    }
+    #[cfg(not(feature = "bonsai-pr23"))]
+    {
+        let _ = &mut mac;
+        mac.finalize()
     }
 }
 
@@ -32,8 +47,8 @@ impl KeyedProbe {
 /// BLAKE2b-512 state on arbitrary fuzzed keys (`20` or `40` bytes) and nonempty messages.
 pub fn fuzz_verify_keyed_wipe(key: &[u8], message: &[u8]) -> bool {
     let mut mac = KeyedBlake2b::new(key, message);
-    let keyed = mac.clone().finalize();
+    let keyed = finalize(mac.clone());
     mac.wipe();
-    let wiped = mac.finalize();
+    let wiped = finalize(mac);
     wiped != keyed && wiped[..] == Blake2b512::digest(message)[..]
 }

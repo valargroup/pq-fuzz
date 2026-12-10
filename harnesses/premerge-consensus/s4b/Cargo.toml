@@ -19,7 +19,7 @@ sha2 = "0.10"
 premerge-ref-oracles = { path = "../ref-oracles" }
 
 # Pre-merge NU8 S.4b PRs: common#829 (41b3c7cbc) + zakura#2935 (51f36925d2)
-zakura-chain = { path = "../../../vendor-pins/zakura.tf-premerge-s4b/crates/zakura-chain", features = ["nu8-private"] }
+zakura-chain = { path = "../../../vendor-pins/zakura.tf-premerge-s4b/crates/zakura-chain" }
 zakura-script = { path = "../../../vendor-pins/zakura.tf-premerge-s4b/crates/zakura-script" }
 
 zcash_primitives = { package = "zakura-primitives", path = "../../../vendor-pins/common.tf-premerge-s4b/crates/zcash_primitives", default-features = false, features = ["std", "transparent-inputs"] }

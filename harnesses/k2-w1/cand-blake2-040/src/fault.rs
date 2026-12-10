@@ -1,10 +1,10 @@
-//! Fault-injection hook for `cand-blake2-040` (`zpq-blake2-160 0.3.0 @ 7cc87e8`),
-//! mirroring ALL 16 site classes of `bonsai.tf-zips45-checked/src/fault.rs` (including
-//! `CanonicalCounters` from `#47` and restored BLAKE2b parents from `#45`) and adding
-//! synchronized dual-pass fault injection (`inject_both_passes`, `inject_both_passes_skip_k`)
-//! and `digest.index` bit-flip injection (`inject_digest_index`).
+//! Fault-injection hook for `cand-blake2-040`, mirroring every site class of the pinned checked
+//! signer's `src/fault.rs` (`bonsai.fuzz-fixes-checked`, or `bonsai.pr23` with feature
+//! `bonsai-pr23`), including `H` for the BLAKE2s parents of bonsai#46, and adding synchronized
+//! dual-pass fault injection (`inject_both_passes`, `inject_both_passes_skip_k`) and
+//! `digest.index` bit-flip injection (`inject_digest_index`).
 use crate::hash::{MessageDigest, Node};
-use crate::params::{FORS_HEIGHT, FORS_TREES, HEIGHTS};
+use crate::params::{FORS_HEIGHT, FORS_TREES, HEIGHTS, WOTS_CHAINS, WOTS_DIGIT_BITS};
 use crate::sign::SignError;
 use core::cell::RefCell;
 use core::ops::RangeInclusive;
@@ -13,13 +13,16 @@ use std::collections::BTreeMap;
 const TOP_LAYER: usize = HEIGHTS.len() - 1;
 const TOP_PATH_NODES: u32 = HEIGHTS[TOP_LAYER] as u32;
 
-/// All 16 fault site classes of `zpq-blake2-160 0.3.0 @ 7cc87e8` (exact match to `src/fault.rs`).
+/// Every fault site class of the pinned checked signer (exact match to its `src/fault.rs`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Site {
     /// `SK.seed` or `SK.prf` as key generation derives it from the two secret inputs.
     Secret,
     /// An output of F at an address with this layer and kind byte.
     F(u8, u8),
+    /// An output of H (BLAKE2s FORS and XMSS parents, bonsai#46) at an address with this layer
+    /// and kind byte.
+    H(u8, u8),
     /// An output of T at an address with this layer and kind byte.
     T(u8, u8),
     /// A derived right sibling of a regular key's tree in this layer.
@@ -56,6 +59,7 @@ impl Site {
         match self {
             Site::Secret => "Secret",
             Site::F(_, _) => "F",
+            Site::H(_, _) => "H",
             Site::T(_, _) => "T",
             Site::Derived(_) => "Derived",
             Site::RandomizerSearch(_) => "RandomizerSearch",
@@ -90,9 +94,17 @@ impl<const LEN: usize> Flip for [Node; LEN] {
     }
 }
 
+/// bonsai#23 taps the digit words (FF-BONSAI-R1 still open there).
 impl Flip for [u32; 5] {
     fn flip(&mut self, bit: u8, _: bool) {
         self[usize::from(bit / 32) % 5] ^= 1 << (bit % 32);
+    }
+}
+
+/// `evan/fuzz-fixes-checked` taps the digits (FF-BONSAI-R1 fix `31c06bb`).
+impl Flip for [u32; WOTS_CHAINS] {
+    fn flip(&mut self, bit: u8, _: bool) {
+        self[usize::from(bit) % WOTS_CHAINS] ^= 1 << (usize::from(bit) % WOTS_DIGIT_BITS);
     }
 }
 
@@ -145,6 +157,13 @@ std::thread_local! {
 }
 
 pub(crate) fn tap<T: Flip>(site: Site, mut value: T) -> T {
+    tap_in_place(site, &mut value);
+    value
+}
+
+/// Corrupts `value` in place if this is the armed occurrence of `site` (bonsai#23's
+/// `tap_mut!`).
+pub(crate) fn tap_in_place<T: Flip>(site: Site, value: &mut T) {
     let action = STATE.with_borrow_mut(|state| {
         let state = state.as_mut()?;
         if let Some(counts) = &mut state.counts {
@@ -195,7 +214,6 @@ pub(crate) fn tap<T: Flip>(site: Site, mut value: T) -> T {
     if let Some((bit, flip_idx)) = action {
         value.flip(bit, flip_idx);
     }
-    value
 }
 
 pub(crate) fn bound(exhausted: SignError) -> Option<RangeInclusive<u32>> {

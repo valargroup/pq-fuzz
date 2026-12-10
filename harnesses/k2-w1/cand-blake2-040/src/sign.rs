@@ -32,8 +32,21 @@ fn fuzz_to_signature(out: &[u8]) -> [u8; SIGNATURE_BYTES] {
 /// Derives `(SK.seed, SK.prf)` verbatim from `(first_secret, second_secret, mode)` so
 /// `key-7` erasure tests can scan freed memory for all derived secret seeds.
 pub fn fuzz_derive_secrets(first: &Node, second: &Node, mode: KeyMode) -> (Node, Node) {
+    #[cfg(feature = "bonsai-pr23")]
+    let (sk_seed, sk_prf) = derive_secrets(&joined_secret(first, second), mode);
+    #[cfg(not(feature = "bonsai-pr23"))]
     let (sk_seed, sk_prf) = derive_secrets(first, second, mode);
     (*sk_seed, *sk_prf)
+}
+
+/// bonsai#23 (with #49) takes one 40-byte secret. Its key is `first || second`, the same
+/// BLAKE2b key the two-input signer used, so the pools keep their two-half seeds.
+#[cfg(feature = "bonsai-pr23")]
+fn joined_secret(first: &Node, second: &Node) -> [u8; 2 * N] {
+    let mut secret = [0; 2 * N];
+    secret[..N].copy_from_slice(first);
+    secret[N..].copy_from_slice(second);
+    secret
 }
 
 /// Extracts the 4-byte one-time counter for `layer` (`0..3`) from a complete signature.
@@ -46,6 +59,36 @@ pub fn fuzz_layer_counter(sig: &[u8; SIGNATURE_BYTES], layer: usize) -> u32 {
 }
 
 impl SigningKey {
+    /// bonsai#23's `from_seed` behind the two-half signature the targets call.
+    #[cfg(feature = "bonsai-pr23")]
+    pub fn from_seeds(
+        mode: KeyMode,
+        first_secret: Node,
+        second_secret: Node,
+        pk_seed: Node,
+    ) -> Result<Self, SignError> {
+        Self::from_seed(mode, joined_secret(&first_secret, &second_secret), pk_seed)
+    }
+
+    /// One unchecked build: bonsai#23 keeps `build` test-only, so derive and build directly.
+    fn fuzz_build_once(
+        mode: KeyMode,
+        first_secret: &Node,
+        second_secret: &Node,
+        pk_seed: Node,
+        workers: usize,
+    ) -> Self {
+        #[cfg(feature = "bonsai-pr23")]
+        {
+            let (seed, prf) = derive_secrets(&joined_secret(first_secret, second_secret), mode);
+            Self::build_derived(mode, &seed, &prf, pk_seed, workers, &mut Stopwatch::off()).0
+        }
+        #[cfg(not(feature = "bonsai-pr23"))]
+        {
+            Self::build(mode, first_secret, second_secret, pk_seed, workers)
+        }
+    }
+
     /// Builds the key once without the second-build comparison (internal crate path, for
     /// single-pass fault site recording and parity/negative-control testing).
     pub fn fuzz_from_seeds_once(
@@ -54,7 +97,7 @@ impl SigningKey {
         second_secret: Node,
         pk_seed: Node,
     ) -> Self {
-        Self::build(mode, &first_secret, &second_secret, pk_seed, default_workers())
+        Self::fuzz_build_once(mode, &first_secret, &second_secret, pk_seed, default_workers())
     }
 
     /// Builds the key once with an explicit worker count cap (avoids sancov 8-bit counter
@@ -66,7 +109,7 @@ impl SigningKey {
         pk_seed: Node,
         workers: usize,
     ) -> Self {
-        Self::build(mode, &first_secret, &second_secret, pk_seed, workers.max(1))
+        Self::fuzz_build_once(mode, &first_secret, &second_secret, pk_seed, workers.max(1))
     }
 
     /// Computes one unchecked signature pass (internal crate path, for single-pass fault site
@@ -74,7 +117,7 @@ impl SigningKey {
     pub fn fuzz_sign_once(&self, message: &[u8]) -> Result<[u8; SIGNATURE_BYTES], SignError> {
         let mut trace = SignTrace::default();
         let out = self.sign_choosing(message, honest_counter, &mut Stopwatch::off(), &mut trace)?;
-        Ok(fuzz_to_signature(&out))
+        Ok(fuzz_to_signature(&out[..]))
     }
 
     pub fn fuzz_clone_for_mutation(&self) -> Self {
@@ -98,16 +141,17 @@ impl SigningKey {
         let out = self
             .sign_choosing(message, sum_ok, &mut Stopwatch::off(), &mut trace)
             .unwrap_or_else(|e| panic!("{e}"));
-        fuzz_to_signature(&out)
+        fuzz_to_signature(&out[..])
     }
 
     pub fn fuzz_check_key_material(&self) -> Result<(), SignError> {
         self.check_key_material()
     }
 
-    /// Executes the exact post-pass release checks of `SigningKey::sign` in
-    /// `zpq-blake2-160 0.3.0 @ 7cc87e8` (`first == second`, `check_signature_for_release`
-    /// = `verify` + `smallest_counters` + `tap!(CanonicalCounters)`, and final `check_key_material`).
+    /// Executes the exact post-pass release checks of the pinned `SigningKey::sign`
+    /// (`first == second`, then `check_signature_for_release` = `verify` + `smallest_counters` +
+    /// `tap!(CanonicalCounters)` and the second `check_key_material`, in the pin's order:
+    /// `evan/fuzz-fixes-checked` checks the key material before verification, bonsai#23 after).
     pub fn fuzz_check_release_pair(
         &self,
         message: &[u8],
@@ -117,10 +161,13 @@ impl SigningKey {
         if first != second {
             return Err(SignError::Mismatch);
         }
+        #[cfg(not(feature = "bonsai-pr23"))]
+        self.check_key_material()?;
         let signature: &[u8; SIGNATURE_BYTES] = first
             .try_into()
             .map_err(|_| SignError::DoesNotVerify)?;
         check_signature_for_release(&self.public_key, message, signature)?;
+        #[cfg(feature = "bonsai-pr23")]
         self.check_key_material()?;
         Ok(*signature)
     }
@@ -218,7 +265,14 @@ impl SigningKey {
                 self.public_key[byte % PUBLIC_KEY_BYTES] ^= 1u8 << (bit & 7);
             }
             KeyCorruption::KeyDigest { byte, bit } => {
-                self.key_digest[byte % 32] ^= 1u8 << (bit & 7);
+                #[cfg(feature = "bonsai-pr23")]
+                {
+                    self.key_digest[(byte / 64) % 2][byte % 64] ^= 1u8 << (bit & 7);
+                }
+                #[cfg(not(feature = "bonsai-pr23"))]
+                {
+                    self.key_digest[byte % 32] ^= 1u8 << (bit & 7);
+                }
             }
             KeyCorruption::TopTreeNode {
                 level,
@@ -237,7 +291,10 @@ impl SigningKey {
         }
     }
 
-    /// Executes the exact steps of `SigningKey::sign` (`7cc87e8`) while injecting `corruption` at `when`.
+    /// Executes the exact steps of the pinned `SigningKey::sign` while injecting `corruption` at
+    /// `when`. `evan/fuzz-fixes-checked` runs the second key-material check before verification
+    /// (FF-BONSAI-04's order fix), so there `AfterReleaseBeforeFinalCheck` falls between the
+    /// comparison and that check. bonsai#23 checks after verification, as `7cc87e8` did.
     pub fn fuzz_sign_checked_midsign(
         &mut self,
         message: &[u8],
@@ -262,15 +319,25 @@ impl SigningKey {
         if first != second {
             return Err(SignError::Mismatch);
         }
+        #[cfg(not(feature = "bonsai-pr23"))]
+        {
+            if when == MidSignPoint::AfterReleaseBeforeFinalCheck {
+                self.fuzz_corrupt_field(corruption);
+            }
+            self.check_key_material()?;
+        }
         let signature: &[u8; SIGNATURE_BYTES] = first
             .as_slice()
             .try_into()
             .map_err(|_| SignError::DoesNotVerify)?;
         check_signature_for_release(&self.public_key, message, signature)?;
-        if when == MidSignPoint::AfterReleaseBeforeFinalCheck {
-            self.fuzz_corrupt_field(corruption);
+        #[cfg(feature = "bonsai-pr23")]
+        {
+            if when == MidSignPoint::AfterReleaseBeforeFinalCheck {
+                self.fuzz_corrupt_field(corruption);
+            }
+            self.check_key_material()?;
         }
-        self.check_key_material()?;
         Ok(*signature)
     }
 }

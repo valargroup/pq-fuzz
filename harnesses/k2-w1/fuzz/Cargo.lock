@@ -573,7 +573,7 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
 
 [[package]]
 name = "zakura-address"
-version = "7.0.0-alpha.4"
+version = "7.0.0-alpha.5"
 dependencies = [
  "bech32",
  "blake2b_simd",
@@ -584,7 +584,7 @@ dependencies = [
 
 [[package]]
 name = "zakura-protocol"
-version = "7.0.0-alpha.4"
+version = "7.0.0-alpha.5"
 dependencies = [
  "corez",
  "hex",
@@ -648,7 +648,7 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
 name = "zpq-blake2-160"
-version = "0.3.0"
+version = "0.4.0-rc.2"
 dependencies = [
  "blake2",
  "zeroize",

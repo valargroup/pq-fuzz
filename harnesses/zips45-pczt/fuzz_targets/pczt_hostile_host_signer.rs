@@ -68,13 +68,16 @@ use zcash_primitives::transaction::{
     fees::zip317::FeeRule,
     pq::pczt::{Bundle as PqBundle, KeyOrigin, ParseError, SignerError},
     sighash::V7SignatureHashes,
-    v7::{PqParts, PqTxIn, PqTxOut, V7Fields},
+    v7::{PqParts, PqTxIn, PqTxOut, TransactionRuleError, V7Fields},
 };
 use zcash_protocol::{
     consensus::{BlockHeight, BranchId, Parameters},
     value::{MAX_MONEY, ZatBalance, Zatoshis},
 };
 use zcash_script::{interpreter::CallbackTransactionSignatureChecker, pq as pq_script, script::Code};
+use zips45_pczt_fuzz::compat::{
+    CheckedBonsaiCompat as _, CheckedSignerCompat as _, SetOriginOutcome as _,
+};
 use zips45_pczt_fuzz::{
     CountingSigner, Cursor, EffectsOnlyAuth, HostExposureLedger, assert_pq_verifies,
     balanced_v7_fields, build_labelled_parts, clone_input_with, clone_parts, effects_from_parts,
@@ -83,9 +86,9 @@ use zips45_pczt_fuzz::{
     fuzz_trace, host_rebuild_v3_pczt,
     oracle::{
         Counter, build_single_key_script_sig, build_threshold_body, build_threshold_script_sig,
-        defer_known_bugs, forge_noncanonical_l0_sha2, frame_bonsai_message, independent_fee,
+        defer_known_bugs, forge_noncanonical_l0_blake2, independent_fee,
         independent_pq_sighash, independent_single_key_body, independent_single_key_commitment,
-        independent_v7_transparent_txid, minimal_push, register_atexit, sha256,
+        independent_v7_transparent_txid, minimal_push, register_atexit, script_commitment,
     },
     parse_pq_input, parse_pq_output, sign_legacy_in_parts, standard_build_config, tx_bytes,
 };
@@ -153,6 +156,7 @@ fn assert_all_unsigned(bundle: &PqBundle, context: &str) {
 // transaction-1: The signer computes every digest
 // =============================================================================
 
+#[cfg(feature = "pre-main-checked-signer")]
 fn run_transaction_1(fx: &'static Fixtures, c: &mut Cursor<'_>) {
     TX1_HITS.inc();
     let n_pq = 1 + (c.u8() as usize % 3); // 1..=3
@@ -487,6 +491,7 @@ fn run_transaction_2(fx: &'static Fixtures, c: &mut Cursor<'_>) {
             )
             .unwrap();
             let leg_res = b.add_transparent_p2pkh_input(fx.secp_pk, shared_op.clone(), legacy_coin.clone());
+            fuzz_trace!("tx2 PQ-then-legacy: add_transparent_p2pkh_input -> {:?}", leg_res.as_ref().err());
             if leg_res.is_ok() {
                 // Compute EXACT ZIP 317 fee so build_for_pczt doesn't fail for fee mismatch!
                 let total = pq_coin0.value().into_u64() + legacy_coin.value().into_u64();
@@ -524,6 +529,7 @@ fn run_transaction_2(fx: &'static Fixtures, c: &mut Cursor<'_>) {
                 )
                 .unwrap();
                 let pczt_build = b.build_for_pczt(StdRng::seed_from_u64(1), &FeeRule::standard());
+                fuzz_trace!("tx2 mode 2: build_for_pczt -> {:?}", pczt_build.as_ref().err());
                 if pczt_build.is_ok() {
                     KNOWN_DEFECT_TX2_BUILDER.inc();
                     if !defer_known_bugs() {
@@ -576,7 +582,11 @@ fn run_transaction_2(fx: &'static Fixtures, c: &mut Cursor<'_>) {
                 })
                 .and_then(|chk| chk.sign(signer.callback(fx)));
             assert!(
-                matches!(res, Err(SignerError::DuplicatePrevout(ref op)) if *op == legacy_op),
+                // Main: the duplicate is a v7 transaction rule (common#827), with no outpoint.
+                matches!(
+                    res,
+                    Err(SignerError::TransactionRule(TransactionRuleError::DuplicatePrevout))
+                ),
                 "tx2: checked_signer must reject legacy+PQ duplicate prevout, got {res:?}"
             );
             signer.assert_zero_calls("tx2 checked_signer dup legacy+PQ");
@@ -668,8 +678,9 @@ fn run_transaction_2(fx: &'static Fixtures, c: &mut Cursor<'_>) {
             if let Ok(mut parsed_t) =
                 Pczt::parse(&tampered, &fx.network, BlockHeight::from_u32(NU8_HEIGHT))
             {
-                let parsed_txid = parsed_t.txid().ok();
-                let orig_txid = v3.txid().ok();
+                // Main: wallet `Pczt` has no `txid()`; compare the serialized envelopes.
+                let parsed_txid = Some(parsed_t.serialize());
+                let orig_txid = Some(raw.clone());
                 if parsed_txid != orig_txid {
                     let signer = CountingSigner::new();
                     let _ = parsed_t
@@ -680,7 +691,7 @@ fn run_transaction_2(fx: &'static Fixtures, c: &mut Cursor<'_>) {
                             // Even if a random mutation left spent coins valid (e.g. mutated an output),
                             // verify auto-approval rejects it!
                             assert_ne!(parsed_txid, orig_txid);
-                            let _ = chk.review();
+                            drop(chk);
                         });
                     signer.assert_zero_calls("tx2 wire-mutated envelope");
                 }
@@ -709,6 +720,7 @@ fn run_transaction_2(fx: &'static Fixtures, c: &mut Cursor<'_>) {
             b.add_transparent_pq_input::<Infallible>(sk_clone, shared_op.clone(), pq_coin0)
                 .unwrap();
             let leg_res = b.add_transparent_p2pkh_input(fx.secp_pk, shared_op.clone(), legacy_coin.clone());
+            fuzz_trace!("tx2 PQ-then-legacy: add_transparent_p2pkh_input -> {:?}", leg_res.as_ref().err());
             if leg_res.is_ok() {
                 let mut signing_set = TransparentSigningSet::new();
                 signing_set.add_key(fx.secp_sk);
@@ -755,6 +767,7 @@ fn run_transaction_2(fx: &'static Fixtures, c: &mut Cursor<'_>) {
                     &MockOutputProver,
                     &FeeRule::standard(),
                 );
+                fuzz_trace!("tx2 mode 6: build -> {:?}", built.as_ref().err());
                 if built.is_ok() {
                     KNOWN_DEFECT_TX2_BUILDER.inc();
                     if !defer_known_bugs() {
@@ -933,7 +946,8 @@ fn run_transaction_3(fx: &'static Fixtures, c: &mut Cursor<'_>) {
                         Ok::<_, Infallible>(fx.resolve_watched(o, p))
                     })
                     .and_then(|chk| {
-                        shown_fee = Some(chk.review().fee());
+                        // Main has no `SignerReview`; this is the fee a review would show.
+                        shown_fee = unbal_tx.v7_fields().map(|f| -f.value_deltas.fee);
                         chk.sign(signer_u.callback(fx))
                     });
                 if res_u.is_ok() {
@@ -945,8 +959,14 @@ fn run_transaction_3(fx: &'static Fixtures, c: &mut Cursor<'_>) {
                         );
                     }
                 } else {
+                    fuzz_trace!(
+                        "tx3 unbalanced probe: transparent={unbal_tr} fee_delta={fake_fee_delta} refused with {res_u:?}, signer_calls={}",
+                        signer_u.calls
+                    );
                     signer_u.assert_zero_calls("tx3 unbalanced fee delta");
                 }
+            } else {
+                fuzz_trace!("tx3 unbalanced probe: effects_with_fields refused fee_delta={fake_fee_delta}");
             }
             REFUSALS_ZERO_CALLS.inc();
         }
@@ -1016,10 +1036,12 @@ fn run_transaction_3(fx: &'static Fixtures, c: &mut Cursor<'_>) {
                     Ok::<_, Infallible>(fx.resolve_watched(o, p))
                 })
                 .expect("tx3 positive checked_signer");
+            // Main has no `SignerReview`; check the committed fee delta that a review shows.
+            drop(checked);
             assert_eq!(
-                checked.review().fee(),
+                orig_tx.v7_fields().map(|f| -f.value_deltas.fee).unwrap(),
                 expected_fee,
-                "tx3: review.fee() disagreed with independent fee calculation"
+                "tx3: committed fee disagreed with independent fee calculation"
             );
             POSITIVE_VERIFIED.inc();
         }
@@ -1030,6 +1052,7 @@ fn run_transaction_3(fx: &'static Fixtures, c: &mut Cursor<'_>) {
 // transaction-4: Each signed input spends its key's coin
 // =============================================================================
 
+#[cfg(feature = "pre-main-checked-signer")]
 fn run_transaction_4(fx: &'static Fixtures, c: &mut Cursor<'_>) {
     TX4_HITS.inc();
     let mode = c.u8() % 5;
@@ -1233,6 +1256,7 @@ fn run_transaction_4(fx: &'static Fixtures, c: &mut Cursor<'_>) {
 // transaction-5: Change is recomputed, never trusted
 // =============================================================================
 
+#[cfg(feature = "pre-main-checked-signer")]
 fn run_transaction_5(fx: &'static Fixtures, c: &mut Cursor<'_>) {
     TX5_HITS.inc();
     let mode = c.u8() % 7;
@@ -1392,7 +1416,7 @@ fn run_transaction_5(fx: &'static Fixtures, c: &mut Cursor<'_>) {
                 &[&fx.watched[change_idx].public_key, &fx.host_keys[host_idx].public_key],
                 1,
             );
-            let one_of_two_commit = sha256(&one_of_two_body);
+            let one_of_two_commit = script_commitment(&one_of_two_body);
 
             // Confirm the 1-of-2 body is genuinely spendable by the HOST key alone!
             let test_digest = [0x55u8; 32];
@@ -1475,6 +1499,7 @@ fn run_transaction_5(fx: &'static Fixtures, c: &mut Cursor<'_>) {
 // transaction-6: Only the quoted transaction signs without the user (wl-465)
 // =============================================================================
 
+#[cfg(feature = "pre-main-checked-signer")]
 fn run_transaction_6(fx: &'static Fixtures, c: &mut Cursor<'_>) {
     TX6_HITS.inc();
     let mode = c.u8() % 6;
@@ -1744,6 +1769,7 @@ fn run_transaction_6(fx: &'static Fixtures, c: &mut Cursor<'_>) {
 // transaction-7: Existing signatures are verified
 // =============================================================================
 
+#[cfg(feature = "pre-main-checked-signer")]
 fn run_transaction_7(fx: &'static Fixtures, c: &mut Cursor<'_>) {
     TX7_HITS.inc();
     let mode = c.u8() % 8;
@@ -2059,6 +2085,7 @@ fn run_transaction_7(fx: &'static Fixtures, c: &mut Cursor<'_>) {
 // transaction-8: Every input is checked before the first signature
 // =============================================================================
 
+#[cfg(feature = "pre-main-checked-signer")]
 fn run_transaction_8(fx: &'static Fixtures, c: &mut Cursor<'_>) {
     TX8_HITS.inc();
     let n_pq = 2 + (c.u8() as usize % 3); // 2..=4 inputs
@@ -2207,7 +2234,7 @@ fn run_transaction_9(fx: &'static Fixtures, c: &mut Cursor<'_>) {
     ];
 
     for (acct, idx, should_accept) in cases {
-        let origin = KeyOrigin::new(fx.seed_fp.to_bytes(), acct, idx, profile, version);
+        let origin = KeyOrigin::new(fx.seed_fp.to_bytes(), acct, 0, idx, profile, version);
         let in_res = parse_pq_input(
             [0x44; 32],
             0,
@@ -2219,6 +2246,11 @@ fn run_transaction_9(fx: &'static Fixtures, c: &mut Cursor<'_>) {
             None,
         );
         let out_res = parse_pq_output(500_000, fx.watched[1].commitment, Some(origin.clone()));
+        fuzz_trace!(
+            "tx9 case ({acct:#x}, {idx:#x}, profile={profile}, version={version}): input={:?} output={:?}",
+            in_res.as_ref().err(),
+            out_res.as_ref().err()
+        );
 
         if should_accept {
             assert!(
@@ -2268,9 +2300,22 @@ fn run_transaction_9(fx: &'static Fixtures, c: &mut Cursor<'_>) {
         // in memory and hands the bundle to `Pczt::from_parts` -> `serialize()` -> `Pczt::parse()`,
         // OR directly to `Bundle::checked_signer`?
         let (mut parts, _, _) = build_labelled_parts(fx, 1, false, None, None, 8, 100);
-        let bad_origin = KeyOrigin::new(fx.seed_fp.to_bytes(), HARDENED, 0, 0, 1);
-        parts.pq_transparent.as_mut().unwrap().inputs_mut()[0].set_key_origin(bad_origin.clone());
-        parts.pq_transparent.as_mut().unwrap().outputs_mut()[0].set_key_origin(bad_origin.clone());
+        let bad_origin = KeyOrigin::new(fx.seed_fp.to_bytes(), HARDENED, 0, 0, 0, 1);
+        let in_set =
+            parts.pq_transparent.as_mut().unwrap().inputs_mut()[0].set_key_origin(bad_origin.clone());
+        let out_set =
+            parts.pq_transparent.as_mut().unwrap().outputs_mut()[0].set_key_origin(bad_origin.clone());
+        let (in_refused, out_refused) = (in_set.refused(), out_set.refused());
+        fuzz_trace!("[tx9] set_key_origin(account=2^31) refused: input={in_refused} output={out_refused}");
+        if in_refused || out_refused {
+            // common#852: the Updater refuses the origin, so it never reaches the section.
+            assert!(
+                in_refused && out_refused,
+                "tx9: set_key_origin refused account=2^31 on only one of input/output"
+            );
+            REFUSALS_ZERO_CALLS.inc();
+            return;
+        }
 
         // Check `Pczt::from_parts`: if it succeeds, verify whether wire `Pczt::parse` rejects it
         // (and flag the asymmetry if `from_parts` accepted an invalid unparseable KeyOrigin!).
@@ -2298,6 +2343,11 @@ fn run_transaction_9(fx: &'static Fixtures, c: &mut Cursor<'_>) {
             fuzz_trace!(
                 "tx9 probe: Pczt::from_parts ACCEPTED set_key_origin(account=2^31); checked_signer forwarded_invalid_origin_to_callback={saw_invalid_origin}"
             );
+            // Main: the signer has no origin callback, so the Common half cannot fire here.
+            fuzz_trace!(
+                "[tx9-main] wallet Pczt::from_parts accepted in-memory account=2^31 origin; wire parse refused it; \
+                 main signer has no origin callback (forwarded={saw_invalid_origin})"
+            );
             if saw_invalid_origin {
                 KNOWN_DEFECT_TX9_INMEM_ORIGIN.inc();
                 if !defer_known_bugs() {
@@ -2315,6 +2365,7 @@ fn run_transaction_9(fx: &'static Fixtures, c: &mut Cursor<'_>) {
 // transaction-10: The wallet commits only to bodies it can spend
 // =============================================================================
 
+#[cfg(feature = "pre-main-checked-signer")]
 fn run_transaction_10(fx: &'static Fixtures, c: &mut Cursor<'_>) {
     TX10_HITS.inc();
     let mode = c.u8() % 5;
@@ -2386,7 +2437,7 @@ fn run_transaction_10(fx: &'static Fixtures, c: &mut Cursor<'_>) {
             body39.push(pq_script::OP_CHECKPQSIG);
             let sig = k.sign_bare(&test_digest, ctx);
             let ss = build_single_key_script_sig(&sig, &body39, pq_script::SIGHASH_ALL);
-            let pq_out = PqOutput::new(ParameterSet::Bonsai, sha256(&body39));
+            let pq_out = PqOutput::new(ParameterSet::Bonsai, script_commitment(&body39));
             assert!(
                 !matches!(pq_out.verify_spend(net_type, &ss, &checker), Ok(true)),
                 "tx10: 39-byte pk body must never spend"
@@ -2399,7 +2450,7 @@ fn run_transaction_10(fx: &'static Fixtures, c: &mut Cursor<'_>) {
                 // Even inside an unexecuted IF branch, legacy sig-checking opcodes are invalid!
                 let body = vec![0x00, 0x63, legacy_op, 0x68, 0x51]; // OP_0 OP_IF <legacy> OP_ENDIF OP_1
                 let ss = minimal_push(&body);
-                let pq_out = PqOutput::new(ParameterSet::Bonsai, sha256(&body));
+                let pq_out = PqOutput::new(ParameterSet::Bonsai, script_commitment(&body));
                 assert!(
                     pq_out.verify_spend(net_type, &ss, &checker).is_err(),
                     "tx10: body containing legacy opcode {legacy_op:#x} must be rejected"
@@ -2427,7 +2478,7 @@ fn run_transaction_10(fx: &'static Fixtures, c: &mut Cursor<'_>) {
                 ss21.extend_from_slice(&sig_push);
             }
             ss21.extend_from_slice(&minimal_push(&body21));
-            let pq_out = PqOutput::new(ParameterSet::Bonsai, sha256(&body21));
+            let pq_out = PqOutput::new(ParameterSet::Bonsai, script_commitment(&body21));
             assert!(
                 pq_out.verify_spend(net_type, &ss21, &checker).is_err(),
                 "tx10: 21-check path exceeds MAX_INPUT_CHECKS=20 and MUST fail"
@@ -2453,7 +2504,7 @@ fn run_transaction_10(fx: &'static Fixtures, c: &mut Cursor<'_>) {
             let mut ss = minimal_push(&sig_with_ht);
             ss.extend_from_slice(&minimal_push(&vec![0x00; bonsai::SIGNATURE_BYTES]));
             ss.extend_from_slice(&minimal_push(&body_with_drop));
-            let pq_out = PqOutput::new(ParameterSet::Bonsai, sha256(&body_with_drop));
+            let pq_out = PqOutput::new(ParameterSet::Bonsai, script_commitment(&body_with_drop));
             assert_eq!(
                 pq_out.verify_spend(net_type, &ss, &checker),
                 Ok(true),
@@ -2480,6 +2531,7 @@ fn run_transaction_10(fx: &'static Fixtures, c: &mut Cursor<'_>) {
 // transaction-11: Every signing path gives the same transaction + Combiner laws
 // =============================================================================
 
+#[cfg(feature = "pre-main-checked-signer")]
 fn run_transaction_11(fx: &'static Fixtures, c: &mut Cursor<'_>) {
     TX11_HITS.inc();
     let mode = c.u8() % 5;
@@ -2759,7 +2811,7 @@ fn run_transaction_11(fx: &'static Fixtures, c: &mut Cursor<'_>) {
                 &fx.threshold_keys[2].public_key,
             ];
             let thresh_body = build_threshold_body(&pks, 2);
-            let thresh_commit = sha256(&thresh_body);
+            let thresh_commit = script_commitment(&thresh_body);
             let thresh_coin =
                 PqTxOut::new(Zatoshis::const_from_u64(3_000_000), ParameterSet::Bonsai, thresh_commit);
             let out_coin = PqTxOut::new(
@@ -3312,6 +3364,15 @@ fn run_host_exposure_ledger_stress(fx: &'static Fixtures, c: &mut Cursor<'_>) {
             // Even when `store_signed` fails (empty funding or mutated signed PCZT), the signature
             // bytes already left the signer and are recorded in `ledger`; valid retry succeeds
             // idempotently with 0 new signer calls, while mutated `(pk, M')` yields distinct bytes!
+            let sq = match &fx.sqlite {
+                Ok(sq) => sq,
+                Err(e) => {
+                    // Main changed the wallet DB schema under the fixture's raw SQL.
+                    fuzz_trace!("[host_exposure mode 3] skipped: wallet DB fixture unavailable: {e}");
+                    GATED_ON_MAIN.inc();
+                    return;
+                }
+            };
             let mut db = fx.clone_wallet_db();
             let recipient = Destination::PqTransparent(PqTransparentReceiver::from_commitment(
                 fx.network.network_type(),
@@ -3321,15 +3382,17 @@ fn run_host_exposure_ledger_stress(fx: &'static Fixtures, c: &mut Cursor<'_>) {
             let pay_amount = 500_000 + (c.u64() % 500_000);
             let (pid, quote) = db
                 .propose_pq_transparent_spend(
-                    fx.sqlite_account,
-                    &fx.sqlite_tip,
+                    sq.account,
+                    &sq.tip,
                     vec![],
                     &recipient,
                     PaymentAmount::Exact(Zatoshis::from_u64(pay_amount).unwrap()),
+                    // Main added a confirmations policy; MIN matches the old one-confirmation rule.
+                    zcash_client_backend::data_api::wallet::ConfirmationsPolicy::MIN,
                     &FeeRule::standard(),
                 )
                 .expect("propose spend");
-            let sql_funding = [fx.sqlite_funding_tx.clone()];
+            let sql_funding = [sq.funding_tx.clone()];
             let mut pczt = Pczt::parse(
                 &quote.pczt.serialize(),
                 &fx.network,
@@ -3415,17 +3478,22 @@ fn run_host_exposure_ledger_stress(fx: &'static Fixtures, c: &mut Cursor<'_>) {
                     let honest = fx
                         .sign_for_public_key(req.public_key(), req.digest(), req.signing_context())
                         .unwrap();
-                    let framed = frame_bonsai_message(req.signing_context(), req.digest());
-                    let (forged, c_min, c2) = forge_noncanonical_l0_sha2(
+                    let (forged, c_min, c2) = forge_noncanonical_l0_blake2(
                         raw_mat.expose_secret(),
                         0, // Regular
                         &fx.watched[0].public_key,
-                        &framed,
+                        req.signing_context(),
+                        req.digest(),
                         &honest,
                     );
                     assert!(
-                        zpq_sha2_160::verify(&fx.watched[0].public_key, &framed, &forged),
-                        "clean-room forged non-canonical sig must pass zpq_sha2_160::verify()"
+                        zpq_blake2_160::verify(
+                            &fx.watched[0].public_key,
+                            req.digest(),
+                            req.signing_context(),
+                            &forged
+                        ),
+                        "clean-room forged non-canonical sig must pass zpq_blake2_160::verify()"
                     );
                     forged_c1_c2 = Some((c_min, c2));
                     forged_sig_saved = Some(forged.clone());
@@ -3459,6 +3527,39 @@ fn run_host_exposure_ledger_stress(fx: &'static Fixtures, c: &mut Cursor<'_>) {
         }
     }
 }
+
+// =============================================================================
+// Scenarios gated on main (2026-12-10 replay)
+// =============================================================================
+//
+// transaction-1, 4, 5, 6, 7, 8, 10 and 11 exercise APIs that Common main / wallet main
+// removed: the origin-checked signer (`KeyOriginMismatch`, `ForgedChange`, `SignerReview`),
+// `Pczt::txid`, `pq::output::signing_context` (fixed context since common#871),
+// `WalletDb::pq_transparent_watched_keys` and `QuotedPayment::matches_request`. They need
+// a rewrite against main's contract before target #32 can resume fuzzing. Build with
+// `--features pre-main-checked-signer` to see the old code; it does not compile on main.
+
+static GATED_ON_MAIN: Counter = Counter::new();
+
+macro_rules! gated_on_main {
+    ($($name:ident),*) => {$(
+        #[cfg(not(feature = "pre-main-checked-signer"))]
+        fn $name(_fx: &'static Fixtures, _c: &mut Cursor<'_>) {
+            GATED_ON_MAIN.inc();
+        }
+    )*};
+}
+
+gated_on_main!(
+    run_transaction_1,
+    run_transaction_4,
+    run_transaction_5,
+    run_transaction_6,
+    run_transaction_7,
+    run_transaction_8,
+    run_transaction_10,
+    run_transaction_11
+);
 
 // =============================================================================
 // libFuzzer entry point
