@@ -169,6 +169,7 @@ See [deploy/README.md](deploy/README.md) and [docs/deployment/droplet-provisioni
 | [deploy/README.md](deploy/README.md) | Portable DigitalOcean fleet lifecycle tooling + 7-invariant guarded teardown & unit tests |
 | `scripts/` | [run_all_smoke.sh](scripts/run_all_smoke.sh), [fetch_pinned_repos.py](scripts/fetch_pinned_repos.py), [rewrite_cargo_paths.py](scripts/rewrite_cargo_paths.py) |
 | [tools/CATALOG_README.md](tools/CATALOG_README.md) | 368-item property catalog ([tools/catalog.json](tools/catalog.json), [tools/BY-CATEGORY.md](tools/BY-CATEGORY.md)), query/traceability CLI, and [tools/release-pins/README.md](tools/release-pins/README.md) |
+| [tools/bonsai-fuzz/README.md](tools/bonsai-fuzz/README.md) | Funded live 3-pool (PQ Transparent Bonsai ↔ Legacy Transparent ↔ Shielded Ironwood) NU8 Testnet fork & Regtest fuzzer, 36-class adversarial mutation prober, expectation/post-check trace oracle, and latency telemetry |
 | [reproducers/README.md](reproducers/README.md) | Curated index & copies of 73 minimized crash reproducers mapped to `FF-*` finding IDs |
 | [results/pq-fuzz-20261206-run1/SUMMARY.md](results/pq-fuzz-20261206-run1/SUMMARY.md) | Complete verified cloud campaign archive (38 corpora, 1,538 artifacts, 38 logs, watcher state, env files, audit trail) |
 | [docs/findings/README.md](docs/findings/README.md) | Severity-ranked findings catalog, per-repo writeups, fix PR tracking, and companion cryptanalysis |
