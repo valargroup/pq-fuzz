@@ -17,12 +17,14 @@
 //! | [`bridge_abort`] | zcashd-compat's bridge entry points | A |
 //! | [`wallet_build`] | zcashd-compat's wallet builder, then Zakura's verifier | W, A |
 
+pub mod coins;
 pub mod known;
 mod parse;
 mod policy;
 mod rules;
 mod spend;
 
+pub use coins::coins;
 pub use parse::{compare_parse, structured_v7, tx_parse};
 pub use policy::sigops;
 pub use rules::tx_rules;
@@ -46,6 +48,7 @@ pub const TARGETS: &[(&str, Target)] = &[
     ("nu8x_legacy_script", legacy_script),
     ("nu8x_sighash", sighash),
     ("nu8x_sigops", sigops),
+    ("nu8x_coins", coins),
 ];
 
 /// The target named `name`.
