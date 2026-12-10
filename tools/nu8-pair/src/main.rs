@@ -10,6 +10,7 @@ mod ctx;
 mod oracle;
 mod packages;
 mod pair;
+mod peer;
 mod repro;
 mod rpc;
 mod scripts;
