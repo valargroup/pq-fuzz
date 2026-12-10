@@ -38,12 +38,17 @@ pub fn tx_parse(data: &[u8]) -> Outcome {
     outcome
 }
 
-/// Which of the three known decoder differences explains Zakura's and Common's verdicts.
+/// Which known decoder difference explains Zakura's and Common's verdicts.
 fn known_difference(
     bytes: &[u8],
     zakura: &Answer<Parsed>,
     common: &Answer<Parsed>,
 ) -> Option<Known> {
+    if let Answer::Reject(error) = zakura {
+        if let Some(rule) = ZAKURA_ONLY.iter().find(|rule| (rule.applies)(bytes, error)) {
+            return Some(Known::ZakuraOnly(rule));
+        }
+    }
     if !is_v7(bytes) {
         return None;
     }
@@ -52,12 +57,15 @@ fn known_difference(
             let tx = crate::party::zakura::decode(bytes).ok()?;
             let has_actions =
                 tx.orchard_actions().next().is_some() || tx.ironwood_actions().next().is_some();
-            if has_actions && error.contains("rk") {
+            if has_actions && INVALID_RK.iter().any(|text| error.contains(text)) {
                 return Some(Known::InvalidRk);
             }
-            // The rule must then fail in Zakura's consensus checks.
+            // The rule must then fail in Zakura's consensus checks, as one of the rules
+            // that `agreement.rs` lists.
             match ZAKURA.check_tx(&Env::nu8(), bytes, Context::Block) {
-                Answer::Reject(reason) => Some(Known::ConsensusRule(reason)),
+                Answer::Reject(reason) if is_decode_rule(&reason) => {
+                    Some(Known::ConsensusRule(reason))
+                }
                 _ => None,
             }
         }
@@ -73,7 +81,59 @@ fn known_difference(
     }
 }
 
-/// The known differences of `agreement.rs:1-15`.
+/// Common's decode errors for an Orchard or Ironwood `rk` that is not a valid point
+/// (`components/orchard.rs` `read_verification_key`, `Action::from_parts`).
+const INVALID_RK: [&str; 2] = ["invalid verification key", "identity `rk`"];
+
+/// Whether `reason`, a Zakura consensus rejection, is one of the rules that Common's
+/// decoder checks and Zakura's leaves to consensus (`agreement.rs:8-12`): the ZIP 248
+/// bundle-local rules, bundle availability, and the ZIP 203 expiry height range.
+fn is_decode_rule(reason: &str) -> bool {
+    const RULES: [&str; 4] = [
+        "v7 ",
+        "a v7 coinbase transaction MUST NOT",
+        "coinbase transaction MUST NOT have",
+        "must be less than the maximum",
+    ];
+    RULES.iter().any(|rule| reason.contains(rule))
+        || (reason.contains("coinbase expiry") && reason.contains("must be the same as the block"))
+}
+
+/// A Zakura decoder rejection of an encoding that zcashd-compat and Common decode, which
+/// no valid block carries. Common and zcashd-compat are still compared.
+struct ZakuraOnly {
+    /// What the difference is and why it stays.
+    what: &'static str,
+    /// Whether the difference explains Zakura's rejection `error` of `bytes`.
+    applies: fn(&[u8], &str) -> bool,
+}
+
+/// The decoder differences found by the nu8x smoke runs.
+const ZAKURA_ONLY: [ZakuraOnly; 3] = [
+    ZakuraOnly {
+        what: "Zakura's decoder refuses a proof whose size does not fit the bundle; \
+               zcashd-compat and Common fail it at proof verification",
+        applies: |_, error| error.contains("non-canonical shielded protocol proof size"),
+    },
+    ZakuraOnly {
+        what: "Zakura's decoder reads a coinbase's BIP 34 height; zcashd-compat and Common \
+               check the height in the block",
+        applies: |_, error| error.contains("Negative coinbase height"),
+    },
+    ZakuraOnly {
+        what: "Zakura's decoder refuses a header without the overwintered bit above version \
+               2; zcashd-compat's ContextualCheckTransaction refuses every such header after \
+               Overwinter",
+        applies: |bytes, error| {
+            let header = bytes
+                .get(..4)
+                .map_or(0, |b| u32::from_le_bytes(b.try_into().expect("four bytes")));
+            header >> 31 == 0 && header > 2 && error.contains("bad tx header")
+        },
+    },
+];
+
+/// The known differences of `agreement.rs:1-15`, and the Zakura-only rejections.
 enum Known {
     /// An Orchard or Ironwood `rk` that is not a valid point: Zakura keeps it as bytes,
     /// and signature verification fails it.
@@ -82,6 +142,8 @@ enum Known {
     ConsensusRule(String),
     /// A coinbase `blockHeight` above `Height::MAX`, which no block can carry.
     CoinbaseHeight,
+    /// An encoding only Zakura's decoder refuses.
+    ZakuraOnly(&'static ZakuraOnly),
 }
 
 /// Compares the three decoders on `bytes`.
@@ -118,6 +180,10 @@ fn compare(outcome: &mut Outcome, label: &str, bytes: &[u8]) {
         ),
         Some(Known::CoinbaseHeight) => outcome.verdicts(
             &format!("{label} verdict (known difference 3: coinbase blockHeight)"),
+            &[("common", common.clone()), ("zcashd", zcashd.clone())],
+        ),
+        Some(Known::ZakuraOnly(rule)) => outcome.verdicts(
+            &format!("{label} verdict (Zakura-only rejection: {})", rule.what),
             &[("common", common.clone()), ("zcashd", zcashd.clone())],
         ),
         None => outcome.verdicts(

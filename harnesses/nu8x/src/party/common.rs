@@ -55,7 +55,10 @@ pub fn parsed(tx: &Transaction) -> Result<Parsed, String> {
     let mut bytes = Vec::new();
     tx.write(&mut bytes).map_err(|e| format!("write: {e}"))?;
     let version = version(tx);
-    let auth_digest = if version >= 5 {
+    // ZIP 244 defines an auth digest for v5 and later; Common's `auth_commitment` hashes
+    // a header without the overwintered bit by its version number alone.
+    let overwintered = !matches!(tx.version(), TxVersion::Sprout(_));
+    let auth_digest = if overwintered && version >= 5 {
         let mut digest = [0; 32];
         digest.copy_from_slice(tx.auth_commitment().as_bytes());
         digest
