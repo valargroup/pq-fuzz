@@ -58,6 +58,7 @@ const OP_SWAP: u8 = 0x7c;
 const OP_2SWAP: u8 = 0x72;
 const OP_2ROT: u8 = 0x71;
 const OP_SIZE: u8 = 0x82;
+const OP_EQUAL: u8 = 0x87;
 const OP_EQUALVERIFY: u8 = 0x88;
 const OP_1ADD: u8 = 0x8b;
 const OP_1SUB: u8 = 0x8c;
@@ -87,7 +88,9 @@ const OP_CHECKLOCKTIMEVERIFY: u8 = 0xb1;
 const MAX_SCRIPT_OPERAND_BYTES: usize = 520;
 /// Minimum PQ output value accepted by Zakura mempool relay policy.
 pub const MIN_PQ_OUTPUT_ZATS: i64 = 57;
-/// Minimum legacy P2PKH output value safely above legacy dust.
+/// Exact minimum legacy P2PKH output value accepted by Zakura mempool relay policy (`Output::is_dust()`).
+pub const MIN_LEGACY_P2PKH_DUST_ZATS: i64 = 54;
+/// Default legacy P2PKH split output value safely above legacy dust.
 const MIN_LEGACY_OUTPUT_ZATS: i64 = 1_000;
 /// Past UNIX timestamp safely in the past for immediate timestamp-CLTV inclusion.
 const PAST_UNIX_TIMESTAMP_MAX: u32 = 1_700_000_000;
@@ -711,13 +714,13 @@ fn try_generate_candidate(
     // 4. Choose per-input sequences (ensuring non-final for any CLTV input!).
     let mut pq_sequences = Vec::with_capacity(pq_count);
     for &cltv in &pq_needs_cltv {
-        let seq = if cltv {
-            rng.u32_range(0, u32::MAX - 1)
-        } else if rng.chance(1, 3) {
-            match rng.u32_range(0, 2) {
-                0 => 0,
-                1 => u32::MAX - 1,
-                _ => rng.u32_range(1, u32::MAX - 2),
+        let seq = if cltv || rng.chance(1, 3) {
+            match rng.u32_range(0, 4) {
+                0 => 0x0000_0000,
+                1 => 0x0000_0001,
+                2 => 0x7fff_ffff,
+                3 => 0x8000_0000,
+                _ => u32::MAX - 1,
             }
         } else {
             u32::MAX
@@ -741,7 +744,17 @@ fn try_generate_candidate(
     let (legacy_splits, pq_rollovers, pq_only, rollover_templates) = match exact_boundary_mode {
         BoundaryMode::Exact57PqDust => {
             add_feat("boundary_57zat_pq_dust".to_string());
-            (vec![], vec![MIN_PQ_OUTPUT_ZATS], false, vec![LockTemplate::Single])
+            if rng.chance(1, 2) {
+                add_feat("boundary_54zat_legacy_dust".to_string());
+                (
+                    vec![MIN_LEGACY_P2PKH_DUST_ZATS],
+                    vec![MIN_PQ_OUTPUT_ZATS],
+                    false,
+                    vec![LockTemplate::Single],
+                )
+            } else {
+                (vec![], vec![MIN_PQ_OUTPUT_ZATS], false, vec![LockTemplate::Single])
+            }
         }
         BoundaryMode::ExactStandardInputMax | BoundaryMode::ExactMempoolTxMax => {
             (vec![], vec![], false, vec![])
@@ -814,6 +827,42 @@ fn try_generate_candidate(
         0
     };
 
+    // Randomly attach a ZIP 233 NSM burn (`value_deltas.nsm = -burn`) on valid v7 transactions!
+    let nsm_burn_zats = if matches!(exact_boundary_mode, BoundaryMode::None) && rng.chance(1, 5) {
+        let burn = match rng.u32_range(0, 3) {
+            0 => 1, // exact 1-zat minimum non-zero NSM burn!
+            1 => 57,
+            _ => rng.i64_range(10, 250),
+        };
+        add_feat("zip233_nsm_burn".to_string());
+        burn
+    } else {
+        0
+    };
+
+    // Randomly attach a standard 0-zat `OP_RETURN` data-carrier output (0B..=80B payload) when legacy outputs allowed!
+    let op_return_data = if matches!(exact_boundary_mode, BoundaryMode::None)
+        && !pq_only
+        && rng.chance(1, 5)
+    {
+        let payload_len = match rng.u32_range(0, 3) {
+            0 => 0,
+            1 => 32,
+            2 => 80, // exact 80B payload => 83B script (MAX_OP_RETURN_RELAY)!
+            _ => rng.usize_range(1, 79),
+        };
+        add_feat(if payload_len == 80 {
+            "op_return_80b".to_string()
+        } else if payload_len == 0 {
+            "op_return_0b".to_string()
+        } else {
+            "op_return".to_string()
+        });
+        Some(rng.bytes(payload_len))
+    } else {
+        None
+    };
+
     if legacy_count > 0 {
         add_feat(format!("mixed_legacy_{legacy_count}"));
     }
@@ -825,10 +874,11 @@ fn try_generate_candidate(
         });
     }
 
-    // 6. Auto-size unequal coin denominations so every tx cleanly covers fee + outputs + buffer
+    // 6. Auto-size unequal coin denominations so every tx cleanly covers fee + burn + outputs + buffer
     //    without wasting huge amounts of Testnet funds!
     let extra_out_sum: i64 = legacy_splits.iter().copied().sum::<i64>()
-        + pq_rollovers.iter().copied().sum::<i64>();
+        + pq_rollovers.iter().copied().sum::<i64>()
+        + nsm_burn_zats;
     let est_sigs_total: i64 = i64::try_from(max_sigs.min(40)).unwrap_or(20);
     // Initial generous probe budget (then shrunk cleanly to exact fee + outputs + modest return).
     let probe_total = (est_sigs_total * 26_000) + extra_out_sum + 250_000;
@@ -844,6 +894,8 @@ fn try_generate_candidate(
         legacy_output_splits_zats: legacy_splits,
         pq_rollover_outputs_zats: pq_rollovers,
         pq_only_outputs: pq_only,
+        nsm_burn_zats,
+        op_return_data,
     });
 
     let case_id = format!("fuzz-{sub_profile}-{case_index:04}-{case_seed:016x}");
@@ -1033,8 +1085,12 @@ fn build_crazy_ast_lock(
         emit_random_guard(&mut b, rng, lock_time_raw);
     }
 
-    // Emit the main authentication AST (depth 0..=2 recursive branching + threshold + altstack sig!).
-    let depth = rng.usize_range(0, 2);
+    // Emit the main authentication AST (depth 0..=4 recursive branching + exotic auth gadgets!).
+    let depth = if rng.chance(1, 5) {
+        rng.usize_range(3, 4)
+    } else {
+        rng.usize_range(0, 2)
+    };
     emit_auth_ast(&mut b, rng, max_sigs.clamp(1, 8), depth, lock_time_raw);
 
     let sigs = b.active_sigs;
@@ -1045,7 +1101,7 @@ fn build_crazy_ast_lock(
 
 /// Emits a net-0 stack guard gadget (consumes its witness items, leaves stack unchanged).
 fn emit_random_guard(b: &mut ScriptBuilder, rng: &mut FuzzRng, lock_time_raw: u32) {
-    match rng.u32_range(0, 11) {
+    match rng.u32_range(0, 17) {
         0 => emit_guard_hashlock(b, rng),
         1 => emit_guard_dup_ifdup(b, rng),
         2 => emit_guard_stack_gymnastics(b, rng),
@@ -1057,8 +1113,181 @@ fn emit_random_guard(b: &mut ScriptBuilder, rng: &mut FuzzRng, lock_time_raw: u3
         8 => emit_guard_altstack_blob(b, rng),
         9 => emit_guard_nip_large_filler(b, rng),
         10 => emit_guard_optional_if_guard(b, rng, lock_time_raw),
+        11 => emit_guard_sha256_hash256_equiv(b, rng),
+        12 if lock_time_raw > 0 => emit_guard_multi_cltv_ascending(b, rng, lock_time_raw),
+        13 => emit_guard_depth_and_size_large(b, rng),
+        14 => emit_guard_32bit_boundary_arith(b, rng),
+        15 => emit_guard_hash_branched_if(b, rng),
+        16 => emit_guard_altstack_double_lifo(b, rng),
         _ => emit_guard_arithmetic(b, rng),
     }
+}
+
+/// Tests SHA256(SHA256(x)) == HASH256(x) at exact SHA-256 block boundaries (0, 1, 55, 56, 63, 64, 65, 520B)!
+fn emit_guard_sha256_hash256_equiv(b: &mut ScriptBuilder, rng: &mut FuzzRng) {
+    let lens = [0usize, 1, 55, 56, 63, 64, 65, MAX_SCRIPT_OPERAND_BYTES];
+    let len = lens[rng.usize_range(0, lens.len() - 1)];
+    let msg = rng.bytes(len);
+    b.add_witness_literal(msg);
+    b.push_op(OP_DUP);
+    b.push_op(OP_SHA256);
+    b.push_op(OP_SHA256);
+    b.push_op(OP_SWAP);
+    b.push_op(OP_HASH256);
+    b.push_op(OP_EQUALVERIFY);
+    b.add_tag(format!("sha256_hash256_equiv_{len}b"));
+}
+
+/// Chains 2..=3 ascending OP_CHECKLOCKTIMEVERIFY opcodes in the same script body!
+fn emit_guard_multi_cltv_ascending(b: &mut ScriptBuilder, rng: &mut FuzzRng, lock_time_raw: u32) {
+    let base = if lock_time_raw >= LOCKTIME_TIMESTAMP_THRESHOLD {
+        LOCKTIME_TIMESTAMP_THRESHOLD
+    } else {
+        1
+    };
+    let mid = base.saturating_add(lock_time_raw.saturating_sub(base) / 2);
+    for &t in &[base, mid, lock_time_raw] {
+        if rng.chance(4, 5) || t == lock_time_raw {
+            b.push_num(i64::from(t));
+            b.push_op(OP_CHECKLOCKTIMEVERIFY);
+            b.push_op(OP_DROP);
+        }
+    }
+    b.needs_cltv = true;
+    b.add_tag(if lock_time_raw >= LOCKTIME_TIMESTAMP_THRESHOLD {
+        "multi_cltv_unix_chain"
+    } else {
+        "multi_cltv_height_chain"
+    });
+}
+
+/// Exercises OP_SIZE directly on a >520B..7812B stack element + OP_DEPTH check (exempt from 520B operand cap!).
+fn emit_guard_depth_and_size_large(b: &mut ScriptBuilder, rng: &mut FuzzRng) {
+    let len = match rng.u32_range(0, 3) {
+        0 => 521,
+        1 => 4096,
+        2 => MAX_ARGUMENT_BYTES, // exact 7,812B blob!
+        _ => rng.usize_range(521, 3000),
+    };
+    let blob = rng.bytes(len);
+    b.add_witness_literal(blob);
+    b.push_op(OP_SIZE);
+    b.push_num(i64::try_from(len).unwrap_or(521));
+    b.push_op(OP_EQUALVERIFY);
+    b.push_op(OP_DEPTH);
+    b.push_op(OP_1);
+    b.push_op(OP_GREATERTHANOREQUAL);
+    b.push_op(OP_VERIFY);
+    b.push_op(OP_DROP);
+    b.add_tag(if len == MAX_ARGUMENT_BYTES {
+        "op_size_7812_blob"
+    } else {
+        "op_size_depth_gt520"
+    });
+}
+
+/// Exercises 32-bit CScriptNum edge values (i32::MAX, -i32::MAX, NEGATE, ABS, WITHIN, MIN, MAX, BOOLAND/OR).
+fn emit_guard_32bit_boundary_arith(b: &mut ScriptBuilder, rng: &mut FuzzRng) {
+    let big: i64 = 2_147_483_647; // i32::MAX (exact 4-byte max CScriptNum!)
+    match rng.u32_range(0, 3) {
+        0 => {
+            // OP_NEGATE + OP_ABS on i32::MAX!
+            b.add_witness_literal(encode_script_num(big));
+            b.push_op(OP_NEGATE);
+            b.push_num(-big);
+            b.push_op(OP_NUMEQUALVERIFY);
+            b.add_witness_literal(encode_script_num(-big));
+            b.push_op(OP_ABS);
+            b.push_num(big);
+            b.push_op(OP_NUMEQUALVERIFY);
+            b.add_tag("arith_i32_max_neg_abs");
+        }
+        1 => {
+            // OP_WITHIN at negative & positive boundaries: (-100 within [-100, 100)) == 1
+            let lo = rng.i64_range(-100_000, 0);
+            let hi = rng.i64_range(1, 100_000);
+            let x = if rng.chance(1, 2) { lo } else { hi - 1 };
+            b.add_witness_literal(encode_script_num(x));
+            b.push_num(lo);
+            b.push_num(hi);
+            b.push_op(OP_WITHIN);
+            b.push_op(OP_VERIFY);
+            b.add_tag("arith_within_edge");
+        }
+        2 => {
+            // OP_MIN / OP_MAX / OP_NUMNOTEQUAL
+            let x = rng.i64_range(-500_000, -1);
+            let y = rng.i64_range(1, 500_000);
+            b.add_witness_literal(encode_script_num(y));
+            b.add_witness_literal(encode_script_num(x));
+            b.push_op(OP_MIN);
+            b.push_num(x);
+            b.push_op(OP_NUMEQUALVERIFY);
+            b.push_num(x);
+            b.push_num(y);
+            b.push_op(OP_MAX);
+            b.push_num(y);
+            b.push_op(OP_NUMEQUALVERIFY);
+            b.push_num(x);
+            b.push_num(y);
+            b.push_op(OP_NUMNOTEQUAL);
+            b.push_op(OP_VERIFY);
+            b.add_tag("arith_min_max_neq");
+        }
+        _ => {
+            // OP_BOOLAND / OP_BOOLOR / OP_NOT / OP_0NOTEQUAL
+            b.add_witness_literal(encode_script_num(-42));
+            b.push_op(OP_0NOTEQUAL);
+            b.push_op(OP_1);
+            b.push_op(OP_BOOLAND);
+            b.push_op(OP_0);
+            b.push_op(OP_BOOLOR);
+            b.push_op(OP_NOT);
+            b.push_op(OP_NOT);
+            b.push_op(OP_VERIFY);
+            b.add_tag("arith_bool_logic");
+        }
+    }
+}
+
+/// Hash-locked conditional branch: `OP_SHA256 <digest> OP_EQUAL OP_IF <check> OP_ELSE OP_RETURN OP_ENDIF`.
+fn emit_guard_hash_branched_if(b: &mut ScriptBuilder, rng: &mut FuzzRng) {
+    let pre_len = rng.usize_range(1, 64);
+    let pre = rng.bytes(pre_len);
+    let digest = Sha256::digest(&pre).to_vec();
+    b.add_witness_literal(pre);
+    b.push_op(OP_SHA256);
+    b.push_data_bytes(&digest);
+    b.push_op(OP_EQUAL);
+    b.push_op(OP_IF);
+    b.push_op(OP_NOP);
+    b.push_op(OP_ELSE);
+    b.push_op(OP_RETURN);
+    b.push_op(OP_ENDIF);
+    b.add_tag("hash_locked_if_branch");
+}
+
+/// Stashes TWO >520B blobs onto the altstack and verifies LIFO retrieval sizes!
+fn emit_guard_altstack_double_lifo(b: &mut ScriptBuilder, rng: &mut FuzzRng) {
+    let len1 = rng.usize_range(521, 1500);
+    let len2 = rng.usize_range(521, 1500);
+    let b1 = rng.bytes(len1);
+    let b2 = rng.bytes(len2);
+    b.add_witness_literal(b1); // popped first -> pushed to altstack bottom
+    b.add_witness_literal(b2); // popped second -> pushed to altstack top
+    b.push_op(OP_TOALTSTACK);
+    b.push_op(OP_TOALTSTACK);
+    b.push_op(OP_FROMALTSTACK); // retrieves b2 first (LIFO)!
+    b.push_op(OP_SIZE);
+    b.push_num(i64::try_from(len2).unwrap_or(521));
+    b.push_op(OP_EQUALVERIFY);
+    b.push_op(OP_DROP);
+    b.push_op(OP_FROMALTSTACK); // retrieves b1 second!
+    b.push_op(OP_SIZE);
+    b.push_num(i64::try_from(len1).unwrap_or(521));
+    b.push_op(OP_EQUALVERIFY);
+    b.push_op(OP_DROP);
+    b.add_tag("altstack_double_lifo_gt520");
 }
 
 fn emit_guard_hashlock(b: &mut ScriptBuilder, rng: &mut FuzzRng) {
@@ -1487,7 +1716,7 @@ fn emit_auth_ast(
     if lock_time_raw > 0 && b.op_count < 160 && rng.chance(1, 3) {
         emit_guard_cltv(b, rng, lock_time_raw);
     }
-    match rng.u32_range(0, 5) {
+    match rng.u32_range(0, 11) {
         0 => {
             // Single key with OP_TOALTSTACK + optional 0 OP_ROLL directly on 7,812B signature!
             let slot = b.alloc_key();
@@ -1526,26 +1755,124 @@ fn emit_auth_ast(
             emit_threshold_body(b, rng, k, n);
         }
         3 => {
-            // Single OP_CHECKPQSIGVERIFY OP_1
+            // Direct OP_SIZE check on a real 7,812-byte Bonsai signature before OP_CHECKPQSIG!
             let slot = b.alloc_key();
             b.add_witness_sig(slot);
-            b.push_pk(slot);
-            b.push_op(OP_CHECKPQSIGVERIFY);
-            b.push_op(OP_1);
-            b.add_tag("single_verify");
-        }
-        4 => {
-            // Weird 1-of-n threshold with declined empty sigs!
-            let n = rng.usize_range(2, 5);
-            emit_threshold_body(b, rng, 1, n);
-        }
-        _ => {
-            // Plain single OP_CHECKPQSIG
-            let slot = b.alloc_key();
-            b.add_witness_sig(slot);
+            b.push_op(OP_SIZE);
+            b.push_num(i64::try_from(ParameterSet::Bonsai.signature_bytes()).unwrap_or(7812));
+            b.push_op(OP_EQUALVERIFY);
             b.push_pk(slot);
             b.push_op(OP_CHECKPQSIG);
-            b.add_tag("single_sig");
+            b.add_tag("sig_size_7812_check");
+        }
+        4 if max_sigs >= 2 => {
+            // Multi-sig altstack LIFO juggler: stash TWO 7,812B signatures onto altstack,
+            // run a hash/arith puzzle on the main stack, then pop & verify both in LIFO order!
+            let s1 = b.alloc_key();
+            let s2 = b.alloc_key();
+            b.add_witness_sig(s1);
+            b.add_witness_sig(s2);
+            b.push_op(OP_TOALTSTACK); // s1 bottom of altstack
+            b.push_op(OP_TOALTSTACK); // s2 top of altstack
+            if b.op_count < 150 {
+                emit_guard_hashlock(b, rng);
+            }
+            b.push_op(OP_FROMALTSTACK); // pops s2
+            b.push_op(OP_0);
+            b.push_op(OP_ROLL);
+            b.push_pk(s2);
+            b.push_op(OP_CHECKPQSIGVERIFY);
+            b.push_op(OP_FROMALTSTACK); // pops s1
+            b.push_pk(s1);
+            b.push_op(OP_CHECKPQSIG);
+            b.add_tag("altstack_multi_sig_juggle");
+        }
+        5 => {
+            // Inverted declined signature: `OP_0 <pk> OP_CHECKPQSIG OP_NOT` (0 real sigs -> legal!).
+            // Combine with a hashlock so the coin isn't trivially anyone-can-spend without preimage.
+            if b.op_count < 160 {
+                emit_guard_hashlock(b, rng);
+            }
+            let slot = b.alloc_key();
+            b.add_witness_literal(Vec::new()); // declined empty sig!
+            b.push_pk(slot);
+            b.push_op(OP_CHECKPQSIG);
+            b.push_op(OP_NOT);
+            b.add_tag("inverted_declined_pqsig");
+        }
+        6 => {
+            // Keyless pure hash+arith+CLTV PQ script (0 Bonsai keys, 0 CHECKPQSIG* opcodes!).
+            emit_guard_hashlock(b, rng);
+            if b.op_count < 160 {
+                emit_guard_32bit_boundary_arith(b, rng);
+            }
+            b.push_op(OP_1);
+            b.add_tag("keyless_pq_puzzle");
+        }
+        7 => {
+            // 0-of-N all-declined OP_CHECKPQSIGADD threshold (`base == target`, 0 real sigs!).
+            let n = rng.usize_range(2, 5);
+            let base = rng.i64_range(-50, 50);
+            for _ in 0..n {
+                b.add_witness_literal(Vec::new()); // all declined!
+            }
+            b.push_num(base);
+            for _ in 0..n {
+                let s = b.alloc_key();
+                b.push_pk(s);
+                b.push_op(OP_CHECKPQSIGADD);
+            }
+            b.push_num(base);
+            b.push_op(OP_NUMEQUAL);
+            b.add_tag(format!("thresh_0of{n}_all_declined"));
+        }
+        8 if max_sigs >= 2 => {
+            // Duplicate-pubkey threshold: same Bonsai key slot reused twice on the same digest!
+            let s = b.alloc_key();
+            let sign_both = rng.chance(1, 2);
+            b.add_witness_sig(s);
+            if sign_both {
+                b.add_witness_sig(s);
+            } else {
+                b.add_witness_literal(Vec::new());
+            }
+            b.push_pk(s);
+            b.push_op(OP_CHECKPQSIG);
+            b.push_pk(s);
+            b.push_op(OP_CHECKPQSIGADD);
+            b.push_num(if sign_both { 2 } else { 1 });
+            b.push_op(OP_NUMEQUAL);
+            b.add_tag(if sign_both {
+                "dup_pubkey_2of2_signed"
+            } else {
+                "dup_pubkey_1of2_mixed"
+            });
+        }
+        9 => {
+            // Sparse 1-of-N threshold (up to 1-of-25 with 24 declined OP_0 slots + 1 real sig!).
+            let n = if rng.chance(1, 2) {
+                25
+            } else {
+                rng.usize_range(4, 15)
+            };
+            emit_threshold_body(b, rng, 1, n);
+            if n == 25 {
+                b.add_tag("sparse_1of25_declined");
+            }
+        }
+        _ => {
+            // Single OP_CHECKPQSIGVERIFY OP_1 or plain OP_CHECKPQSIG
+            let slot = b.alloc_key();
+            b.add_witness_sig(slot);
+            b.push_pk(slot);
+            if rng.chance(1, 2) {
+                b.push_op(OP_CHECKPQSIGVERIFY);
+                b.push_op(OP_1);
+                b.add_tag("single_verify");
+            } else {
+                b.push_op(OP_CHECKPQSIG);
+                b.add_tag("single_sig");
+            }
         }
     }
 }

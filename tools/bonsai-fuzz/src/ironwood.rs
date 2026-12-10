@@ -320,6 +320,10 @@ pub struct WitnessedIronwoodNote {
     pub nullifier_bytes: [u8; 32],
     /// Up-to-date incremental Merkle witness at `IronwoodLedger::last_scanned_height`.
     pub witness: IncrementalWitness<MerkleHashOrchard, 32>,
+    /// Snapshot of the Merkle witness taken at the end of `created_height` (for historical-anchor spends!).
+    pub creation_witness: Option<IncrementalWitness<MerkleHashOrchard, 32>>,
+    /// Block-end Ironwood commitment tree anchor at `created_height`.
+    pub creation_anchor: Option<Anchor>,
     /// Block height where this note was created.
     pub created_height: u32,
     /// Block hash where this note was created.
@@ -343,6 +347,16 @@ impl WitnessedIronwoodNote {
     /// Anchor matching this note's current witness.
     pub fn anchor(&self) -> Anchor {
         self.witness.root().into()
+    }
+
+    /// Returns a cloned note whose witness is rewound to its historical `created_height` anchor,
+    /// along with that historical [`Anchor`], if available.
+    pub fn as_historical_spend(&self) -> Option<(Self, Anchor)> {
+        let cw = self.creation_witness.clone()?;
+        let ca = self.creation_anchor?;
+        let mut cloned = self.clone();
+        cloned.witness = cw;
+        Some((cloned, ca))
     }
 }
 
@@ -498,12 +512,23 @@ impl IronwoodLedger {
                             value_zats,
                             nullifier_bytes: nf_bytes,
                             witness,
+                            creation_witness: None,
+                            creation_anchor: None,
                             created_height: h,
                             created_block_hash: bh.clone(),
                             spent: already_spent,
                             memo,
                         });
                     }
+                }
+            }
+
+            // Snapshot exact end-of-block witness & anchor for every note created in block `h`!
+            let block_end_anchor = Anchor::from(self.tree.root());
+            for n in &mut self.notes {
+                if n.created_height == h && n.creation_anchor.is_none() {
+                    n.creation_witness = Some(n.witness.clone());
+                    n.creation_anchor = Some(block_end_anchor);
                 }
             }
 
@@ -541,6 +566,11 @@ impl IronwoodLedger {
             .filter(|n| !n.spent)
             .map(|n| n.value_zats)
             .sum()
+    }
+
+    /// All confirmed spent Ironwood nullifiers observed so far (useful for live double-spend probes).
+    pub fn spent_nullifiers(&self) -> Vec<[u8; 32]> {
+        self.spent_nullifiers.iter().copied().collect()
     }
 }
 
@@ -1287,6 +1317,8 @@ mod tests {
             value_zats: 200_000,
             nullifier_bytes: iw_key.note_nullifier_bytes(&note),
             witness: witness.expect("witness"),
+            creation_witness: None,
+            creation_anchor: None,
             created_height: 100,
             created_block_hash: "00".repeat(32),
             spent: false,

@@ -488,10 +488,13 @@ impl MockChainState {
     /// Validates a submitted v7 transaction with Zakura's real script verifier & relay rules!
     fn accept_raw_transaction(&mut self, raw_hex: &str) -> Result<String, String> {
         let bytes = hex::decode(raw_hex).map_err(|e| format!("bad hex: {e}"))?;
-        let tx: Transaction = bytes
-            .as_slice()
+        let mut cursor = bytes.as_slice();
+        let tx: Transaction = (&mut cursor)
             .zcash_deserialize_into()
             .map_err(|e| format!("deserialize failed: {e}"))?;
+        if !cursor.is_empty() {
+            return Err(format!("trailing bytes after transaction ({} bytes)", cursor.len()));
+        }
         let txid = tx.hash().to_string();
 
         if let Some((_, _, Some(_))) = self.txs.get(&txid) {
@@ -501,7 +504,8 @@ impl MockChainState {
             return Err("transaction already exists in mempool".to_string());
         }
 
-        // Resolve spent legacy & PQ prevouts strictly from active UTXOs, checking coin kind!
+        // Resolve spent legacy & PQ prevouts strictly from active UTXOs OR unmined mempool parents
+        // (matching Zakura PR #2965!), strictly checking coin kind!
         let mut spent_legacy = Vec::new();
         let mut spent_pq = Vec::new();
         let mut seen = HashSet::new();
@@ -512,28 +516,49 @@ impl MockChainState {
             if !seen.insert(key.clone()) {
                 return Err(format!("duplicate input {key}"));
             }
-            let utxo = self
-                .utxos
-                .get(&key)
-                .ok_or_else(|| format!("missing or spent legacy UTXO {key}"))?;
-            if utxo.is_pq {
-                return Err(format!("legacy input cannot spend PQ coin {key}"));
+            if let Some(utxo) = self.utxos.get(&key) {
+                if utxo.is_pq {
+                    return Err(format!("legacy input cannot spend PQ coin {key}"));
+                }
+                spent_legacy.push(utxo.legacy_output.clone().expect("legacy out"));
+            } else if let Some((_, parent_tx, None)) = self.txs.get(&op.hash.to_string()) {
+                if !self.mempool.contains(&op.hash.to_string()) {
+                    return Err(format!("missing or spent legacy UTXO {key}"));
+                }
+                let idx = usize::try_from(op.index).map_err(|_| "bad index")?;
+                if idx < parent_tx.outputs().len() {
+                    spent_legacy.push(parent_tx.outputs()[idx].clone());
+                } else {
+                    return Err(format!("legacy input cannot spend PQ mempool coin {key}"));
+                }
+            } else {
+                return Err(format!("missing or spent legacy UTXO {key}"));
             }
-            spent_legacy.push(utxo.legacy_output.clone().expect("legacy out"));
         }
         for pq_in in tx.pq_inputs() {
             let key = format_outpoint(&pq_in.outpoint);
             if !seen.insert(key.clone()) {
                 return Err(format!("duplicate PQ input {key}"));
             }
-            let utxo = self
-                .utxos
-                .get(&key)
-                .ok_or_else(|| format!("missing or spent PQ UTXO {key}"))?;
-            if !utxo.is_pq {
-                return Err(format!("PQ input cannot spend legacy coin {key}"));
+            if let Some(utxo) = self.utxos.get(&key) {
+                if !utxo.is_pq {
+                    return Err(format!("PQ input cannot spend legacy coin {key}"));
+                }
+                spent_pq.push(utxo.pq_output.expect("pq out"));
+            } else if let Some((_, parent_tx, None)) = self.txs.get(&pq_in.outpoint.hash.to_string()) {
+                if !self.mempool.contains(&pq_in.outpoint.hash.to_string()) {
+                    return Err(format!("missing or spent PQ UTXO {key}"));
+                }
+                let idx = usize::try_from(pq_in.outpoint.index).map_err(|_| "bad index")?;
+                let leg_n = parent_tx.outputs().len();
+                if idx >= leg_n && idx - leg_n < parent_tx.pq_outputs().len() {
+                    spent_pq.push(parent_tx.pq_outputs()[idx - leg_n]);
+                } else {
+                    return Err(format!("PQ input cannot spend legacy mempool coin {key}"));
+                }
+            } else {
+                return Err(format!("missing or spent PQ UTXO {key}"));
             }
-            spent_pq.push(utxo.pq_output.expect("pq out"));
         }
 
         // Enforce Ironwood anchor validity & nullifier double-spend rules just like zakurad!
@@ -686,6 +711,12 @@ impl MockChainState {
         // Mine one empty replacement block at `keep_height + 1` with a new hash.
         let new_h = self.tip().height + 1;
         self.push_empty_block(new_h);
+    }
+
+    /// Simulates mempool eviction of `txid` (drops it from mempool & tx store without mining it).
+    fn evict_from_mempool(&mut self, txid: &str) {
+        self.mempool.retain(|id| id != txid);
+        self.txs.remove(txid);
     }
 }
 
@@ -1011,10 +1042,20 @@ fn dispatch_rpc(st: &mut MockChainState, method: &str, params: &Value) -> Value 
                             "txid": txid,
                             "hex": returned_hex,
                         });
-                        if let Some(bh) = bh_opt {
-                            obj["blockhash"] = json!(bh);
-                            obj["confirmations"] = json!(1);
-                            obj["in_active_chain"] = json!(true);
+                        let in_mp = st.mempool.iter().any(|id| id == txid);
+                        if !in_mp {
+                            if let Some(bh) = bh_opt {
+                                obj["blockhash"] = json!(bh);
+                                if let Some(b) = st.blocks.iter().find(|b| &b.hash == bh) {
+                                    let confs = st.tip().height.saturating_sub(b.height).saturating_add(1);
+                                    obj["height"] = json!(b.height);
+                                    obj["confirmations"] = json!(confs);
+                                    obj["in_active_chain"] = json!(true);
+                                } else {
+                                    obj["confirmations"] = json!(0);
+                                    obj["in_active_chain"] = json!(false);
+                                }
+                            }
                         }
                         ok(obj)
                     }
@@ -2389,17 +2430,23 @@ async fn acceptance_9_live_randomized_fuzz_waves_and_adversarial_probes() {
     let fuzz_opts = FuzzOptions {
         seed: Some(0xface_b00c_2026),
         profile: FuzzProfile::Chaos,
-        waves: 3,
+        duration: None,
+        waves: Some(3),
         per_wave: 4,
         max_sigs_per_tx: 8,
         adversarial_probes: 8,
         workers: 2,
         poll_interval: Duration::from_millis(20),
         max_wait: Duration::from_secs(60),
+        wave_cooldown: Duration::ZERO,
+        stop_when_empty: true,
         sweep_rollovers: true,
         include_ironwood: false,
+        include_mempool_chains: true,
         include_offline_matrix: false,
+        quiet: true,
         rpc_timeout: Duration::from_secs(10),
+        ..FuzzOptions::default()
     };
 
     let report = cmd_fuzz(
@@ -2510,17 +2557,23 @@ async fn acceptance_10_three_pool_ironwood_pq_legacy_fuzz_and_unexpected_accept_
         let fuzz_opts = FuzzOptions {
             seed: Some(0x1200_7777_2026),
             profile: FuzzProfile::IronwoodCrosspool,
-            waves: 3,
+            duration: None,
+            waves: Some(3),
             per_wave: 2,
             max_sigs_per_tx: 4,
             adversarial_probes: 6,
             workers: 2,
             poll_interval: Duration::from_millis(20),
             max_wait: Duration::from_secs(60),
+            wave_cooldown: Duration::ZERO,
+            stop_when_empty: true,
             sweep_rollovers: true,
             include_ironwood: true,
+            include_mempool_chains: false,
             include_offline_matrix: false,
+            quiet: true,
             rpc_timeout: Duration::from_secs(10),
+            ..FuzzOptions::default()
         };
 
         let report = cmd_fuzz(
@@ -2595,17 +2648,23 @@ async fn acceptance_10_three_pool_ironwood_pq_legacy_fuzz_and_unexpected_accept_
         let fuzz_opts = FuzzOptions {
             seed: Some(0xbad_c0de_1234),
             profile: FuzzProfile::ScriptAst,
-            waves: 1,
+            duration: None,
+            waves: Some(1),
             per_wave: 1,
             max_sigs_per_tx: 3,
             adversarial_probes: 6,
             workers: 1,
             poll_interval: Duration::from_millis(20),
             max_wait: Duration::from_secs(30),
+            wave_cooldown: Duration::ZERO,
+            stop_when_empty: true,
             sweep_rollovers: false,
             include_ironwood: false,
+            include_mempool_chains: false,
             include_offline_matrix: false,
+            quiet: true,
             rpc_timeout: Duration::from_secs(10),
+            ..FuzzOptions::default()
         };
 
         let report = cmd_fuzz(&state_dir, std::slice::from_ref(&alice), None, None, fuzz_opts)
@@ -2636,5 +2695,285 @@ async fn acceptance_10_three_pool_ironwood_pq_legacy_fuzz_and_unexpected_accept_
                 .any(|t| t.verdict == TraceVerdict::UnexpectedAccept && t.raw_hex.is_some()),
             "fuzz-traces.jsonl must contain UnexpectedAccept trace with reproducer raw_hex"
         );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn acceptance_11_duration_campaign_lifecycle_followthrough_eviction_reorg_and_mempool_chains() {
+    use bonsai_fuzz::traces::{
+        CampaignStatusSnapshot, LifecycleTracker, LifecycleTransitionRecord, TxExpectation,
+        TxLifecycleState, TxTraceRecord,
+    };
+
+    // Part A: Explicit duration-based campaign (mirroring the default 24h mode over a 3s window!)
+    // verifying continuous wave rotation, unmined PQ mempool chains, DeeplyConfirmed follow-through,
+    // atomic `campaign-status.json`, `fuzz-lifecycle.jsonl`, and exact 3-pool + NSM reconciliation!
+    {
+        let dir = tempdir().expect("tempdir");
+        let state_dir = dir.path().join("duration-campaign");
+        let alice = TreasuryKey::generate(NetworkMode::Testnet).expect("alice");
+        let bob = TreasuryKey::generate(NetworkMode::Testnet).expect("bob");
+
+        let server = MockForkServer::start(NetworkMode::Testnet).await;
+        {
+            let mut s = server.state.lock().expect("lock");
+            s.inject_payment(&alice.address(), 25_000_000, false, false);
+            s.inject_payment(&bob.address(), 25_000_000, false, false);
+        }
+
+        cmd_init(
+            &state_dir,
+            &server.manifest_url(),
+            &server.rpc_url(),
+            server.checkpoint(),
+            None,
+            false,
+            Duration::from_secs(10),
+        )
+        .await
+        .expect("init");
+
+        // Verify default FuzzOptions is 24 hours straight!
+        let defaults = FuzzOptions::default();
+        assert_eq!(defaults.duration, Some(Duration::from_secs(86_400)));
+        assert_eq!(defaults.waves, None);
+        assert!(defaults.include_ironwood);
+        assert!(defaults.include_mempool_chains);
+
+        let fuzz_opts = FuzzOptions {
+            seed: Some(0x24_0000_7777),
+            profile: FuzzProfile::Chaos,
+            duration: Some(Duration::from_secs(3)),
+            waves: None,
+            per_wave: 2,
+            max_sigs_per_tx: 4,
+            adversarial_probes: 6,
+            workers: 2,
+            poll_interval: Duration::from_millis(15),
+            max_wait: Duration::from_secs(30),
+            wave_cooldown: Duration::ZERO,
+            deep_confirm_depth: 2,
+            stop_when_empty: true,
+            sweep_rollovers: true,
+            include_ironwood: true,
+            include_mempool_chains: true,
+            include_offline_matrix: false,
+            quiet: true,
+            rpc_timeout: Duration::from_secs(10),
+        };
+
+        let report = cmd_fuzz(
+            &state_dir,
+            &[alice.clone(), bob.clone()],
+            None,
+            None,
+            fuzz_opts,
+        )
+        .await
+        .expect("duration-based campaign must succeed");
+
+        assert_eq!(report.stop_reason, "completed_duration");
+        assert!(report.waves_executed >= 1);
+        assert!(
+            report.mempool_chain_txs_confirmed >= 3,
+            "expected >= 3 confirmed unmined PQ mempool chain txs, got {}",
+            report.mempool_chain_txs_confirmed
+        );
+        assert!(
+            report.expectations.lifecycle.committed >= 3,
+            "expected committed lifecycle count >= 3, got {:?}",
+            report.expectations.lifecycle
+        );
+        assert!(
+            report.expectations.lifecycle.deeply_confirmed >= 1,
+            "expected deeply_confirmed follow-through >= 1, got {:?}",
+            report.expectations.lifecycle
+        );
+        assert_eq!(report.expectations.unexpected_accepts, 0);
+        assert!(
+            report.reconciliation.balanced,
+            "exact 3-pool + NSM reconciliation failed: {:?}",
+            report.reconciliation
+        );
+
+        let status_path = RunState::campaign_status_path(&state_dir);
+        assert!(status_path.exists(), "campaign-status.json must exist");
+        let snap: CampaignStatusSnapshot =
+            serde_json::from_str(&fs::read_to_string(&status_path).expect("read status"))
+                .expect("valid campaign-status.json");
+        assert_eq!(snap.status, "completed_duration");
+        assert_eq!(snap.target_duration_secs, Some(3));
+
+        let lifecycle_path = RunState::fuzz_lifecycle_path(&state_dir);
+        assert!(lifecycle_path.exists(), "fuzz-lifecycle.jsonl must exist");
+        let events: Vec<LifecycleTransitionRecord> = fs::read_to_string(&lifecycle_path)
+            .expect("read lifecycle")
+            .lines()
+            .map(|l| serde_json::from_str(l).expect("valid lifecycle jsonl"))
+            .collect();
+        assert!(
+            events.iter().any(|e| e.to_state == TxLifecycleState::DeeplyConfirmed),
+            "fuzz-lifecycle.jsonl must record DeeplyConfirmed follow-through transitions"
+        );
+    }
+
+    // Part B: Direct end-to-end LifecycleTracker follow-through verification covering:
+    //   1. Submitted -> MempoolAccepted -> Evicted (mempool eviction detection!)
+    //   2. Submitted -> MempoolAccepted -> Committed -> ReorgedOut -> ReCommitted -> DeeplyConfirmed
+    //   3. Submitted -> Expired (expiry past expiry_height)
+    //   4. Rejected -> UnexpectedAccept (delayed acceptance of expected-reject probe!)
+    {
+        let dir = tempdir().expect("tempdir");
+        let lifecycle_log = dir.path().join("fuzz-lifecycle.jsonl");
+        let findings_log = dir.path().join("fuzz-findings.jsonl");
+
+        let alice = TreasuryKey::generate(NetworkMode::Testnet).expect("alice");
+        let server = MockForkServer::start(NetworkMode::Testnet).await;
+        let rpc = bonsai_fuzz::rpc::RpcClient::new(&server.rpc_url(), None, Duration::from_secs(5))
+            .expect("rpc");
+
+        // Disable auto_mine so we explicitly control mempool admission, eviction, mining, and reorgs!
+        let (op_evict, op_reorg) = {
+            let mut s = server.state.lock().expect("lock");
+            s.auto_mine = false;
+            let o1 = s.inject_payment(&alice.address(), 1_000_000, false, false);
+            let o2 = s.inject_payment(&alice.address(), 1_000_000, false, false);
+            (o1, o2)
+        };
+
+        let tx_evict_id = {
+            let mut s = server.state.lock().expect("lock");
+            s.inject_mempool_spend(op_evict, &alice.address())
+        };
+        let tx_reorg_id = {
+            let mut s = server.state.lock().expect("lock");
+            s.inject_mempool_spend(op_reorg, &alice.address())
+        };
+        let (evict_hex, reorg_hex, tip0) = {
+            let s = server.state.lock().expect("lock");
+            (
+                s.txs.get(&tx_evict_id).expect("evict tx").0.clone(),
+                s.txs.get(&tx_reorg_id).expect("reorg tx").0.clone(),
+                s.tip().height,
+            )
+        };
+
+        let make_trace = |id: &str, txid: &str, raw_hex: &str, exp: TxExpectation, expiry: u32| TxTraceRecord {
+            trace_id: id.to_string(),
+            instance_id: id.to_string(),
+            label: id.to_string(),
+            category: "lifecycle_test".to_string(),
+            expectation: exp,
+            verdict: TraceVerdict::Pass,
+            final_state: if exp == TxExpectation::Reject {
+                TxLifecycleState::Rejected
+            } else {
+                TxLifecycleState::Submitted
+            },
+            txid: txid.to_string(),
+            raw_bytes_sha256: bonsai_fuzz::traces::raw_bytes_sha256_hex(
+                &hex::decode(raw_hex).expect("hex"),
+            ),
+            serialized_bytes: raw_hex.len() / 2,
+            pools_touched: vec!["legacy".to_string()],
+            feature_tags: Vec::new(),
+            coverage_id: None,
+            expiry_height: expiry,
+            expected_reject_reason: None,
+            sign_ms: None,
+            submitted_at_unix_ms: bonsai_fuzz::traces::now_unix_ms(),
+            tip_height_at_submit: tip0,
+            submit_rpc_ms: 1,
+            immediate_rpc_status: "accepted".to_string(),
+            immediate_rpc_detail: "ok".to_string(),
+            post_check_in_mempool: false,
+            ever_in_mempool: false,
+            delayed_recheck_performed: false,
+            observed_block_hash: None,
+            observed_block_height: None,
+            confirmations: 0,
+            evicted_at_height: None,
+            reorged_from_block: None,
+            reorg_count: 0,
+            mempool_accept_ms: None,
+            confirm_ms: None,
+            confirm_blocks: None,
+            fee_zats: None,
+            lifecycle_events: Vec::new(),
+            raw_hex: Some(raw_hex.to_string()),
+        };
+
+        let mut tracker = LifecycleTracker::new(2);
+        let tr_evict = make_trace("evict-case", &tx_evict_id, &evict_hex, TxExpectation::AcceptAndConfirm, 0);
+        let tr_reorg = make_trace("reorg-case", &tx_reorg_id, &reorg_hex, TxExpectation::AcceptAndConfirm, 0);
+        let tr_expire = make_trace("expire-case", &"ee".repeat(32), "deadbeef", TxExpectation::AcceptAndConfirm, tip0 + 1);
+        let fake_bad_txid = "ff".repeat(32);
+        let tr_delayed_bad = make_trace("delayed-bad", &fake_bad_txid, "cafebabe", TxExpectation::Reject, 0);
+
+        tracker.register(&tr_evict, Some(evict_hex.clone()));
+        tracker.register(&tr_reorg, Some(reorg_hex.clone()));
+        tracker.register(&tr_expire, Some("deadbeef".to_string()));
+        tracker.register(&tr_delayed_bad, Some("cafebabe".to_string()));
+
+        // Poll 1: Both valid txs observed in mempool (`MempoolAccepted`).
+        let t1 = tracker
+            .poll_follow_through(&rpc, tip0, Some(&lifecycle_log), Some(&findings_log))
+            .await;
+        assert!(t1.iter().any(|t| t.trace_id == "evict-case" && t.to_state == TxLifecycleState::MempoolAccepted));
+        assert!(t1.iter().any(|t| t.trace_id == "reorg-case" && t.to_state == TxLifecycleState::MempoolAccepted));
+
+        // Evict `evict-case` from mempool, mine `reorg-case`, and sneak `delayed-bad` into buggy_mempool!
+        let tip1 = {
+            let mut s = server.state.lock().expect("lock");
+            s.evict_from_mempool(&tx_evict_id);
+            s.mine_mempool_block();
+            s.buggy_mempool.insert(fake_bad_txid.clone(), "cafebabe".to_string());
+            s.tip().height
+        };
+
+        // Poll 2: `evict-case` -> Evicted, `reorg-case` -> Committed, `delayed-bad` -> UnexpectedAccept!
+        let t2 = tracker
+            .poll_follow_through(&rpc, tip1, Some(&lifecycle_log), Some(&findings_log))
+            .await;
+        assert!(t2.iter().any(|t| t.trace_id == "evict-case" && t.to_state == TxLifecycleState::Evicted));
+        assert!(t2.iter().any(|t| t.trace_id == "reorg-case" && t.to_state == TxLifecycleState::Committed));
+        assert!(t2.iter().any(|t| t.trace_id == "delayed-bad" && t.to_state == TxLifecycleState::UnexpectedAccept));
+
+        // Now REORG out the block containing `reorg-case` (returning it to mempool) & advance tip past `expire-case`!
+        let tip2 = {
+            let mut s = server.state.lock().expect("lock");
+            s.reorg_above(tip0, false); // disconnects tip1 -> puts reorg-case back in mempool + empty block at tip0+1
+            let h_next = s.tip().height + 1;
+            s.push_empty_block(h_next); // tip0 + 2 > expire-case expiry_height (tip0 + 1)
+            s.tip().height
+        };
+
+        // Poll 3: `reorg-case` -> ReorgedOut, `expire-case` -> Expired!
+        let t3 = tracker
+            .poll_follow_through(&rpc, tip2, Some(&lifecycle_log), Some(&findings_log))
+            .await;
+        assert!(t3.iter().any(|t| t.trace_id == "reorg-case" && t.to_state == TxLifecycleState::ReorgedOut));
+        assert!(t3.iter().any(|t| t.trace_id == "expire-case" && t.to_state == TxLifecycleState::Expired));
+
+        // Re-mine `reorg-case` + 1 more confirmation block => ReCommitted -> DeeplyConfirmed!
+        let tip3 = {
+            let mut s = server.state.lock().expect("lock");
+            s.mine_mempool_block();
+            let h_next = s.tip().height + 1;
+            s.push_empty_block(h_next);
+            s.tip().height
+        };
+        let t4 = tracker
+            .poll_follow_through(&rpc, tip3, Some(&lifecycle_log), Some(&findings_log))
+            .await;
+        assert!(t4.iter().any(|t| t.trace_id == "reorg-case" && t.to_state == TxLifecycleState::ReCommitted));
+        assert!(t4.iter().any(|t| t.trace_id == "reorg-case" && t.to_state == TxLifecycleState::DeeplyConfirmed));
+
+        // Confirm anomalous transitions (Evicted, ReorgedOut, Expired, UnexpectedAccept) were logged to findings!
+        let findings_text = fs::read_to_string(&findings_log).expect("read findings");
+        assert!(findings_text.contains("\"evicted\""));
+        assert!(findings_text.contains("\"reorged_out\""));
+        assert!(findings_text.contains("\"expired\""));
+        assert!(findings_text.contains("\"unexpected_accept\""));
     }
 }

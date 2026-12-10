@@ -6,7 +6,10 @@ use std::{
     fs::{self, OpenOptions},
     io::Write,
     path::Path,
-    sync::Arc,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
     time::{Duration, Instant},
 };
 
@@ -66,7 +69,9 @@ use super::{
     },
     traces::{
         append_trace_line, now_unix_ms, raw_bytes_sha256_hex, recheck_expected_rejections,
-        FuzzExpectationSummary, TraceVerdict, TxExpectation, TxTraceRecord,
+        write_campaign_status_atomic, CampaignStatusSnapshot, FuzzExpectationSummary,
+        LifecycleEvent, LifecycleTracker, RollingCampaignMetrics, TraceVerdict, TxExpectation,
+        TxLifecycleState, TxTraceRecord, DEFAULT_DEEP_CONFIRM_DEPTH,
     },
     BuiltTxResult, NetworkMode, OutputKind,
 };
@@ -206,14 +211,21 @@ impl Default for RunOptions {
 }
 
 /// Options for live randomized Testnet-fork fuzzing (`bonsai-fuzz fuzz`).
+///
+/// By default runs a continuous **24-hour** campaign (`duration: Some(Duration::from_secs(86_400))`,
+/// `waves: None`) rotating across all weird PQ script ASTs, threshold/boundary slammers,
+/// unmined PQ mempool dependency chains, 3-pool Ironwood cross-pool transactions, ZIP 233 NSM
+/// burns, and 54 live adversarial mutation classes with continuous multi-block lifecycle follow-through!
 #[derive(Clone, Debug)]
 pub struct FuzzOptions {
     /// Optional deterministic seed (`None` chooses a fresh OS-random seed and prints it).
     pub seed: Option<u64>,
-    /// Fuzzing profile (`chaos`, `script-ast`, `threshold-zoo`, `boundary-slammer`, `topology-zoo`).
+    /// Fuzzing profile (`chaos`, `script-ast`, `threshold-zoo`, `boundary-slammer`, `topology-zoo`, `ironwood-crosspool`).
     pub profile: FuzzProfile,
-    /// Number of fanout+spend fuzz waves (`0` = run continuously until funds are exhausted).
-    pub waves: usize,
+    /// Target campaign wall-clock duration (`Some(24h)` by default; `None` = run until `waves` or interrupted).
+    pub duration: Option<Duration>,
+    /// Optional maximum number of fanout+spend fuzz waves (`None` = unlimited until `duration` expires).
+    pub waves: Option<usize>,
     /// Target number of crazy transactions per wave (auto-packed to fit current balance).
     pub per_wave: usize,
     /// Cap on total Bonsai signatures per generated transaction (`1..=40`, default `20`).
@@ -226,12 +238,22 @@ pub struct FuzzOptions {
     pub poll_interval: Duration,
     /// Maximum wait time per tx confirmation.
     pub max_wait: Duration,
+    /// Pause between completed waves during long campaigns (default 1s; `Duration::ZERO` for max speed).
+    pub wave_cooldown: Duration,
+    /// Active confirmation depth watched by [`LifecycleTracker`] to detect post-mining reorgs (default 3).
+    pub deep_confirm_depth: u32,
+    /// If true, stop immediately when balance drops below 1 case instead of waiting for top-up refill.
+    pub stop_when_empty: bool,
     /// Whether to automatically sweep/chain confirmed `CaseRollover` PQ UTXOs in later waves.
     pub sweep_rollovers: bool,
     /// Whether to exercise Shielded Ironwood <-> Legacy <-> PQ Transparent cross-pool transactions!
     pub include_ironwood: bool,
+    /// Whether to fire unmined PQ parent->child->grandchild mempool dependency chains (Zakura #2965)!
+    pub include_mempool_chains: bool,
     /// Whether to run offline refusal/block-fixture matrix checks when publishing `manifest.json`.
     pub include_offline_matrix: bool,
+    /// Suppress periodic stderr heartbeat progress lines during long campaigns.
+    pub quiet: bool,
     /// Per-request RPC timeout.
     pub rpc_timeout: Duration,
 }
@@ -241,16 +263,22 @@ impl Default for FuzzOptions {
         Self {
             seed: None,
             profile: FuzzProfile::Chaos,
-            waves: 3,
+            duration: Some(Duration::from_secs(86_400)), // 24 hours straight by default!
+            waves: None,
             per_wave: 4,
             max_sigs_per_tx: 20,
-            adversarial_probes: 6,
+            adversarial_probes: 8,
             workers: 2,
             poll_interval: Duration::from_millis(500),
             max_wait: Duration::from_secs(300),
+            wave_cooldown: Duration::from_secs(1),
+            deep_confirm_depth: DEFAULT_DEEP_CONFIRM_DEPTH,
+            stop_when_empty: false,
             sweep_rollovers: true,
             include_ironwood: true,
+            include_mempool_chains: true,
             include_offline_matrix: false,
+            quiet: false,
             rpc_timeout: DEFAULT_RPC_TIMEOUT,
         }
     }
@@ -267,17 +295,22 @@ pub struct FuzzReport {
     pub generation: u64,
     /// Persisted return address.
     pub return_address: String,
+    /// Total elapsed wall-clock seconds for this fuzz campaign.
+    pub elapsed_secs: u64,
+    /// Target duration in seconds (`None` if wave-bounded or indefinite).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target_duration_secs: Option<u64>,
     /// Number of fuzz waves executed in this invocation.
     pub waves_executed: usize,
     /// Number of crazy generated/sweep transactions confirmed in this invocation.
     pub cases_confirmed: usize,
     /// Number of confirmed multi-hop PQ rollover sweep transactions.
     pub rollover_sweeps_confirmed: usize,
+    /// Number of confirmed unmined PQ parent->child->grandchild mempool chain transactions!
+    pub mempool_chain_txs_confirmed: usize,
     /// Number of confirmed Ironwood shielded / 3-pool cross-pool transactions!
     pub ironwood_txs_confirmed: usize,
-    /// Distinct Ironwood cross-pool interaction kinds confirmed (e.g. `legacy_to_ironwood`,
-    /// `pq_to_ironwood`, `ironwood_to_pq`, `ironwood_to_ironwood`, `ironwood_to_legacy`,
-    /// `all_three_pools_mixed`, `all_dummy_zero_net_ironwood`).
+    /// Distinct Ironwood cross-pool interaction kinds confirmed.
     pub ironwood_scenarios_exercised: BTreeMap<String, usize>,
     /// Number of unique `coverage_id` wire shapes observed across confirmed cases.
     pub unique_coverage_ids: usize,
@@ -291,16 +324,22 @@ pub struct FuzzReport {
     pub adversarial_anomalies: Vec<ProbeOutcome>,
     /// Per-mutation-kind rejection counts.
     pub probe_histogram: BTreeMap<String, usize>,
-    /// Expectation-vs-observed verdicts and acceptance/confirmation timing statistics!
+    /// Transient wave/tx errors recovered without terminating the campaign.
+    pub recovered_wave_errors: usize,
+    /// Expectation-vs-observed verdicts, full lifecycle outcomes, and latency statistics!
     pub expectations: FuzzExpectationSummary,
-    /// Why fuzzing stopped (`"completed_waves"` or `"balance_below_min_case"`).
+    /// Why fuzzing stopped (`"completed_duration"`, `"completed_waves"`, `"stopped_signal"`, `"balance_below_min_case"`, `"stopped_fork_changed"`).
     pub stop_reason: String,
-    /// Exact zatoshi reconciliation at the active tip.
+    /// Exact 3-pool + NSM zatoshi reconciliation at the active tip.
     pub reconciliation: ReconciliationReport,
     /// Append-only fuzz event log path.
     pub fuzz_log_path: String,
     /// Append-only full transaction expectations & timing traces log path.
     pub traces_path: String,
+    /// Append-only transaction lifecycle transitions log path (`fuzz-lifecycle.jsonl`).
+    pub lifecycle_path: String,
+    /// Atomically updated live campaign dashboard path (`campaign-status.json`).
+    pub campaign_status_path: String,
     /// Append-only critical findings file path (created when anomalies occur).
     pub findings_path: String,
     /// Published manifest path.
@@ -1962,6 +2001,16 @@ async fn drive_single_case(
                         ObservedTxStatus::AbsentStillValid
                     ) {
                         if let Some(tsink) = &trace_sink {
+                            let rej_ev = LifecycleEvent {
+                                at_unix_ms: now_unix_ms(),
+                                elapsed_since_submit_ms: submit_rpc_ms,
+                                tip_height: tip_height_at_submit,
+                                state: TxLifecycleState::Rejected,
+                                detail: msg.clone(),
+                                block_hash: None,
+                                block_height: None,
+                                confirmations: Some(0),
+                            };
                             let fail_trace = TxTraceRecord {
                                 trace_id: format!("{inst_id}:valid"),
                                 instance_id: inst_id.clone(),
@@ -1969,13 +2018,16 @@ async fn drive_single_case(
                                 category: "valid_case".to_string(),
                                 expectation: TxExpectation::AcceptAndConfirm,
                                 verdict: TraceVerdict::UnexpectedReject,
+                                final_state: TxLifecycleState::Rejected,
                                 txid: txid.clone(),
                                 raw_bytes_sha256: raw_bytes_sha256_hex(
                                     &hex::decode(&built.raw_hex).unwrap_or_default(),
                                 ),
                                 serialized_bytes: built.raw_hex.len() / 2,
                                 pools_touched: pools_from_inputs_and_outputs(&inputs, &built),
+                                feature_tags: Vec::new(),
                                 coverage_id: None,
+                                expiry_height: exp_h,
                                 expected_reject_reason: None,
                                 sign_ms: sign_ms_observed,
                                 submitted_at_unix_ms,
@@ -1984,13 +2036,19 @@ async fn drive_single_case(
                                 immediate_rpc_status: "rejected".to_string(),
                                 immediate_rpc_detail: msg.clone(),
                                 post_check_in_mempool: false,
+                                ever_in_mempool: false,
                                 delayed_recheck_performed: false,
                                 observed_block_hash: None,
                                 observed_block_height: None,
+                                confirmations: 0,
+                                evicted_at_height: None,
+                                reorged_from_block: None,
+                                reorg_count: 0,
                                 mempool_accept_ms: None,
                                 confirm_ms: None,
                                 confirm_blocks: None,
                                 fee_zats: Some(built.fee_zats),
+                                lifecycle_events: vec![rej_ev],
                                 raw_hex: Some(built.raw_hex.clone()),
                             };
                             let _ = append_trace_line(&RunState::fuzz_traces_path(state_dir), &fail_trace);
@@ -2068,6 +2126,29 @@ async fn drive_single_case(
                     } else {
                         "valid_case"
                     };
+                    let mut events = Vec::new();
+                    if let Some(mp) = mp_ms {
+                        events.push(LifecycleEvent {
+                            at_unix_ms: submitted_at_unix_ms.saturating_add(mp),
+                            elapsed_since_submit_ms: mp,
+                            tip_height: tip_height_at_submit,
+                            state: TxLifecycleState::MempoolAccepted,
+                            detail: "accepted into mempool / pre-commit".to_string(),
+                            block_hash: None,
+                            block_height: None,
+                            confirmations: Some(0),
+                        });
+                    }
+                    events.push(LifecycleEvent {
+                        at_unix_ms: now_unix_ms(),
+                        elapsed_since_submit_ms: confirm_ms.unwrap_or(submit_rpc_ms),
+                        tip_height: height,
+                        state: TxLifecycleState::Committed,
+                        detail: format!("committed in block {block_hash} at height {height}"),
+                        block_hash: Some(block_hash.clone()),
+                        block_height: Some(height),
+                        confirmations: Some(1),
+                    });
                     let ok_trace = TxTraceRecord {
                         trace_id: format!("{inst_id}:valid"),
                         instance_id: inst_id.clone(),
@@ -2075,13 +2156,16 @@ async fn drive_single_case(
                         category: cat.to_string(),
                         expectation: TxExpectation::AcceptAndConfirm,
                         verdict: TraceVerdict::Pass,
+                        final_state: TxLifecycleState::Committed,
                         txid: built.txid.clone(),
                         raw_bytes_sha256: raw_bytes_sha256_hex(
                             &hex::decode(&built.raw_hex).unwrap_or_default(),
                         ),
                         serialized_bytes: built.raw_hex.len() / 2,
                         pools_touched: pools_from_inputs_and_outputs(&inputs, &built),
+                        feature_tags: Vec::new(),
                         coverage_id: cov_id,
+                        expiry_height: expiry_h,
                         expected_reject_reason: None,
                         sign_ms: sign_ms_observed,
                         submitted_at_unix_ms,
@@ -2090,13 +2174,19 @@ async fn drive_single_case(
                         immediate_rpc_status: immediate_rpc_status.clone(),
                         immediate_rpc_detail: immediate_rpc_detail.clone(),
                         post_check_in_mempool: false,
+                        ever_in_mempool: mp_ms.is_some(),
                         delayed_recheck_performed: false,
                         observed_block_hash: Some(block_hash),
                         observed_block_height: Some(height),
+                        confirmations: 1,
+                        evicted_at_height: None,
+                        reorged_from_block: None,
+                        reorg_count: 0,
                         mempool_accept_ms: mp_ms,
                         confirm_ms,
                         confirm_blocks,
                         fee_zats: Some(actual_fee_zats),
+                        lifecycle_events: events,
                         raw_hex: None,
                     };
                     let _ = append_trace_line(&RunState::fuzz_traces_path(state_dir), &ok_trace);
@@ -2544,13 +2634,18 @@ fn verify_mined_tx_contents(
         .ironwood_shielded_data()
         .map(|iw| i64::from(iw.value_balance))
         .unwrap_or(0);
+    let nsm_delta = tx
+        .v7_fields()
+        .map(|f| i64::from(f.value_deltas.nsm))
+        .unwrap_or(0);
     let actual_fee = total_in
         .checked_sub(total_out)
         .and_then(|v| v.checked_add(iw_delta))
+        .and_then(|v| v.checked_add(nsm_delta))
         .ok_or_else(|| eyre!("mined fee underflow/overflow"))?;
     ensure!(
         actual_fee == expected.fee_zats,
-        "mined actual fee {actual_fee} != expected fee {} (iw_delta={iw_delta})",
+        "mined actual fee {actual_fee} != expected fee {} (iw_delta={iw_delta}, nsm_delta={nsm_delta})",
         expected.fee_zats
     );
 
@@ -2681,6 +2776,7 @@ fn credit_confirmed_fanout(
         ConfirmedFeeRecord {
             txid: built.txid.clone(),
             fee_zats: actual_fee_zats,
+            nsm_burned_zats: 0,
             block_hash: block_hash.to_string(),
             height,
         },
@@ -2888,11 +2984,13 @@ fn credit_confirmed_case_spend(
     }
     state.mark_reservations_spent(&inputs);
 
+    let nsm_burned_zats = extract_nsm_burned_zats(&built.raw_hex);
     state.confirmed_fees.insert(
         built.txid.clone(),
         ConfirmedFeeRecord {
             txid: built.txid.clone(),
             fee_zats: actual_fee_zats,
+            nsm_burned_zats,
             block_hash: block_hash.to_string(),
             height,
         },
@@ -2902,6 +3000,10 @@ fn credit_confirmed_case_spend(
         let outpoint = format!("{}:{}", built.txid, out.index);
         match out.kind {
             OutputKind::Legacy => {
+                // Unspendable 0-zat OP_RETURN outputs are NOT treasury UTXOs!
+                if out.value_zats == 0 && out.locking_hex.starts_with("6a") {
+                    continue;
+                }
                 state.credit_utxo_once(TrackedUtxo {
                     outpoint,
                     kind: OutputKind::Legacy,
@@ -3320,23 +3422,66 @@ pub async fn cmd_fuzz(
     )
     .await?;
 
+    let campaign_start = Instant::now();
+    let started_at_unix_ms = now_unix_ms();
+    let deadline = options.duration.map(|d| campaign_start + d);
+
+    // Graceful Ctrl-C shutdown flag for 24h+ campaigns!
+    let stop_signal = Arc::new(AtomicBool::new(false));
+    let stop_signal_bg = Arc::clone(&stop_signal);
+    let ctrlc_handle = tokio::spawn(async move {
+        if tokio::signal::ctrl_c().await.is_ok() {
+            stop_signal_bg.store(true, Ordering::SeqCst);
+        }
+    });
+
+    let mut tracker = LifecycleTracker::new(options.deep_confirm_depth);
+    let mut rolling = RollingCampaignMetrics::default();
+    let mut total_probes_sent = 0usize;
+    let mut total_probes_rejected = 0usize;
+    let mut anomalies_kept: Vec<ProbeOutcome> = Vec::new();
+    let mut probe_histogram: BTreeMap<String, usize> = BTreeMap::new();
     let mut waves_executed = 0usize;
     let mut cases_confirmed = 0usize;
     let mut rollover_sweeps_confirmed = 0usize;
+    let mut mempool_chain_txs_confirmed = 0usize;
     let mut ironwood_txs_confirmed = 0usize;
     let mut ironwood_scenarios_exercised: BTreeMap<String, usize> = BTreeMap::new();
     let mut unique_cov_ids: HashSet<String> = HashSet::new();
     let mut feature_histogram: BTreeMap<String, usize> = BTreeMap::new();
-    let mut stop_reason = "completed_waves".to_string();
+    let mut recovered_wave_errors = 0usize;
+    let mut consecutive_errors = 0u32;
+    let stop_reason;
     let mut iw_rng = FuzzRng::from_seed(master_seed ^ 0x1200_7700_0001);
+    let mut chain_rng = FuzzRng::from_seed(master_seed ^ 0xc4a1_9900_2965);
 
-    let unlimited = options.waves == 0;
+    let lifecycle_path = RunState::fuzz_lifecycle_path(state_dir);
+    let findings_path = RunState::fuzz_findings_path(state_dir);
+    let status_path = RunState::campaign_status_path(state_dir);
+
     let mut wave_num = 0usize;
-    while unlimited || wave_num < options.waves {
+    'campaign: loop {
+        if stop_signal.load(Ordering::SeqCst) {
+            stop_reason = "stopped_signal".to_string();
+            break;
+        }
+        if let Some(dl) = deadline {
+            if Instant::now() >= dl {
+                stop_reason = "completed_duration".to_string();
+                break;
+            }
+        }
+        if let Some(max_w) = options.waves {
+            if waves_executed >= max_w {
+                stop_reason = "completed_waves".to_string();
+                break;
+            }
+        }
+
         wave_num += 1;
 
         // Refresh verified inventory & tip height for this wave.
-        let (inv, batch_id, network, ret_addr, start_case_idx, rollover_candidates) = {
+        let wave_prep = async {
             let mut st = state_arc.lock().await;
             let inv = snapshot_inventory(&rpc, &st, treasury_keys).await?;
             record_external_utxos_from_snapshot(&mut st, &inv);
@@ -3351,21 +3496,60 @@ pub async fn cmd_fuzz(
             } else {
                 Vec::new()
             };
-            (
+            Ok::<_, eyre::Error>((
                 inv,
                 format!("fuzz-wave-{seq:04}"),
                 st.network,
                 ret,
                 st.next_fuzz_case_index,
                 rollovers,
-            )
+            ))
+        }
+        .await;
+
+        let (inv, batch_id, network, ret_addr, start_case_idx, rollover_candidates) = match wave_prep {
+            Ok(tuple) => tuple,
+            Err(err) => {
+                let msg = format!("{err:#}");
+                if is_fatal_fork_error(&msg) {
+                    stop_reason = "stopped_fork_changed".to_string();
+                    let _ = append_jsonl_line(
+                        &findings_path,
+                        &json!({ "kind": "fork_changed", "wave": wave_num, "error": msg }),
+                    );
+                    break;
+                }
+                recovered_wave_errors += 1;
+                consecutive_errors = consecutive_errors.saturating_add(1);
+                let _ = append_jsonl_line(
+                    &findings_path,
+                    &json!({ "kind": "transient_wave_prep_error", "wave": wave_num, "error": msg }),
+                );
+                let backoff = Duration::from_secs(u64::from(consecutive_errors).min(15));
+                tokio::time::sleep(backoff).await;
+                continue;
+            }
+        };
+
+        // Rotate sub-profiles automatically across waves during long `Chaos` runs so EVERY
+        // weird family gets systematic coverage over 24 hours!
+        let wave_profile = if options.profile == FuzzProfile::Chaos {
+            match wave_num % 5 {
+                1 => FuzzProfile::Chaos,
+                2 => FuzzProfile::ScriptAst,
+                3 => FuzzProfile::ThresholdZoo,
+                4 => FuzzProfile::BoundarySlammer,
+                _ => FuzzProfile::TopologyZoo,
+            }
+        } else {
+            options.profile
         };
 
         let gen_ctx = FuzzGenContext {
             network,
             tip_height: inv.tip_height,
             return_address: ret_addr,
-            profile: options.profile,
+            profile: wave_profile,
             max_sigs_per_tx: options.max_sigs_per_tx,
         };
 
@@ -3431,14 +3615,103 @@ pub async fn cmd_fuzz(
         }
 
         if packed_generated.is_empty() && !include_sweep {
-            if waves_executed == 0 {
+            // Can we still recycle shielded Ironwood funds back to transparent?
+            let iw_bal = ironwood_ctx
+                .as_ref()
+                .map(|(_, l)| l.balance_zats())
+                .unwrap_or(0);
+            if iw_bal >= 40_000 {
+                if let Some((ref iw_key, ref mut iw_ledger)) = ironwood_ctx {
+                    if let Ok(Some((scenario, cov_id))) = execute_ironwood_crosspool_step(
+                        state_dir,
+                        &state_arc,
+                        &rpc,
+                        treasury_keys,
+                        &signer_store,
+                        iw_key,
+                        iw_ledger,
+                        &mut iw_rng,
+                        wave_num,
+                        99,
+                        &run_opts,
+                        &probe_sink,
+                        &trace_sink,
+                        true, // force unshield back to transparent!
+                    )
+                    .await
+                    {
+                        ironwood_txs_confirmed += 1;
+                        *ironwood_scenarios_exercised
+                            .entry(scenario.clone())
+                            .or_insert(0) += 1;
+                        *feature_histogram.entry(scenario).or_insert(0) += 1;
+                        unique_cov_ids.insert(cov_id);
+                        continue;
+                    }
+                }
+            }
+
+            if waves_executed == 0 && (options.stop_when_empty || options.duration.is_none()) {
+                ctrlc_handle.abort();
                 return Err(eyre!(
                     "insufficient confirmed funds ({} zats available) to fund even 1 fuzz transaction in wave 1",
                     inv.total_eligible_legacy_zats
                 ));
             }
-            stop_reason = "balance_below_min_case".to_string();
-            break;
+            if options.stop_when_empty || options.duration.is_none() {
+                stop_reason = "balance_below_min_case".to_string();
+                break;
+            }
+
+            // Long-running 24h campaign refill wait: keep following watched txs and wait for top-up!
+            let transitions = tracker
+                .poll_follow_through(&rpc, inv.tip_height, Some(&lifecycle_path), Some(&findings_path))
+                .await;
+            for tr in &transitions {
+                rolling.apply_follow_through_transition(tr);
+            }
+            let status_snap = build_campaign_status_snapshot(
+                master_seed,
+                &options,
+                "waiting_for_funds",
+                started_at_unix_ms,
+                campaign_start,
+                waves_executed,
+                inv.tip_height,
+                tracker.active_count(),
+                &state_arc,
+                iw_bal,
+                ironwood_txs_confirmed,
+                mempool_chain_txs_confirmed,
+                &feature_histogram,
+                &probe_histogram,
+                &rolling,
+                recovered_wave_errors,
+                Some(format!(
+                    "low balance ({} eligible zats); fund {} to resume immediately",
+                    inv.total_eligible_legacy_zats, ret_addr
+                )),
+            )
+            .await;
+            let _ = write_campaign_status_atomic(&status_path, &status_snap);
+            if !options.quiet {
+                eprintln!(
+                    "[bonsai-fuzz] WAITING FOR FUNDS (eligible={} zats) — top up {} | elapsed={}s remaining={:?}s",
+                    inv.total_eligible_legacy_zats,
+                    ret_addr,
+                    status_snap.elapsed_secs,
+                    status_snap.remaining_secs
+                );
+            }
+            let sleep_dur = deadline
+                .map(|dl| dl.saturating_duration_since(Instant::now()).min(Duration::from_secs(10)))
+                .unwrap_or(Duration::from_secs(10));
+            if sleep_dur.is_zero() {
+                stop_reason = "completed_duration".to_string();
+                break;
+            }
+            tokio::time::sleep(sleep_dur).await;
+            continue;
         }
 
         // Provision real Bonsai keys & lock descriptors BEFORE fanout funding!
@@ -3618,7 +3891,9 @@ pub async fn cmd_fuzz(
         };
 
         // Drive this fuzz wave (fanout + concurrent crazy spends + live adversarial probes + byte check)!
-        let _ = drive_pending_batches_with_probes(
+        // In 24h long-running mode, recover cleanly from transient wave/tx errors so one bad tx never
+        // kills the campaign!
+        if let Err(err) = drive_pending_batches_with_probes(
             state_dir,
             &state_arc,
             &rpc,
@@ -3628,7 +3903,65 @@ pub async fn cmd_fuzz(
             Some(Arc::clone(&probe_sink)),
             Some(Arc::clone(&trace_sink)),
         )
-        .await?;
+        .await
+        {
+            let msg = format!("{err:#}");
+            if is_fatal_fork_error(&msg) {
+                stop_reason = "stopped_fork_changed".to_string();
+                let _ = append_jsonl_line(
+                    &findings_path,
+                    &json!({ "kind": "fork_changed", "wave": wave_num, "error": msg }),
+                );
+                break;
+            }
+            recovered_wave_errors += 1;
+            consecutive_errors = consecutive_errors.saturating_add(1);
+            let _ = append_jsonl_line(
+                &findings_path,
+                &json!({ "kind": "wave_execution_error", "wave": wave_num, "batch_id": batch_id, "error": msg }),
+            );
+        } else {
+            consecutive_errors = 0;
+        }
+
+        // Fire an unmined PQ parent -> unmined PQ child -> unmined PQ grandchild mempool chain
+        // (exercises Zakura PR #2965 unmined PQ dependency chains + CPFP fee bumping!).
+        if options.include_mempool_chains && !stop_signal.load(Ordering::SeqCst) {
+            match execute_unmined_pq_mempool_chain_step(
+                state_dir,
+                &state_arc,
+                &rpc,
+                treasury_keys,
+                &signer_store,
+                &mut chain_rng,
+                wave_num,
+                &run_opts,
+                &probe_sink,
+                &trace_sink,
+            )
+            .await
+            {
+                Ok(confirmed_in_chain) if confirmed_in_chain > 0 => {
+                    mempool_chain_txs_confirmed += confirmed_in_chain;
+                    *feature_histogram
+                        .entry("unmined_pq_mempool_chain".to_string())
+                        .or_insert(0) += confirmed_in_chain;
+                }
+                Ok(_) => {}
+                Err(err) => {
+                    let msg = format!("{err:#}");
+                    if is_fatal_fork_error(&msg) {
+                        stop_reason = "stopped_fork_changed".to_string();
+                        break;
+                    }
+                    recovered_wave_errors += 1;
+                    let _ = append_jsonl_line(
+                        &findings_path,
+                        &json!({ "kind": "mempool_chain_error", "wave": wave_num, "error": msg }),
+                    );
+                }
+            }
+        }
 
         // Execute live Shielded Ironwood <-> Legacy <-> PQ Transparent cross-pool transactions!
         if let Some((ref iw_key, ref mut iw_ledger)) = ironwood_ctx {
@@ -3638,7 +3971,10 @@ pub async fn cmd_fuzz(
                 2
             };
             for step_idx in 0..iw_steps {
-                if let Some((scenario, cov_id)) = execute_ironwood_crosspool_step(
+                if stop_signal.load(Ordering::SeqCst) {
+                    break;
+                }
+                match execute_ironwood_crosspool_step(
                     state_dir,
                     &state_arc,
                     &rpc,
@@ -3652,28 +3988,43 @@ pub async fn cmd_fuzz(
                     &run_opts,
                     &probe_sink,
                     &trace_sink,
+                    false,
                 )
-                .await?
+                .await
                 {
-                    ironwood_txs_confirmed += 1;
-                    *ironwood_scenarios_exercised
-                        .entry(scenario.clone())
-                        .or_insert(0) += 1;
-                    *feature_histogram.entry(scenario).or_insert(0) += 1;
-                    unique_cov_ids.insert(cov_id);
+                    Ok(Some((scenario, cov_id))) => {
+                        ironwood_txs_confirmed += 1;
+                        *ironwood_scenarios_exercised
+                            .entry(scenario.clone())
+                            .or_insert(0) += 1;
+                        *feature_histogram.entry(scenario).or_insert(0) += 1;
+                        unique_cov_ids.insert(cov_id);
+                    }
+                    Ok(None) => {}
+                    Err(err) => {
+                        let msg = format!("{err:#}");
+                        if is_fatal_fork_error(&msg) {
+                            stop_reason = "stopped_fork_changed".to_string();
+                            break 'campaign;
+                        }
+                        recovered_wave_errors += 1;
+                        let _ = append_jsonl_line(
+                            &findings_path,
+                            &json!({ "kind": "ironwood_step_error", "wave": wave_num, "step": step_idx, "error": msg }),
+                        );
+                    }
                 }
             }
         }
 
-        // Delayed post-wave verification: re-check EVERY expected-to-fail adversarial probe from
-        // this wave (including Ironwood + PQ probes!) against live mempool + chain AFTER blocks
-        // have mined, catching any tx we expected to fail that snuck into acceptance asynchronously!
+        // Delayed post-wave verification + register wave traces into bounded-memory rolling metrics
+        // & continuous multi-block LifecycleTracker!
         {
             let mut traces_guard = trace_sink.lock().await;
             let delayed_anomalies = recheck_expected_rejections(&rpc, &mut traces_guard).await;
             for tr in delayed_anomalies {
                 let _ = append_trace_line(&RunState::fuzz_traces_path(state_dir), &tr);
-                let _ = append_jsonl_line(&RunState::fuzz_findings_path(state_dir), &tr);
+                let _ = append_jsonl_line(&findings_path, &tr);
                 probe_sink.lock().await.push(ProbeOutcome {
                     source_instance_id: tr.instance_id.clone(),
                     kind: tr.label.clone(),
@@ -3690,51 +4041,171 @@ pub async fn cmd_fuzz(
                     reproducer_raw_hex: tr.raw_hex.clone(),
                 });
             }
+            for tr in traces_guard.drain(..) {
+                rolling.record_trace(&tr);
+                tracker.register(&tr, tr.raw_hex.clone());
+            }
+        }
+        {
+            let mut probes_guard = probe_sink.lock().await;
+            for p in probes_guard.drain(..) {
+                total_probes_sent += 1;
+                if p.rejected_as_expected {
+                    total_probes_rejected += 1;
+                    *probe_histogram.entry(p.kind).or_insert(0) += 1;
+                } else if anomalies_kept.len() < 500 {
+                    anomalies_kept.push(p);
+                }
+            }
+        }
+
+        // Poll continuous follow-through across ALL watched valid & adversarial txs (detects
+        // DeeplyConfirmed, Evicted, Expired, ReorgedOut -> ReCommitted, BytesTampered, delayed UnexpectedAccept!).
+        let tip_now = fetch_tip(&rpc).await.map(|(h, _)| h).unwrap_or(inv.tip_height);
+        let transitions = tracker
+            .poll_follow_through(&rpc, tip_now, Some(&lifecycle_path), Some(&findings_path))
+            .await;
+        for tr in &transitions {
+            rolling.apply_follow_through_transition(tr);
+            if tr.to_state == TxLifecycleState::UnexpectedAccept && anomalies_kept.len() < 500 {
+                anomalies_kept.push(ProbeOutcome {
+                    source_instance_id: tr.instance_id.clone(),
+                    kind: tr.label.clone(),
+                    description: format!("FOLLOW-THROUGH DETECTED UNEXPECTED ACCEPT: {}", tr.event.detail),
+                    rejected_as_expected: false,
+                    anomaly: Some("critical_followthrough_unexpected_accept".to_string()),
+                    node_response: tr.event.detail.clone(),
+                    reproducer_raw_hex: tr.raw_hex.clone(),
+                });
+            }
         }
 
         // Record wave metrics & append per-case evidence to fuzz-log.jsonl!
         {
-            let st = state_arc.lock().await;
-            let batch = &st.batches[batch_idx];
-            for (case, (_, feats, is_sweep)) in batch.cases.iter().zip(&wave_meta) {
-                if case.status == CaseRunStatus::Confirmed {
-                    cases_confirmed += 1;
-                    if *is_sweep {
-                        rollover_sweeps_confirmed += 1;
+            let mut st = state_arc.lock().await;
+            if let Some(batch) = st.batches.get(batch_idx) {
+                for (case, (_, feats, is_sweep)) in batch.cases.iter().zip(&wave_meta) {
+                    if case.status == CaseRunStatus::Confirmed {
+                        cases_confirmed += 1;
+                        if *is_sweep {
+                            rollover_sweeps_confirmed += 1;
+                        }
+                        for f in feats {
+                            *feature_histogram.entry(f.clone()).or_insert(0) += 1;
+                        }
+                        if let Some(cov) = &case.decoded_coverage {
+                            unique_cov_ids.insert(cov.coverage_id.clone());
+                        }
+                        let att = case.attempts.last();
+                        let _ = append_jsonl_line(
+                            &RunState::fuzz_log_path(state_dir),
+                            &json!({
+                                "seed": master_seed,
+                                "wave": wave_num,
+                                "profile": wave_profile.to_string(),
+                                "batch_id": batch.batch_id,
+                                "instance_id": case.provisioned.instance_id,
+                                "case_id": case.provisioned.case_id,
+                                "is_rollover_sweep": is_sweep,
+                                "features": feats,
+                                "coverage_id": case.decoded_coverage.as_ref().map(|c| &c.coverage_id),
+                                "txid": att.and_then(|a| a.built_tx.as_ref()).map(|b| &b.txid),
+                                "serialized_bytes": case.decoded_coverage.as_ref().map(|c| c.serialized_bytes),
+                                "fee_zats": att.and_then(|a| a.built_tx.as_ref()).map(|b| b.fee_zats),
+                                "block_height": att.and_then(|a| a.confirmed_height),
+                                "block_hash": att.and_then(|a| a.confirmed_block_hash.as_ref()),
+                            }),
+                        );
                     }
-                    for f in feats {
-                        *feature_histogram.entry(f.clone()).or_insert(0) += 1;
-                    }
-                    if let Some(cov) = &case.decoded_coverage {
-                        unique_cov_ids.insert(cov.coverage_id.clone());
-                    }
-                    let att = case.attempts.last();
-                    let _ = append_jsonl_line(
-                        &RunState::fuzz_log_path(state_dir),
-                        &json!({
-                            "seed": master_seed,
-                            "wave": wave_num,
-                            "batch_id": batch.batch_id,
-                            "instance_id": case.provisioned.instance_id,
-                            "case_id": case.provisioned.case_id,
-                            "is_rollover_sweep": is_sweep,
-                            "features": feats,
-                            "coverage_id": case.decoded_coverage.as_ref().map(|c| &c.coverage_id),
-                            "txid": att.and_then(|a| a.built_tx.as_ref()).map(|b| &b.txid),
-                            "serialized_bytes": case.decoded_coverage.as_ref().map(|c| c.serialized_bytes),
-                            "fee_zats": att.and_then(|a| a.built_tx.as_ref()).map(|b| b.fee_zats),
-                            "block_height": att.and_then(|a| a.confirmed_height),
-                            "block_hash": att.and_then(|a| a.confirmed_block_hash.as_ref()),
-                        }),
-                    );
+                }
+            }
+            // Keep state.json compact across 24h+ / multi-thousand wave campaigns!
+            if wave_num.is_multiple_of(25) {
+                let pruned = st.prune_settled_batches_for_long_run(64);
+                if pruned > 0 {
+                    let _ = st.save(state_dir);
                 }
             }
         }
 
         waves_executed += 1;
+
+        // Atomically update `<state>/campaign-status.json` + emit crisp 1-line heartbeat!
+        let iw_bal_now = ironwood_ctx.as_ref().map(|(_, l)| l.balance_zats()).unwrap_or(0);
+        let snap = build_campaign_status_snapshot(
+            master_seed,
+            &options,
+            "running",
+            started_at_unix_ms,
+            campaign_start,
+            waves_executed,
+            tip_now,
+            tracker.active_count(),
+            &state_arc,
+            iw_bal_now,
+            ironwood_txs_confirmed,
+            mempool_chain_txs_confirmed,
+            &feature_histogram,
+            &probe_histogram,
+            &rolling,
+            recovered_wave_errors,
+            None,
+        )
+        .await;
+        let _ = write_campaign_status_atomic(&status_path, &snap);
+        if !options.quiet {
+            eprintln!(
+                "[bonsai-fuzz] wave={waves_executed} elapsed={}s rem={:?}s tip={tip_now} ok={} deep={} rej_probes={}/{total_probes_sent} UNEXP_ACC={} evicted={} reorg={} iw={} chains={} feats={} p50_conf={}ms bal={}z",
+                snap.elapsed_secs,
+                snap.remaining_secs,
+                snap.expectations.expected_accept_passed,
+                snap.expectations.lifecycle.deeply_confirmed,
+                total_probes_rejected,
+                snap.expectations.unexpected_accepts,
+                snap.expectations.lifecycle.evicted,
+                snap.expectations.lifecycle.reorged_out,
+                ironwood_txs_confirmed,
+                mempool_chain_txs_confirmed,
+                snap.distinct_features_hit,
+                snap.expectations.timing.valid_confirm_ms.p50_ms,
+                snap.treasury_legacy_zats + snap.treasury_pq_zats + snap.ironwood_zats
+            );
+        }
+
+        if !options.wave_cooldown.is_zero() && !stop_signal.load(Ordering::SeqCst) {
+            let sleep_dur = deadline
+                .map(|dl| dl.saturating_duration_since(Instant::now()).min(options.wave_cooldown))
+                .unwrap_or(options.wave_cooldown);
+            if !sleep_dur.is_zero() {
+                tokio::time::sleep(sleep_dur).await;
+            }
+        }
     }
 
-    // Final exact 3-pool zatoshi reconciliation against live node (legacy + PQ + witnessed Ironwood)!
+    ctrlc_handle.abort();
+
+    // Final follow-through pass on all watched txs!
+    if let Ok((tip_final, _)) = fetch_tip(&rpc).await {
+        let final_transitions = tracker
+            .poll_follow_through(&rpc, tip_final, Some(&lifecycle_path), Some(&findings_path))
+            .await;
+        for tr in &final_transitions {
+            rolling.apply_follow_through_transition(tr);
+            if tr.to_state == TxLifecycleState::UnexpectedAccept && anomalies_kept.len() < 500 {
+                anomalies_kept.push(ProbeOutcome {
+                    source_instance_id: tr.instance_id.clone(),
+                    kind: tr.label.clone(),
+                    description: format!("FINAL FOLLOW-THROUGH DETECTED UNEXPECTED ACCEPT: {}", tr.event.detail),
+                    rejected_as_expected: false,
+                    anomaly: Some("critical_followthrough_unexpected_accept".to_string()),
+                    node_response: tr.event.detail.clone(),
+                    reproducer_raw_hex: tr.raw_hex.clone(),
+                });
+            }
+        }
+    }
+
+    // Final exact 3-pool + NSM zatoshi reconciliation against live node!
     let closing_ironwood_zats = if let Some((ref iw_key, ref mut iw_ledger)) = ironwood_ctx {
         let _ = iw_ledger.scan_to_tip(&rpc, iw_key).await?;
         iw_ledger.balance_zats()
@@ -3753,47 +4224,147 @@ pub async fn cmd_fuzz(
     )
     .await?;
 
-    let all_probes = probe_sink.lock().await.clone();
-    let all_traces = trace_sink.lock().await.clone();
-    let expectations = FuzzExpectationSummary::from_traces(&all_traces);
-
-    let adversarial_probes_sent = all_probes.len();
-    let mut adversarial_probes_rejected = 0usize;
-    let mut adversarial_anomalies = Vec::new();
-    let mut probe_histogram: BTreeMap<String, usize> = BTreeMap::new();
-    for p in all_probes {
-        if p.rejected_as_expected {
-            adversarial_probes_rejected += 1;
-            *probe_histogram.entry(p.kind).or_insert(0) += 1;
-        } else {
-            adversarial_anomalies.push(p);
-        }
-    }
+    let expectations = rolling.summary();
+    let final_status_snap = build_campaign_status_snapshot(
+        master_seed,
+        &options,
+        &stop_reason,
+        started_at_unix_ms,
+        campaign_start,
+        waves_executed,
+        final_run.reconciliation.tip_height,
+        tracker.active_count(),
+        &state_arc,
+        closing_ironwood_zats,
+        ironwood_txs_confirmed,
+        mempool_chain_txs_confirmed,
+        &feature_histogram,
+        &probe_histogram,
+        &rolling,
+        recovered_wave_errors,
+        None,
+    )
+    .await;
+    let _ = write_campaign_status_atomic(&status_path, &final_status_snap);
 
     Ok(FuzzReport {
         seed: master_seed,
         profile: options.profile.to_string(),
         generation: final_run.generation,
         return_address: final_run.return_address,
+        elapsed_secs: campaign_start.elapsed().as_secs(),
+        target_duration_secs: options.duration.map(|d| d.as_secs()),
         waves_executed,
         cases_confirmed,
         rollover_sweeps_confirmed,
+        mempool_chain_txs_confirmed,
         ironwood_txs_confirmed,
         ironwood_scenarios_exercised,
         unique_coverage_ids: unique_cov_ids.len(),
         feature_histogram,
-        adversarial_probes_sent,
-        adversarial_probes_rejected,
-        adversarial_anomalies,
+        adversarial_probes_sent: total_probes_sent,
+        adversarial_probes_rejected: total_probes_rejected,
+        adversarial_anomalies: anomalies_kept,
         probe_histogram,
+        recovered_wave_errors,
         expectations,
         stop_reason,
         reconciliation: final_run.reconciliation,
         fuzz_log_path: RunState::fuzz_log_path(state_dir).display().to_string(),
         traces_path: RunState::fuzz_traces_path(state_dir).display().to_string(),
-        findings_path: RunState::fuzz_findings_path(state_dir).display().to_string(),
+        lifecycle_path: lifecycle_path.display().to_string(),
+        campaign_status_path: status_path.display().to_string(),
+        findings_path: findings_path.display().to_string(),
         manifest_path: final_run.manifest_path,
     })
+}
+
+fn is_fatal_fork_error(msg: &str) -> bool {
+    let lower = msg.to_ascii_lowercase();
+    lower.contains("fork reset")
+        || lower.contains("generation")
+        || lower.contains("checkpoint hash")
+        || lower.contains("magic mismatch")
+}
+
+fn extract_nsm_burned_zats(raw_hex: &str) -> i64 {
+    hex::decode(raw_hex)
+        .ok()
+        .and_then(|raw| raw.as_slice().zcash_deserialize_into::<Transaction>().ok())
+        .and_then(|tx| tx.v7_fields().map(|f| -i64::from(f.value_deltas.nsm)))
+        .unwrap_or(0)
+        .max(0)
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn build_campaign_status_snapshot(
+    seed: u64,
+    options: &FuzzOptions,
+    status: &str,
+    started_at_unix_ms: u64,
+    campaign_start: Instant,
+    waves_completed: usize,
+    tip_height: u32,
+    active_watched_txs: usize,
+    state_arc: &Arc<Mutex<RunState>>,
+    ironwood_zats: i64,
+    ironwood_txs_confirmed: usize,
+    mempool_chain_txs_confirmed: usize,
+    feature_histogram: &BTreeMap<String, usize>,
+    probe_histogram: &BTreeMap<String, usize>,
+    rolling: &RollingCampaignMetrics,
+    recovered_wave_errors: usize,
+    note: Option<String>,
+) -> CampaignStatusSnapshot {
+    let elapsed_secs = campaign_start.elapsed().as_secs();
+    let target_duration_secs = options.duration.map(|d| d.as_secs());
+    let remaining_secs = target_duration_secs.map(|t| t.saturating_sub(elapsed_secs));
+    let (legacy_z, pq_z, fees_z, nsm_z) = {
+        let st = state_arc.lock().await;
+        let mut lz = 0i64;
+        let mut pz = 0i64;
+        for u in st.tracked_utxos.values() {
+            if u.spent_by_txid.is_none() {
+                match u.kind {
+                    OutputKind::Legacy => lz = lz.saturating_add(u.value_zats),
+                    OutputKind::Pq => pz = pz.saturating_add(u.value_zats),
+                }
+            }
+        }
+        let mut fz = 0i64;
+        let mut nz = 0i64;
+        for f in st.confirmed_fees.values() {
+            fz = fz.saturating_add(f.fee_zats);
+            nz = nz.saturating_add(f.nsm_burned_zats);
+        }
+        (lz, pz, fz, nz)
+    };
+
+    CampaignStatusSnapshot {
+        seed,
+        profile: options.profile.to_string(),
+        status: status.to_string(),
+        started_at_unix_ms,
+        updated_at_unix_ms: now_unix_ms(),
+        elapsed_secs,
+        target_duration_secs,
+        remaining_secs,
+        waves_completed,
+        tip_height,
+        active_watched_txs,
+        treasury_legacy_zats: legacy_z,
+        treasury_pq_zats: pq_z,
+        ironwood_zats,
+        total_fees_zats: fees_z,
+        total_nsm_burned_zats: nsm_z,
+        ironwood_txs_confirmed,
+        mempool_chain_txs_confirmed,
+        distinct_features_hit: feature_histogram.len(),
+        distinct_mutation_kinds_probed: probe_histogram.len(),
+        expectations: rolling.summary(),
+        recovered_wave_errors,
+        note,
+    }
 }
 
 fn pools_from_inputs_and_outputs(inputs: &[AttemptInputRef], built: &BuiltTxResult) -> Vec<String> {
@@ -3807,6 +4378,9 @@ fn pools_from_inputs_and_outputs(inputs: &[AttemptInputRef], built: &BuiltTxResu
     }
     if has_pq {
         pools.push("pq".to_string());
+    }
+    if extract_nsm_burned_zats(&built.raw_hex) > 0 {
+        pools.push("nsm".to_string());
     }
     pools
 }
@@ -4068,6 +4642,8 @@ fn build_rollover_sweep_case(
         legacy_output_splits_zats: Vec::new(),
         pq_rollover_outputs_zats: Vec::new(),
         pq_only_outputs: false,
+        nsm_burn_zats: 0,
+        op_return_data: None,
     });
 
     let mut prov = ProvisionedCase {
@@ -4128,12 +4704,14 @@ async fn execute_ironwood_crosspool_step(
     options: &RunOptions,
     probe_sink: &Arc<Mutex<Vec<ProbeOutcome>>>,
     trace_sink: &Arc<Mutex<Vec<TxTraceRecord>>>,
+    force_unshield: bool,
 ) -> Result<Option<(String, String)>> {
     use orchard::{bundle::Flags as OrchardFlags, keys::Scope};
     use zakura_chain::{block::Height, transaction::LockTime};
 
     // 1. Rescan Ironwood tree & refresh verified legacy + controlled PQ inventory.
     let (tip_h, anchor) = iw_ledger.scan_to_tip(rpc, iw_key).await?;
+    let mut chosen_anchor = anchor;
     let (inv, network, ret_addr, pq_rollovers, manifest_url, manifest, ckpt, allow_regtest) = {
         let mut st = state_arc.lock().await;
         let inv = snapshot_inventory(rpc, &st, treasury_keys).await?;
@@ -4173,7 +4751,16 @@ async fn execute_ironwood_crosspool_step(
         .cloned();
 
     // 2. Select scenario based on available 3-pool inventory + seeded randomness!
-    let scenario = if iw_notes.is_empty() {
+    let historical_note_opt = iw_notes
+        .iter()
+        .find(|n| n.created_height < tip_h && n.creation_anchor.is_some())
+        .cloned();
+    let scenario = if force_unshield {
+        if iw_notes.is_empty() {
+            return Ok(None);
+        }
+        "ironwood_to_legacy"
+    } else if iw_notes.is_empty() {
         // Bootstrap Ironwood pool: shield from legacy (or PQ if available and selected!).
         if pq_coin_opt.is_some() && rng.chance(1, 3) {
             "pq_to_ironwood"
@@ -4188,7 +4775,14 @@ async fn execute_ironwood_crosspool_step(
             "ironwood_to_ironwood_cross_addr",
             "ironwood_to_ironwood_same_addr_restricted",
             "ironwood_to_legacy",
+            "ironwood_multi_output_fanout_with_zero_note",
         ];
+        if iw_notes.len() >= 2 {
+            pool_choices.push("ironwood_multi_spend_consolidate");
+        }
+        if historical_note_opt.is_some() {
+            pool_choices.push("ironwood_historical_anchor_spend");
+        }
         if leg_coin_opt.is_some() && pq_coin_opt.is_some() {
             pool_choices.push("all_three_pools_mixed");
             pool_choices.push("all_three_pools_mixed"); // weight higher so 3-pool txs fire often!
@@ -4476,6 +5070,101 @@ async fn execute_ironwood_crosspool_step(
             }
             legacy_outputs.push((ret_addr, out_val));
         }
+        "ironwood_multi_spend_consolidate" => {
+            // Consolidates 2 witnessed Ironwood notes in a single Halo2 bundle into 1 shielded note + optional PQ output!
+            if iw_notes.len() < 2 {
+                return Ok(None);
+            }
+            let n0 = iw_notes[0].clone();
+            let n1 = iw_notes[1].clone();
+            let total_in = n0.value_zats + n1.value_zats;
+            iw_spends.push(n0);
+            iw_spends.push(n1);
+            iw_flags = OrchardFlags::ENABLED;
+            let with_pq = rng.chance(1, 2);
+            let acts = ironwood_action_count(2, 1, iw_flags, false, Some(2));
+            let fee = quote_three_pool_v7_fee(0, 0, &[], usize::from(with_pq), acts)?;
+            let avail = total_in - fee;
+            if avail < 30_000 {
+                return Ok(None);
+            }
+            if with_pq {
+                let pq_val = 25_000i64;
+                let fresh_pq = make_fresh_pq_lock(rng)?;
+                pq_outputs.push((fresh_pq.pq_lock()?, pq_val));
+                iw_outputs.push(IronwoodOutputSpec {
+                    recipient: iw_key.address(rng.u32_range(1, 8), Scope::External),
+                    value_zats: u64::try_from(avail - pq_val)?,
+                    memo,
+                    is_change: false,
+                });
+            } else {
+                iw_outputs.push(IronwoodOutputSpec {
+                    recipient: iw_key.address(0, Scope::Internal),
+                    value_zats: u64::try_from(avail)?,
+                    memo,
+                    is_change: true,
+                });
+            }
+        }
+        "ironwood_multi_output_fanout_with_zero_note" => {
+            // Splits 1 Ironwood note into 3 outputs: two real notes + ONE 0-zat shielded output with binary 0xFF memo!
+            let note = iw_notes[rng.usize_range(0, iw_notes.len() - 1)].clone();
+            iw_spends.push(note.clone());
+            iw_flags = OrchardFlags::ENABLED;
+            let acts = ironwood_action_count(1, 3, iw_flags, false, Some(2));
+            let fee = quote_three_pool_v7_fee(0, 0, &[], 0, acts)?;
+            let avail = note.value_zats - fee;
+            if avail < 20_000 {
+                return Ok(None);
+            }
+            let half = avail / 2;
+            let rest = avail - half;
+            let mut bin_memo = [0xffu8; 512];
+            bin_memo[0] = 0xf6; // standard no-memo/binary prefix edge case
+            iw_outputs.push(IronwoodOutputSpec {
+                recipient: iw_key.address(1, Scope::External),
+                value_zats: u64::try_from(half)?,
+                memo,
+                is_change: false,
+            });
+            iw_outputs.push(IronwoodOutputSpec {
+                recipient: iw_key.address(2, Scope::External),
+                value_zats: u64::try_from(rest)?,
+                memo: [0u8; 512],
+                is_change: false,
+            });
+            iw_outputs.push(IronwoodOutputSpec {
+                recipient: iw_key.address(4, Scope::External),
+                value_zats: 0, // 0-zatoshi shielded Ironwood note!
+                memo: bin_memo,
+                is_change: false,
+            });
+        }
+        "ironwood_historical_anchor_spend" => {
+            // Spends a witnessed note using its HISTORICAL creation_anchor from an earlier block (< tip)!
+            let Some(orig_note) = historical_note_opt else {
+                return Ok(None);
+            };
+            let Some((hist_note, hist_anchor)) = orig_note.as_historical_spend() else {
+                return Ok(None);
+            };
+            chosen_anchor = hist_anchor;
+            iw_spends.push(hist_note.clone());
+            iw_flags = OrchardFlags::ENABLED;
+            let acts = ironwood_action_count(1, 1, iw_flags, false, Some(2));
+            let fee = quote_three_pool_v7_fee(0, 0, &[], 0, acts)?;
+            let avail = hist_note.value_zats - fee;
+            if avail < 10_000 {
+                return Ok(None);
+            }
+            iw_outputs.push(IronwoodOutputSpec {
+                recipient: iw_key.address(5, Scope::External),
+                value_zats: u64::try_from(avail)?,
+                memo,
+                is_change: false,
+            });
+        }
         _ => return Ok(None),
     }
 
@@ -4551,7 +5240,7 @@ async fn execute_ironwood_crosspool_step(
             ironwood_flags: iw_flags,
             ironwood_bundle_required: iw_bundle_required,
             ironwood_pad_to_minimum: iw_pad_min,
-            ironwood_anchor: anchor,
+            ironwood_anchor: chosen_anchor,
             legacy_sequences: leg_seqs,
             pq_sequences: pq_seqs,
             lock_time,
@@ -4670,6 +5359,16 @@ async fn execute_ironwood_crosspool_step(
     }
 
     if let Err(SubmitOutcome::Rejected(msg)) = &submit_res {
+        let rej_ev = LifecycleEvent {
+            at_unix_ms: now_unix_ms(),
+            elapsed_since_submit_ms: submit_rpc_ms,
+            tip_height: tip_at_submit,
+            state: TxLifecycleState::Rejected,
+            detail: msg.clone(),
+            block_hash: None,
+            block_height: None,
+            confirmations: Some(0),
+        };
         let fail_trace = TxTraceRecord {
             trace_id: format!("{instance_id}:valid"),
             instance_id: instance_id.clone(),
@@ -4677,13 +5376,16 @@ async fn execute_ironwood_crosspool_step(
             category: "ironwood_crosspool".to_string(),
             expectation: TxExpectation::AcceptAndConfirm,
             verdict: TraceVerdict::UnexpectedReject,
+            final_state: TxLifecycleState::Rejected,
             txid: built.txid.clone(),
             raw_bytes_sha256: raw_bytes_sha256_hex(
                 &hex::decode(&built.raw_hex).unwrap_or_default(),
             ),
             serialized_bytes: built.raw_hex.len() / 2,
             pools_touched: pools.clone(),
+            feature_tags: vec![scenario.to_string()],
             coverage_id: Some(decoded_cov.coverage_id.clone()),
+            expiry_height: expiry_height.0,
             expected_reject_reason: None,
             sign_ms: Some(sign_ms),
             submitted_at_unix_ms,
@@ -4692,13 +5394,19 @@ async fn execute_ironwood_crosspool_step(
             immediate_rpc_status: "rejected".to_string(),
             immediate_rpc_detail: msg.clone(),
             post_check_in_mempool: false,
+            ever_in_mempool: false,
             delayed_recheck_performed: false,
             observed_block_hash: None,
             observed_block_height: None,
+            confirmations: 0,
+            evicted_at_height: None,
+            reorged_from_block: None,
+            reorg_count: 0,
             mempool_accept_ms: None,
             confirm_ms: None,
             confirm_blocks: None,
             fee_zats: Some(built.fee_zats),
+            lifecycle_events: vec![rej_ev],
             raw_hex: Some(built.raw_hex.clone()),
         };
         let _ = append_trace_line(&RunState::fuzz_traces_path(state_dir), &fail_trace);
@@ -4769,6 +5477,7 @@ async fn execute_ironwood_crosspool_step(
             ConfirmedFeeRecord {
                 txid: built.txid.clone(),
                 fee_zats: actual_fee_zats,
+                nsm_burned_zats: 0,
                 block_hash: block_hash.clone(),
                 height: conf_height,
             },
@@ -4829,11 +5538,14 @@ async fn execute_ironwood_crosspool_step(
         category: "ironwood_crosspool".to_string(),
         expectation: TxExpectation::AcceptAndConfirm,
         verdict: TraceVerdict::Pass,
+        final_state: TxLifecycleState::Committed,
         txid: built.txid.clone(),
         raw_bytes_sha256: raw_bytes_sha256_hex(&hex::decode(&built.raw_hex).unwrap_or_default()),
         serialized_bytes: built.raw_hex.len() / 2,
         pools_touched: pools,
+        feature_tags: vec![scenario.to_string()],
         coverage_id: Some(decoded_cov.coverage_id.clone()),
+        expiry_height: expiry_height.0,
         expected_reject_reason: None,
         sign_ms: Some(sign_ms),
         submitted_at_unix_ms,
@@ -4842,13 +5554,40 @@ async fn execute_ironwood_crosspool_step(
         immediate_rpc_status: "accepted".to_string(),
         immediate_rpc_detail: built.txid.clone(),
         post_check_in_mempool: false,
+        ever_in_mempool: true,
         delayed_recheck_performed: false,
         observed_block_hash: Some(block_hash.clone()),
         observed_block_height: Some(conf_height),
+        confirmations: 1,
+        evicted_at_height: None,
+        reorged_from_block: None,
+        reorg_count: 0,
         mempool_accept_ms: Some(mp_ms),
         confirm_ms: Some(confirm_ms),
         confirm_blocks: Some(confirm_blocks),
         fee_zats: Some(actual_fee_zats),
+        lifecycle_events: vec![
+            LifecycleEvent {
+                at_unix_ms: submitted_at_unix_ms.saturating_add(mp_ms),
+                elapsed_since_submit_ms: mp_ms,
+                tip_height: tip_at_submit,
+                state: TxLifecycleState::MempoolAccepted,
+                detail: format!("Ironwood 3-pool tx {scenario} accepted"),
+                block_hash: None,
+                block_height: None,
+                confirmations: Some(0),
+            },
+            LifecycleEvent {
+                at_unix_ms: now_unix_ms(),
+                elapsed_since_submit_ms: confirm_ms,
+                tip_height: conf_height,
+                state: TxLifecycleState::Committed,
+                detail: format!("committed in block {block_hash} at height {conf_height}"),
+                block_hash: Some(block_hash.clone()),
+                block_height: Some(conf_height),
+                confirmations: Some(1),
+            },
+        ],
         raw_hex: None,
     };
     let _ = append_trace_line(&RunState::fuzz_traces_path(state_dir), &ok_trace);
@@ -4874,4 +5613,595 @@ async fn execute_ironwood_crosspool_step(
     );
 
     Ok(Some((scenario.to_string(), decoded_cov.coverage_id)))
+}
+
+/// Executes an unmined 3-hop PQ mempool dependency chain (`tx_0` Legacy -> PQ0, `tx_1` unmined
+/// PQ0 -> PQ1, `tx_2` unmined PQ1 -> Legacy return with CPFP fee bump!), submitting all three
+/// back-to-back into the mempool BEFORE `tx_0` mines (testing Zakura PR #2965)!
+#[allow(clippy::too_many_arguments)]
+async fn execute_unmined_pq_mempool_chain_step(
+    state_dir: &Path,
+    state_arc: &Arc<Mutex<RunState>>,
+    rpc: &RpcClient,
+    treasury_keys: &[TreasuryKey],
+    signer_store: &BonsaiSignerStore,
+    rng: &mut FuzzRng,
+    wave_num: usize,
+    options: &RunOptions,
+    probe_sink: &Arc<Mutex<Vec<ProbeOutcome>>>,
+    trace_sink: &Arc<Mutex<Vec<TxTraceRecord>>>,
+) -> Result<usize> {
+    let (inv, network, ret_addr, manifest_url, manifest, ckpt, allow_regtest) = {
+        let mut st = state_arc.lock().await;
+        let inv = snapshot_inventory(rpc, &st, treasury_keys).await?;
+        record_external_utxos_from_snapshot(&mut st, &inv);
+        let ret: Address = st
+            .return_address
+            .clone()
+            .ok_or_else(|| eyre!("missing return_address for mempool chain step"))?
+            .parse()?;
+        (
+            inv,
+            st.network,
+            ret,
+            st.manifest_url.clone(),
+            st.manifest.clone(),
+            st.checkpoint.clone(),
+            st.allow_regtest,
+        )
+    };
+
+    let Some(root_coin) = inv
+        .eligible_coins
+        .iter()
+        .find(|c| c.value_zats >= 200_000)
+        .cloned()
+    else {
+        return Ok(0);
+    };
+
+    let chain_id = format!("fuzz-mempool-chain-w{wave_num:04}");
+    let root_ref = AttemptInputRef {
+        outpoint: format_outpoint(&root_coin.outpoint),
+        kind: OutputKind::Legacy,
+        value_zats: root_coin.value_zats,
+        locking_hex: hex::encode(&root_coin.script_pubkey),
+        owner_address: root_coin.owner_address.clone(),
+    };
+
+    // Reserve root legacy coin atomically BEFORE signing any hop!
+    {
+        let mut st = state_arc.lock().await;
+        st.reserve_inputs_atomic(&chain_id, std::slice::from_ref(&root_ref))?;
+        st.save(state_dir)?;
+    }
+
+    // Build all 3 chained hops off the async executor (each spending the unmined PQ output of the previous hop!).
+    let keys_cl = treasury_keys.to_vec();
+    let store_cl = signer_store.clone();
+    let chain_id_cl = chain_id.clone();
+    let seed_step = rng.next_u64();
+    let root_coin_cl = root_coin.clone();
+
+    struct BuiltMempoolHop {
+        hop_id: String,
+        built: BuiltTxResult,
+        in_refs: Vec<AttemptInputRef>,
+        spent_leg: Vec<Output>,
+        spent_pq: Vec<PqOutput>,
+        locks: Vec<ProvisionedLock>,
+        charges: Vec<(String, u64)>,
+    }
+
+    let sign_start = Instant::now();
+    let built_hops_res = tokio::task::spawn_blocking(move || -> Result<Vec<BuiltMempoolHop>> {
+        let mut lrng = FuzzRng::from_seed(seed_step);
+        let (tpl0, _, _) = generate_random_pq_lock_template(&mut lrng, 1, 0);
+        let (tpl1, _, _) = generate_random_pq_lock_template(&mut lrng, 1, 0);
+        let lock0 = provision_lock(&tpl0, network, &store_cl)?;
+        let lock1 = provision_lock(&tpl1, network, &store_cl)?;
+
+        // Hop 0: Confirmed Legacy -> PQ lock0 (+ optional legacy change)
+        let pq0_val = 150_000i64.min(root_coin_cl.value_zats - 20_000);
+        let rec0 = vec![FanoutRecipient::Pq {
+            ordinal: 0,
+            value_zats: pq0_val,
+            lock: lock0.pq_lock()?,
+        }];
+        let tx0 = build_signed_fanout_tx(
+            &keys_cl,
+            std::slice::from_ref(&root_coin_cl),
+            &rec0,
+            &ret_addr,
+            network,
+        )?;
+        let pq0_out = tx0
+            .outputs
+            .iter()
+            .find(|o| o.kind == OutputKind::Pq)
+            .ok_or_else(|| eyre!("hop 0 missing PQ output"))?;
+        let pq0_op = OutPoint {
+            hash: tx0.txid.parse()?,
+            index: pq0_out.index,
+        };
+        let pq0_coin = ConfirmedPqCoin {
+            outpoint: pq0_op,
+            value_zats: pq0_out.value_zats,
+            lock: lock0.pq_lock()?,
+        };
+        let tx0_spent_leg = vec![Output::new(
+            amount(root_coin_cl.value_zats)?,
+            Script::new(&root_coin_cl.script_pubkey),
+        )];
+        let tx0_in_refs = vec![AttemptInputRef {
+            outpoint: format_outpoint(&root_coin_cl.outpoint),
+            kind: OutputKind::Legacy,
+            value_zats: root_coin_cl.value_zats,
+            locking_hex: hex::encode(&root_coin_cl.script_pubkey),
+            owner_address: root_coin_cl.owner_address.clone(),
+        }];
+
+        // Hop 1: Unmined PQ0 -> PQ1 (pq-only rollover!)
+        let prov1 = ProvisionedCase {
+            instance_id: format!("{chain_id_cl}-hop1"),
+            case_id: "mempool-chain-hop1-pq-to-pq".to_string(),
+            network,
+            locks: vec![lock0.clone()],
+            rollover_lock: Some(lock1.clone()),
+            extra_rollover_locks: Vec::new(),
+            coin_slots: vec![ProvisionedCoinSlot {
+                lock_index: Some(0),
+                value_zats: pq0_coin.value_zats,
+                fanout_ordinal: None,
+            }],
+            spend_plan: ValidSpendPlan::Dynamic(DynamicSpendPlan {
+                pq_sequences: vec![u32::MAX],
+                legacy_sequences: Vec::new(),
+                lock_time_raw: 0,
+                expiry_height: 0,
+                extra_fee_zats: 0,
+                legacy_output_splits_zats: Vec::new(),
+                pq_rollover_outputs_zats: vec![60_000],
+                pq_only_outputs: true,
+                nsm_burn_zats: 0,
+                op_return_data: None,
+            }),
+            quoted_spend_fee_zats: 0,
+        };
+        let (tx1, charges1) = build_signed_case_spend(
+            &prov1,
+            &ret_addr,
+            std::slice::from_ref(&pq0_coin),
+            &[],
+            &store_cl,
+            &keys_cl,
+        )?;
+        let pq1_out = tx1
+            .outputs
+            .iter()
+            .find(|o| o.kind == OutputKind::Pq)
+            .ok_or_else(|| eyre!("hop 1 missing PQ output"))?;
+        let pq1_op = OutPoint {
+            hash: tx1.txid.parse()?,
+            index: pq1_out.index,
+        };
+        let pq1_coin = ConfirmedPqCoin {
+            outpoint: pq1_op,
+            value_zats: pq1_out.value_zats,
+            lock: lock1.pq_lock()?,
+        };
+        let tx1_spent_pq = vec![PqOutput {
+            value: amount(pq0_coin.value_zats)?,
+            lock: pq0_coin.lock,
+        }];
+        let tx1_in_refs = vec![AttemptInputRef {
+            outpoint: format_outpoint(&pq0_op),
+            kind: OutputKind::Pq,
+            value_zats: pq0_coin.value_zats,
+            locking_hex: encode_pq_lock_hex(&pq0_coin.lock),
+            owner_address: lock0.pq_address.clone(),
+        }];
+
+        // Hop 2: Unmined PQ1 -> Legacy return (+400 zat CPFP bump!)
+        let prov2 = ProvisionedCase {
+            instance_id: format!("{chain_id_cl}-hop2"),
+            case_id: "mempool-chain-hop2-pq-cpfp".to_string(),
+            network,
+            locks: vec![lock1.clone()],
+            rollover_lock: None,
+            extra_rollover_locks: Vec::new(),
+            coin_slots: vec![ProvisionedCoinSlot {
+                lock_index: Some(0),
+                value_zats: pq1_coin.value_zats,
+                fanout_ordinal: None,
+            }],
+            spend_plan: ValidSpendPlan::Dynamic(DynamicSpendPlan {
+                pq_sequences: vec![u32::MAX],
+                legacy_sequences: Vec::new(),
+                lock_time_raw: 0,
+                expiry_height: 0,
+                extra_fee_zats: 400, // CPFP bump on grandchild!
+                legacy_output_splits_zats: Vec::new(),
+                pq_rollover_outputs_zats: Vec::new(),
+                pq_only_outputs: false,
+                nsm_burn_zats: 0,
+                op_return_data: None,
+            }),
+            quoted_spend_fee_zats: 0,
+        };
+        let (tx2, charges2) = build_signed_case_spend(
+            &prov2,
+            &ret_addr,
+            std::slice::from_ref(&pq1_coin),
+            &[],
+            &store_cl,
+            &keys_cl,
+        )?;
+        let tx2_spent_pq = vec![PqOutput {
+            value: amount(pq1_coin.value_zats)?,
+            lock: pq1_coin.lock,
+        }];
+        let tx2_in_refs = vec![AttemptInputRef {
+            outpoint: format_outpoint(&pq1_op),
+            kind: OutputKind::Pq,
+            value_zats: pq1_coin.value_zats,
+            locking_hex: encode_pq_lock_hex(&pq1_coin.lock),
+            owner_address: lock1.pq_address.clone(),
+        }];
+
+        Ok(vec![
+            BuiltMempoolHop {
+                hop_id: format!("{chain_id_cl}-hop0"),
+                built: tx0,
+                in_refs: tx0_in_refs,
+                spent_leg: tx0_spent_leg,
+                spent_pq: Vec::new(),
+                locks: vec![lock0.clone()],
+                charges: Vec::new(),
+            },
+            BuiltMempoolHop {
+                hop_id: format!("{chain_id_cl}-hop1"),
+                built: tx1,
+                in_refs: tx1_in_refs,
+                spent_leg: Vec::new(),
+                spent_pq: tx1_spent_pq,
+                locks: vec![lock1.clone()],
+                charges: charges1,
+            },
+            BuiltMempoolHop {
+                hop_id: format!("{chain_id_cl}-hop2"),
+                built: tx2,
+                in_refs: tx2_in_refs,
+                spent_leg: Vec::new(),
+                spent_pq: tx2_spent_pq,
+                locks: Vec::new(),
+                charges: charges2,
+            },
+        ])
+    })
+    .await
+    .map_err(|e| eyre!("mempool chain builder panicked: {e}"))?;
+    let sign_ms_total = u64::try_from(sign_start.elapsed().as_millis()).unwrap_or(u64::MAX);
+
+    let hops = match built_hops_res {
+        Ok(h) => h,
+        Err(err) => {
+            let mut st = state_arc.lock().await;
+            st.release_reservations(std::slice::from_ref(&root_ref));
+            st.save(state_dir)?;
+            return Err(err);
+        }
+    };
+
+    // Persist monotonic signer charges & intermediate PQ lock descriptors immediately.
+    {
+        let mut st = state_arc.lock().await;
+        for hop in &hops {
+            for lock in &hop.locks {
+                if let Ok(pq_lock) = lock.pq_lock() {
+                    st.extra_controlled_pq_locks
+                        .insert(encode_pq_lock_hex(&pq_lock), lock.clone());
+                }
+                for (sid, pk) in lock.signer_ids.iter().zip(&lock.public_keys_hex) {
+                    let issued = signer_store.signatures_issued(sid).unwrap_or(0);
+                    st.record_signer_charge(sid, pk, issued, super::keys::BONSAI_REGULAR_SIGNING_BUDGET);
+                }
+            }
+            for (sid, cnt) in &hop.charges {
+                let pk_hex = st
+                    .signer_ledger
+                    .get(sid)
+                    .map(|l| l.public_key_hex.clone())
+                    .unwrap_or_default();
+                st.record_signer_charge(sid, &pk_hex, *cnt, super::keys::BONSAI_REGULAR_SIGNING_BUDGET);
+            }
+        }
+        st.save(state_dir)?;
+    }
+
+    recheck_fork_identity(
+        &manifest_url,
+        &manifest,
+        &ckpt,
+        rpc,
+        allow_regtest,
+        options.rpc_timeout,
+    )
+    .await?;
+
+    // Submit ALL 3 hops back-to-back into the mempool BEFORE hop 0 confirms!
+    let tip_at_submit = fetch_tip(rpc).await.map(|(h, _)| h).unwrap_or(inv.tip_height);
+    let mut submitted_hops: Vec<(String, BuiltTxResult, Vec<AttemptInputRef>, u64, Instant, u64)> =
+        Vec::new();
+
+    for (hop_idx, BuiltMempoolHop { hop_id, built, in_refs, spent_leg, spent_pq, .. }) in hops.into_iter().enumerate() {
+        // Probe adversarial mutations on hop 1 (spending an unmined PQ output!) before broadcasting valid hop 1!
+        if hop_idx == 1 && options.adversarial_probes > 0 {
+            let raw_cl = built.raw_hex.clone();
+            let probe_count = options.adversarial_probes.min(4);
+            let probe_seed = options.probe_seed ^ (wave_num as u64).wrapping_mul(0x9e37_79b9);
+            if let Ok(Ok(muts)) = tokio::task::spawn_blocking(move || {
+                let src = MutationSource {
+                    valid_raw_hex: &raw_cl,
+                    spent_legacy: &spent_leg,
+                    spent_pq: &spent_pq,
+                    network,
+                    tip_height: tip_at_submit,
+                };
+                generate_adversarial_mutations(&src, probe_seed, probe_count)
+            })
+            .await
+            {
+                let (outcomes, ptraces) =
+                    probe_mutations_against_node(rpc, &hop_id, tip_at_submit, &muts).await;
+                for o in &outcomes {
+                    if o.anomaly.is_some() {
+                        let _ = append_jsonl_line(&RunState::fuzz_findings_path(state_dir), o);
+                    }
+                }
+                for tr in &ptraces {
+                    let _ = append_trace_line(&RunState::fuzz_traces_path(state_dir), tr);
+                }
+                probe_sink.lock().await.extend(outcomes);
+                trace_sink.lock().await.extend(ptraces);
+            }
+        }
+
+        let sub_unix = now_unix_ms();
+        let sub_start = Instant::now();
+        let res = submit_raw_tx_idempotent(rpc, &built.raw_hex, &built.txid).await;
+        let sub_ms = u64::try_from(sub_start.elapsed().as_millis()).unwrap_or(u64::MAX);
+
+        if let Err(SubmitOutcome::Rejected(msg)) = res {
+            let rej_trace = TxTraceRecord {
+                trace_id: format!("{hop_id}:valid"),
+                instance_id: hop_id.clone(),
+                label: format!("unmined_pq_chain_hop{hop_idx}"),
+                category: "mempool_chain".to_string(),
+                expectation: TxExpectation::AcceptAndConfirm,
+                verdict: TraceVerdict::UnexpectedReject,
+                final_state: TxLifecycleState::Rejected,
+                txid: built.txid.clone(),
+                raw_bytes_sha256: raw_bytes_sha256_hex(
+                    &hex::decode(&built.raw_hex).unwrap_or_default(),
+                ),
+                serialized_bytes: built.raw_hex.len() / 2,
+                pools_touched: pools_from_inputs_and_outputs(&in_refs, &built),
+                feature_tags: vec!["unmined_pq_mempool_chain".to_string()],
+                coverage_id: None,
+                expiry_height: 0,
+                expected_reject_reason: None,
+                sign_ms: Some(sign_ms_total / 3),
+                submitted_at_unix_ms: sub_unix,
+                tip_height_at_submit: tip_at_submit,
+                submit_rpc_ms: sub_ms,
+                immediate_rpc_status: "rejected".to_string(),
+                immediate_rpc_detail: msg.clone(),
+                post_check_in_mempool: false,
+                ever_in_mempool: false,
+                delayed_recheck_performed: false,
+                observed_block_hash: None,
+                observed_block_height: None,
+                confirmations: 0,
+                evicted_at_height: None,
+                reorged_from_block: None,
+                reorg_count: 0,
+                mempool_accept_ms: None,
+                confirm_ms: None,
+                confirm_blocks: None,
+                fee_zats: Some(built.fee_zats),
+                lifecycle_events: vec![LifecycleEvent {
+                    at_unix_ms: now_unix_ms(),
+                    elapsed_since_submit_ms: sub_ms,
+                    tip_height: tip_at_submit,
+                    state: TxLifecycleState::Rejected,
+                    detail: msg.clone(),
+                    block_hash: None,
+                    block_height: None,
+                    confirmations: Some(0),
+                }],
+                raw_hex: Some(built.raw_hex.clone()),
+            };
+            let _ = append_trace_line(&RunState::fuzz_traces_path(state_dir), &rej_trace);
+            let _ = append_jsonl_line(&RunState::fuzz_findings_path(state_dir), &rej_trace);
+            trace_sink.lock().await.push(rej_trace);
+            if hop_idx == 0 {
+                let mut st = state_arc.lock().await;
+                st.release_reservations(std::slice::from_ref(&root_ref));
+                st.save(state_dir)?;
+                return Ok(0);
+            }
+            break;
+        }
+        submitted_hops.push((hop_id, built, in_refs, sub_unix, sub_start, sub_ms));
+    }
+
+    // Wait for every accepted hop in order to confirm, crediting all outputs/fees accurately!
+    let mut confirmed_count = 0usize;
+    for (hop_idx, (hop_id, built, in_refs, sub_unix, sub_start, sub_ms)) in submitted_hops.into_iter().enumerate() {
+        let deadline = Instant::now() + options.max_wait;
+        let mut mp_ms: Option<u64> = None;
+        let (block_hash, conf_height, actual_fee_zats) = loop {
+            match check_tx_status(rpc, &built, &in_refs, 0).await? {
+                ObservedTxStatus::Confirmed {
+                    block_hash,
+                    height,
+                    actual_fee_zats,
+                } => break (block_hash, height, actual_fee_zats),
+                ObservedTxStatus::InMempool => {
+                    if mp_ms.is_none() {
+                        mp_ms = Some(u64::try_from(sub_start.elapsed().as_millis()).unwrap_or(u64::MAX));
+                    }
+                }
+                ObservedTxStatus::AbsentStillValid => {
+                    let _ = submit_raw_tx_idempotent(rpc, &built.raw_hex, &built.txid).await;
+                }
+                ObservedTxStatus::Expired | ObservedTxStatus::Conflicted { .. } => {
+                    return Ok(confirmed_count);
+                }
+            }
+            if Instant::now() >= deadline {
+                return Ok(confirmed_count);
+            }
+            tokio::time::sleep(options.poll_interval).await;
+        };
+
+        let confirm_ms = u64::try_from(sub_start.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let eff_mp_ms = mp_ms.unwrap_or(confirm_ms);
+        let confirm_blocks = conf_height.saturating_sub(tip_at_submit);
+
+        {
+            let mut st = state_arc.lock().await;
+            for inp in &in_refs {
+                st.mark_utxo_spent(&inp.outpoint, &built.txid, &block_hash, conf_height);
+            }
+            if hop_idx == 0 {
+                st.mark_reservations_spent(std::slice::from_ref(&root_ref));
+            }
+            st.confirmed_fees.insert(
+                built.txid.clone(),
+                ConfirmedFeeRecord {
+                    txid: built.txid.clone(),
+                    fee_zats: actual_fee_zats,
+                    nsm_burned_zats: 0,
+                    block_hash: block_hash.clone(),
+                    height: conf_height,
+                },
+            );
+            for out in &built.outputs {
+                let outpoint = format!("{}:{}", built.txid, out.index);
+                match out.kind {
+                    OutputKind::Legacy => {
+                        st.credit_utxo_once(TrackedUtxo {
+                            outpoint,
+                            kind: OutputKind::Legacy,
+                            value_zats: out.value_zats,
+                            locking_hex: out.locking_hex.clone(),
+                            owner_address: ret_addr.to_string(),
+                            case_instance_id: None,
+                            created_height: conf_height,
+                            created_block_hash: block_hash.clone(),
+                            origin: UtxoOrigin::CaseReturn,
+                            spent_by_txid: None,
+                            spent_block_hash: None,
+                            spent_height: None,
+                        });
+                    }
+                    OutputKind::Pq => {
+                        let pq_owner = st
+                            .extra_controlled_pq_locks
+                            .get(&out.locking_hex)
+                            .map(|l| l.pq_address.clone())
+                            .unwrap_or_default();
+                        st.credit_utxo_once(TrackedUtxo {
+                            outpoint,
+                            kind: OutputKind::Pq,
+                            value_zats: out.value_zats,
+                            locking_hex: out.locking_hex.clone(),
+                            owner_address: pq_owner,
+                            case_instance_id: Some(hop_id.clone()),
+                            created_height: conf_height,
+                            created_block_hash: block_hash.clone(),
+                            origin: UtxoOrigin::CaseRollover,
+                            spent_by_txid: None,
+                            spent_block_hash: None,
+                            spent_height: None,
+                        });
+                    }
+                }
+            }
+            st.save(state_dir)?;
+        }
+
+        let cov_id = decode_and_classify(&built.raw_hex)
+            .ok()
+            .map(|d| d.coverage_id);
+        let ok_trace = TxTraceRecord {
+            trace_id: format!("{hop_id}:valid"),
+            instance_id: hop_id.clone(),
+            label: format!("unmined_pq_chain_hop{hop_idx}"),
+            category: "mempool_chain".to_string(),
+            expectation: TxExpectation::AcceptAndConfirm,
+            verdict: TraceVerdict::Pass,
+            final_state: TxLifecycleState::Committed,
+            txid: built.txid.clone(),
+            raw_bytes_sha256: raw_bytes_sha256_hex(&hex::decode(&built.raw_hex).unwrap_or_default()),
+            serialized_bytes: built.raw_hex.len() / 2,
+            pools_touched: pools_from_inputs_and_outputs(&in_refs, &built),
+            feature_tags: vec![
+                "unmined_pq_mempool_chain".to_string(),
+                format!("unmined_pq_chain_hop{hop_idx}"),
+            ],
+            coverage_id: cov_id,
+            expiry_height: 0,
+            expected_reject_reason: None,
+            sign_ms: Some(sign_ms_total / 3),
+            submitted_at_unix_ms: sub_unix,
+            tip_height_at_submit: tip_at_submit,
+            submit_rpc_ms: sub_ms,
+            immediate_rpc_status: "accepted".to_string(),
+            immediate_rpc_detail: built.txid.clone(),
+            post_check_in_mempool: false,
+            ever_in_mempool: true,
+            delayed_recheck_performed: false,
+            observed_block_hash: Some(block_hash.clone()),
+            observed_block_height: Some(conf_height),
+            confirmations: 1,
+            evicted_at_height: None,
+            reorged_from_block: None,
+            reorg_count: 0,
+            mempool_accept_ms: Some(eff_mp_ms),
+            confirm_ms: Some(confirm_ms),
+            confirm_blocks: Some(confirm_blocks),
+            fee_zats: Some(actual_fee_zats),
+            lifecycle_events: vec![
+                LifecycleEvent {
+                    at_unix_ms: sub_unix.saturating_add(eff_mp_ms),
+                    elapsed_since_submit_ms: eff_mp_ms,
+                    tip_height: tip_at_submit,
+                    state: TxLifecycleState::MempoolAccepted,
+                    detail: format!("unmined PQ chain hop {hop_idx} accepted"),
+                    block_hash: None,
+                    block_height: None,
+                    confirmations: Some(0),
+                },
+                LifecycleEvent {
+                    at_unix_ms: now_unix_ms(),
+                    elapsed_since_submit_ms: confirm_ms,
+                    tip_height: conf_height,
+                    state: TxLifecycleState::Committed,
+                    detail: format!("committed in block {block_hash} at height {conf_height}"),
+                    block_hash: Some(block_hash.clone()),
+                    block_height: Some(conf_height),
+                    confirmations: Some(1),
+                },
+            ],
+            raw_hex: None,
+        };
+        let _ = append_trace_line(&RunState::fuzz_traces_path(state_dir), &ok_trace);
+        trace_sink.lock().await.push(ok_trace);
+        confirmed_count += 1;
+    }
+
+    Ok(confirmed_count)
 }

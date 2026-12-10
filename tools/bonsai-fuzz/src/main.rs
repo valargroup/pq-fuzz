@@ -29,6 +29,7 @@ use bonsai_fuzz::{
         cmd_dry_fuzz, cmd_fuzz, cmd_init, cmd_inventory, cmd_plan, cmd_publish_manifest,
         cmd_request, cmd_resume, cmd_run, FuzzOptions, RunOptions, StopAfter,
     },
+    traces::{parse_duration_spec, DEFAULT_DEEP_CONFIRM_DEPTH},
     NetworkMode,
 };
 
@@ -302,7 +303,8 @@ enum Command {
     /// List available first-release, extended valid, and offline local-refusal case IDs.
     Cases,
 
-    /// Run live randomized crazy v7/PQ transaction fuzzing + adversarial node rejection probes!
+    /// Run live 24h-by-default randomized 3-pool (PQ + Legacy + Ironwood) fuzzing, mempool chains,
+    /// 54-class adversarial probes, and full transaction lifecycle follow-through!
     Fuzz {
         /// Initialized state directory.
         #[arg(long)]
@@ -316,13 +318,17 @@ enum Command {
         #[arg(long)]
         seed: Option<u64>,
 
-        /// Fuzzing profile: `chaos`, `script-ast`, `threshold-zoo`, `boundary-slammer`, `topology-zoo`, `ironwood-crosspool`.
+        /// Fuzzing profile: `chaos` (rotates all weird families), `script-ast`, `threshold-zoo`, `boundary-slammer`, `topology-zoo`, `ironwood-crosspool`.
         #[arg(long, default_value = "chaos")]
         profile: FuzzProfile,
 
-        /// Number of fanout+spend fuzz waves (`0` = run continuously until funds run low).
-        #[arg(long, default_value_t = 3)]
-        waves: usize,
+        /// Target campaign duration (e.g. `24h`, `1d`, `48h`, `30m`, `90s`, or `forever`). Defaults to `24h` when `--waves` is omitted.
+        #[arg(long)]
+        duration: Option<String>,
+
+        /// Optional maximum number of fuzz waves (omit to run for the full `--duration` [default 24h]).
+        #[arg(long)]
+        waves: Option<usize>,
 
         /// Target crazy transactions per wave (auto-packed to fit current balance).
         #[arg(long, default_value_t = 4)]
@@ -333,7 +339,7 @@ enum Command {
         max_sigs: usize,
 
         /// Adversarial invalid/non-standard mutated txs probed against live RPC per case (`0` disables).
-        #[arg(long, default_value_t = 6)]
+        #[arg(long, default_value_t = 8)]
         adversarial_probes: usize,
 
         /// Concurrent case-spend workers per wave.
@@ -348,6 +354,18 @@ enum Command {
         #[arg(long, default_value_t = 300)]
         max_wait_secs: u64,
 
+        /// Cooldown delay between waves in milliseconds during long campaigns.
+        #[arg(long, default_value_t = 1000)]
+        wave_cooldown_ms: u64,
+
+        /// Active-chain confirmation depth watched for post-mining reorg follow-through.
+        #[arg(long, default_value_t = DEFAULT_DEEP_CONFIRM_DEPTH)]
+        deep_confirm_depth: u32,
+
+        /// Stop immediately if balance runs low instead of waiting for a treasury top-up during a timed campaign.
+        #[arg(long)]
+        stop_when_empty: bool,
+
         /// Disable automatic multi-hop sweeping of confirmed PQ rollover outputs across waves.
         #[arg(long)]
         no_sweep_rollovers: bool,
@@ -356,9 +374,17 @@ enum Command {
         #[arg(long)]
         no_ironwood: bool,
 
+        /// Disable unmined PQ parent->child->grandchild mempool dependency chains.
+        #[arg(long)]
+        no_mempool_chains: bool,
+
         /// Include offline local-refusal and block-fixture checks in `manifest.json`.
         #[arg(long)]
         with_offline_matrix: bool,
+
+        /// Suppress periodic stderr campaign progress heartbeat lines.
+        #[arg(long)]
+        quiet: bool,
 
         #[command(flatten)]
         rpc: RpcAuthArgs,
@@ -574,6 +600,7 @@ async fn main() -> Result<()> {
             key_files,
             seed,
             profile,
+            duration,
             waves,
             per_wave,
             max_sigs,
@@ -581,27 +608,48 @@ async fn main() -> Result<()> {
             workers,
             poll_interval_ms,
             max_wait_secs,
+            wave_cooldown_ms,
+            deep_confirm_depth,
+            stop_when_empty,
             no_sweep_rollovers,
             no_ironwood,
+            no_mempool_chains,
             with_offline_matrix,
+            quiet,
             rpc,
         } => {
             ensure!(per_wave >= 1, "--per-wave must be at least 1");
+            // Default to running 24 hours straight when neither `--duration` nor `--waves` is specified!
+            let parsed_duration = match (&duration, waves) {
+                (Some(spec), _) => parse_duration_spec(spec)?,
+                (None, Some(_)) => None,
+                (None, None) => Some(Duration::from_secs(86_400)),
+            };
+            let waves_cap = match waves {
+                Some(0) => None,
+                other => other,
+            };
             let keys = load_treasury_keys(&key_files, None)?;
             let creds = rpc.resolve_auth()?;
             let opts = FuzzOptions {
                 seed,
                 profile,
-                waves,
+                duration: parsed_duration,
+                waves: waves_cap,
                 per_wave,
                 max_sigs_per_tx: max_sigs.clamp(1, 40),
                 adversarial_probes,
                 workers: workers.max(1),
                 poll_interval: Duration::from_millis(poll_interval_ms.max(10)),
                 max_wait: Duration::from_secs(max_wait_secs.max(1)),
+                wave_cooldown: Duration::from_millis(wave_cooldown_ms),
+                deep_confirm_depth: deep_confirm_depth.max(1),
+                stop_when_empty,
                 sweep_rollovers: !no_sweep_rollovers,
                 include_ironwood: !no_ironwood,
+                include_mempool_chains: !no_mempool_chains,
                 include_offline_matrix: with_offline_matrix,
+                quiet,
                 rpc_timeout: rpc.timeout(),
             };
             let report = cmd_fuzz(&state, &keys, rpc.rpc.as_deref(), creds, opts).await?;

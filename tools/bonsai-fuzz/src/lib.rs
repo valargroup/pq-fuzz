@@ -38,10 +38,13 @@ use zcash_protocol::consensus::NetworkType;
 use zcash_transparent::pq::ParameterSet;
 
 /// Builder revision string recorded in run state and manifests.
-pub const BUILDER_REVISION: &str = concat!("zakura-utils/", env!("CARGO_PKG_VERSION"));
+pub const BUILDER_REVISION: &str = concat!("bonsai-fuzz/", env!("CARGO_PKG_VERSION"));
 
 /// Default mempool maximum transaction size in bytes (`mempool.max_transaction_bytes`).
 pub const MEMPOOL_MAX_TRANSACTION_BYTES: usize = 320_000;
+
+/// Maximum standard `OP_RETURN` output script length in bytes (`MAX_OP_RETURN_RELAY`).
+pub const MAX_OP_RETURN_SCRIPT_BYTES: usize = 83;
 
 /// Target network mode for addresses, signing context, and verification.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -220,14 +223,51 @@ pub fn build_v7_tx(
     lock_time: LockTime,
     expiry_height: Height,
 ) -> Result<Transaction> {
-    let fee_delta = Amount::<NegativeAllowed>::try_from(fee_zats)
-        .wrap_err_with(|| format!("invalid fee amount {fee_zats}"))?;
+    build_v7_tx_with_nsm(
+        inputs,
+        outputs,
+        pq_inputs,
+        pq_outputs,
+        fee_zats,
+        0,
+        lock_time,
+        expiry_height,
+    )
+}
+
+/// Constructs an NU8 v7 transparent/PQ transaction with an optional ZIP 233 NSM burn (`nsm_burn_zats >= 0`).
+#[allow(clippy::too_many_arguments)]
+pub fn build_v7_tx_with_nsm(
+    inputs: Vec<Input>,
+    outputs: Vec<Output>,
+    pq_inputs: Vec<PqInput>,
+    pq_outputs: Vec<PqOutput>,
+    fee_zats: i64,
+    nsm_burn_zats: i64,
+    lock_time: LockTime,
+    expiry_height: Height,
+) -> Result<Transaction> {
+    ensure!(
+        nsm_burn_zats >= 0,
+        "ZIP 233 NSM burn amount must be non-negative, got {nsm_burn_zats}"
+    );
+    let transparent_net = fee_zats
+        .checked_add(nsm_burn_zats)
+        .ok_or_else(|| eyre!("fee + nsm_burn overflow"))?;
+    let transparent_delta = Amount::<NegativeAllowed>::try_from(transparent_net)
+        .wrap_err_with(|| format!("invalid transparent delta {transparent_net}"))?;
     let neg_fee_delta = Amount::<NegativeAllowed>::try_from(
         fee_zats
             .checked_neg()
             .ok_or_else(|| eyre!("fee negation overflow"))?,
     )
     .wrap_err_with(|| format!("invalid negated fee amount {fee_zats}"))?;
+    let neg_nsm_delta = Amount::<NegativeAllowed>::try_from(
+        nsm_burn_zats
+            .checked_neg()
+            .ok_or_else(|| eyre!("nsm burn negation overflow"))?,
+    )
+    .wrap_err_with(|| format!("invalid negated nsm burn amount {nsm_burn_zats}"))?;
 
     Ok(Transaction::V7 {
         network_upgrade: NetworkUpgrade::Nu8,
@@ -240,8 +280,9 @@ pub fn build_v7_tx(
         ironwood_shielded_data: None,
         v7_fields: Box::new(V7Fields {
             value_deltas: ValueDeltas {
-                transparent: fee_delta,
+                transparent: transparent_delta,
                 fee: neg_fee_delta,
+                nsm: neg_nsm_delta,
                 ..ValueDeltas::default()
             },
             coinbase: None,
@@ -365,19 +406,27 @@ pub fn verify_tx_locally(
             .as_ref()
             .map(|iw| i64::from(iw.value_balance))
             .unwrap_or(0);
+        let nsm_delta = i64::from(v7_fields.value_deltas.nsm);
+        ensure!(
+            nsm_delta <= 0,
+            "ZIP 233 NSM delta must be nonpositive, got {nsm_delta}"
+        );
         let fee = transparent_net
             .checked_add(iw_delta)
-            .ok_or_else(|| eyre!("3-pool fee conservation overflow"))?;
+            .and_then(|v| v.checked_add(nsm_delta))
+            .ok_or_else(|| eyre!("3-pool + NSM fee conservation overflow"))?;
         ensure!(
             fee >= 0,
-            "transaction outputs exceed inputs across transparent+ironwood pools (fee={fee})"
+            "transaction outputs + NSM burn exceed inputs across transparent+ironwood pools (fee={fee})"
         );
         let stated_fee = -i64::from(v7_fields.value_deltas.fee);
         let stated_transparent = i64::from(v7_fields.value_deltas.transparent);
         ensure!(
             stated_fee == fee && stated_transparent == transparent_net,
-            "v7 value deltas mismatch: fee={fee}, stated_fee={stated_fee}, transparent_net={transparent_net}, stated_transparent={stated_transparent}, iw_delta={iw_delta}"
+            "v7 value deltas mismatch: fee={fee}, stated_fee={stated_fee}, transparent_net={transparent_net}, stated_transparent={stated_transparent}, iw_delta={iw_delta}, nsm_delta={nsm_delta}"
         );
+        tx.check_v7_transaction_rules(NetworkUpgrade::Nu8)
+            .map_err(|e| eyre!("ZIP 248 v7 transaction rules failed: {e}"))?;
         (fee, ironwood_shielded_data.is_some())
     } else {
         return Err(eyre!("expected a v7 transaction"));
@@ -431,12 +480,33 @@ pub fn check_relay_standardness(tx: &Transaction, actual_fee: i64) -> Result<()>
         actual_fee >= conv_fee,
         "transaction fee {actual_fee} is below conventional fee {conv_fee}"
     );
+    let mut op_return_count = 0usize;
     for (idx, out) in tx.outputs().iter().enumerate() {
-        ensure!(
-            !out.is_dust(),
-            "legacy output {idx} ({} zats) is below dust threshold",
-            i64::from(out.value)
-        );
+        let kind = zakura_script::standard::standard_script_kind(&out.lock_script);
+        match kind {
+            Some(zcash_script::solver::ScriptKind::NullData { .. }) => {
+                op_return_count += 1;
+                ensure!(
+                    op_return_count <= 1,
+                    "transaction has multiple OP_RETURN outputs ({op_return_count})"
+                );
+                let slen = out.lock_script.as_raw_bytes().len();
+                ensure!(
+                    slen <= MAX_OP_RETURN_SCRIPT_BYTES,
+                    "OP_RETURN output {idx} script len {slen} exceeds max {MAX_OP_RETURN_SCRIPT_BYTES}"
+                );
+            }
+            Some(_) => {
+                ensure!(
+                    !out.is_dust(),
+                    "legacy output {idx} ({} zats) is below dust threshold",
+                    i64::from(out.value)
+                );
+            }
+            None => {
+                return Err(eyre!("legacy output {idx} has non-standard scriptPubKey"));
+            }
+        }
     }
     for (idx, out) in tx.pq_outputs().iter().enumerate() {
         ensure!(

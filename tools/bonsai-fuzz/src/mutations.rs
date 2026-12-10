@@ -58,6 +58,22 @@ pub const ALL_MUTATION_KINDS: &[&str] = &[
     "bad_sighash_info_wire",
     "bad_branch_id_wire",
     "raw_wire_bitflip_or_truncate",
+    "trailing_garbage_byte",
+    "nsm_positive_value_inflation",
+    "dual_op_return_nonstandard",
+    "oversized_op_return_84b",
+    "legacy_output_dust_53",
+    "pq_body_10001_bytes",
+    "pq_ops_202_in_dead_branch",
+    "pq_checks_21_over_limit",
+    "pq_dup_521_bytes",
+    "pq_sha256_521_bytes",
+    "pq_roll_1_on_sig",
+    "pq_refused_legacy_checksig",
+    "pq_refused_hash160",
+    "pq_refused_copy_opcode",
+    "legacy_input_spends_pq_outpoint",
+    "pq_input_spends_legacy_outpoint",
     // Ironwood shielded pool adversarial mutations (applied whenever ironwood_shielded_data is present!)
     "ironwood_proof_bitflip",
     "ironwood_proof_noncanonical_len",
@@ -67,6 +83,8 @@ pub const ALL_MUTATION_KINDS: &[&str] = &[
     "ironwood_forbidden_flags_0x00",
     "ironwood_value_balance_mismatch",
     "ironwood_nonzero_locktime_no_t_inputs",
+    "ironwood_duplicate_action_nullifier",
+    "ironwood_flags_spends_disabled_flip",
 ];
 
 /// A locally verified-invalid mutated transaction ready for live `sendrawtransaction` probing.
@@ -169,10 +187,17 @@ fn check_mutation_is_invalid(
     src: &MutationSource<'_>,
     chain_context_invalid_reason: Option<&'static str>,
 ) -> Option<String> {
-    let tx: Transaction = match mutated_raw.zcash_deserialize_into() {
+    let mut cursor = mutated_raw;
+    let tx: Transaction = match (&mut cursor).zcash_deserialize_into() {
         Ok(t) => t,
         Err(e) => return Some(format!("deserialize rejected: {e}")),
     };
+    if !cursor.is_empty() {
+        return Some(format!(
+            "trailing garbage bytes after v7 transaction ({} extra bytes)",
+            cursor.len()
+        ));
+    }
 
     // Check structural v7 prevout/outpoint errors that local script verifier doesn't check alone.
     if let Transaction::V7 {
@@ -338,11 +363,118 @@ fn apply_mutation(
                 None,
             ));
         }
+        "ironwood_duplicate_action_nullifier" => {
+            let iw = ironwood_shielded_data.as_deref_mut()?;
+            if iw.actions.len() < 2 {
+                return None;
+            }
+            let first_nf = iw.actions.first().action.nullifier;
+            if let Some(second) = iw.actions.iter_mut().nth(1) {
+                second.action.nullifier = first_nf;
+            }
+            return Some((
+                "duplicated Ironwood action[0].nullifier into action[1] within the same bundle".to_string(),
+                tx.zcash_serialize_to_vec().ok()?,
+                Some("duplicate Ironwood nullifier within the same transaction"),
+            ));
+        }
+        "ironwood_flags_spends_disabled_flip" => {
+            let iw = ironwood_shielded_data.as_deref_mut()?;
+            // Flip ENABLE_SPENDS bit (or ENABLE_OUTPUTS bit) — breaks Halo2 public inputs & binding sig!
+            iw.flags ^= ironwood::Flags::ENABLE_SPENDS;
+            if iw.flags.is_empty() {
+                iw.flags = ironwood::Flags::ENABLE_OUTPUTS;
+            }
+            return Some((
+                format!("toggled Ironwood bundle flags to {:?} (breaks proof/sig binding)", iw.flags),
+                tx.zcash_serialize_to_vec().ok()?,
+                None,
+            ));
+        }
         _ => {}
     }
 
-    // Wire & envelope mutations that work even when there are 0 PQ inputs!
+    // Wire, policy, NSM, OP_RETURN, and coin-kind confusion mutations!
     match kind {
+        "trailing_garbage_byte" => {
+            let mut raw = valid_raw.to_vec();
+            raw.push(0x00);
+            return Some((
+                "appended 1 trailing 0x00 byte after valid serialized v7 transaction".to_string(),
+                raw,
+                None,
+            ));
+        }
+        "nsm_positive_value_inflation" => {
+            v7_fields.value_deltas.nsm = 100i64.try_into().ok()?;
+            return Some((
+                "set positive ZIP 233 NSM delta (+100 zats money-supply inflation)".to_string(),
+                tx.zcash_serialize_to_vec().ok()?,
+                None,
+            ));
+        }
+        "dual_op_return_nonstandard" => {
+            outputs.push(Output::new(amount(0).ok()?, Script::new(&[0x6a, 0x01, 0xaa])));
+            outputs.push(Output::new(amount(0).ok()?, Script::new(&[0x6a, 0x01, 0xbb])));
+            return Some((
+                "attached two 0-zat OP_RETURN outputs (exceeds relay max of 1)".to_string(),
+                tx.zcash_serialize_to_vec().ok()?,
+                None,
+            ));
+        }
+        "oversized_op_return_84b" => {
+            let mut big_opret = vec![0x6a];
+            big_opret.extend(push_data(&[0xab; 81])); // 1 + 2 + 81 = 84 bytes (> 83B relay cap!)
+            outputs.push(Output::new(amount(0).ok()?, Script::new(&big_opret)));
+            return Some((
+                "attached 84-byte OP_RETURN script (1 byte over 83B MAX_OP_RETURN_RELAY)".to_string(),
+                tx.zcash_serialize_to_vec().ok()?,
+                None,
+            ));
+        }
+        "legacy_output_dust_53" => {
+            let out_idx = outputs.iter().position(|o| i64::from(o.value) > 53)?;
+            let orig = i64::from(outputs[out_idx].value);
+            let diff = orig - 53;
+            outputs[out_idx].value = amount(53).ok()?;
+            let new_t = i64::from(v7_fields.value_deltas.transparent).checked_add(diff)?;
+            let new_f = i64::from(v7_fields.value_deltas.fee).checked_sub(diff)?;
+            v7_fields.value_deltas.transparent = new_t.try_into().ok()?;
+            v7_fields.value_deltas.fee = new_f.try_into().ok()?;
+            return Some((
+                "shrank legacy P2PKH output to 53 zats (1 zat below 54-zat dust floor)".to_string(),
+                tx.zcash_serialize_to_vec().ok()?,
+                None,
+            ));
+        }
+        "legacy_input_spends_pq_outpoint" => {
+            let pq_op = v7_fields.pq_inputs.first()?.outpoint;
+            v7_fields.pq_inputs.remove(0);
+            inputs.push(Input::PrevOut {
+                outpoint: pq_op,
+                unlock_script: Script::new(&[0x51]),
+                sequence: u32::MAX,
+            });
+            return Some((
+                format!("moved real PQ outpoint {pq_op:?} into legacy transparent inputs list (coin-kind confusion)"),
+                tx.zcash_serialize_to_vec().ok()?,
+                Some("legacy input attempted to spend a PQ UTXO"),
+            ));
+        }
+        "pq_input_spends_legacy_outpoint" => {
+            let leg_op = inputs.first().and_then(Input::outpoint)?;
+            inputs.remove(0);
+            v7_fields.pq_inputs.push(PqInput {
+                outpoint: leg_op,
+                sequence: u32::MAX,
+                unlock_script: Script::new(&[0x01, 0x51]),
+            });
+            return Some((
+                format!("moved real legacy outpoint {leg_op:?} into PQ inputs list (coin-kind confusion)"),
+                tx.zcash_serialize_to_vec().ok()?,
+                Some("PQ input attempted to spend a legacy UTXO"),
+            ));
+        }
         "expired_expiry_height" => {
             if src.tip_height < 2 {
                 return None;
@@ -840,6 +972,106 @@ fn apply_mutation(
             };
             Some((desc, raw, None))
         }
+        "pq_body_10001_bytes" => {
+            let mut bad_body = vec![0x61; 10_000]; // 10,000 NOPs + OP_1 = 10,001 bytes (> MAX_BODY_BYTES)!
+            bad_body.push(0x51);
+            let bad_script = reencode_pq_pushes(&[], &bad_body);
+            v7_fields.pq_inputs[pq_idx].unlock_script = bad_script;
+            Some((
+                format!("replaced PQ input {pq_idx} body with 10,001-byte script (> 10,000B MAX_BODY_BYTES)"),
+                tx.zcash_serialize_to_vec().ok()?,
+                None,
+            ))
+        }
+        "pq_ops_202_in_dead_branch" => {
+            // OP_0 OP_IF (200x OP_CHECKPQSIG) OP_ENDIF OP_1 => 202 counted ops (1 over 201)!
+            let mut bad_body = vec![0x00, 0x63];
+            bad_body.extend(std::iter::repeat_n(0xba, 200));
+            bad_body.extend([0x68, 0x51]);
+            v7_fields.pq_inputs[pq_idx].unlock_script = reencode_pq_pushes(&[], &bad_body);
+            Some((
+                format!("injected 202 counted ops (200 skipped CHECKPQSIGs) into PQ input {pq_idx}"),
+                tx.zcash_serialize_to_vec().ok()?,
+                None,
+            ))
+        }
+        "pq_checks_21_over_limit" => {
+            // 21 CHECKPQSIGs (1 over MAX_INPUT_CHECKS=20)
+            let mut bad_body = Vec::new();
+            let fake_pk = [0x22u8; 40];
+            for _ in 0..21 {
+                bad_body.extend(push_data(&fake_pk));
+                bad_body.push(0xbb); // OP_CHECKPQSIGVERIFY
+            }
+            bad_body.push(0x51);
+            let args = vec![vec![0x55; MAX_ARGUMENT_BYTES]; 21];
+            v7_fields.pq_inputs[pq_idx].unlock_script = reencode_pq_pushes(&args, &bad_body);
+            Some((
+                format!("injected 21 non-empty PQ signature checks into PQ input {pq_idx} (> MAX_INPUT_CHECKS=20)"),
+                tx.zcash_serialize_to_vec().ok()?,
+                None,
+            ))
+        }
+        "pq_dup_521_bytes" => {
+            let bad_body = vec![0x76, 0x75, 0x75, 0x51]; // OP_DUP OP_DROP OP_DROP OP_1
+            v7_fields.pq_inputs[pq_idx].unlock_script =
+                reencode_pq_pushes(&[vec![0x42; 521]], &bad_body);
+            Some((
+                format!("executed OP_DUP on 521-byte argument in PQ input {pq_idx} (> 520B MAX_DUP_BYTES)"),
+                tx.zcash_serialize_to_vec().ok()?,
+                None,
+            ))
+        }
+        "pq_sha256_521_bytes" => {
+            let bad_body = vec![0xa8, 0x75, 0x51]; // OP_SHA256 OP_DROP OP_1
+            v7_fields.pq_inputs[pq_idx].unlock_script =
+                reencode_pq_pushes(&[vec![0x42; 521]], &bad_body);
+            Some((
+                format!("executed OP_SHA256 on 521-byte argument in PQ input {pq_idx} (> 520B MAX_OPERAND_BYTES)"),
+                tx.zcash_serialize_to_vec().ok()?,
+                None,
+            ))
+        }
+        "pq_roll_1_on_sig" => {
+            let bad_body = vec![0x51, 0x7a, 0x75, 0x75, 0x51]; // OP_1 OP_ROLL OP_DROP OP_DROP OP_1
+            v7_fields.pq_inputs[pq_idx].unlock_script =
+                reencode_pq_pushes(&[vec![0x55; MAX_ARGUMENT_BYTES], vec![0x01]], &bad_body);
+            Some((
+                format!("executed OP_1 OP_ROLL lifting a 7,812B signature in PQ input {pq_idx} (> 520B ROLL cap)"),
+                tx.zcash_serialize_to_vec().ok()?,
+                None,
+            ))
+        }
+        "pq_refused_legacy_checksig" => {
+            // OP_0 OP_IF OP_CHECKSIG OP_ENDIF OP_1 (refused even in unexecuted branch!)
+            let bad_body = vec![0x00, 0x63, 0xac, 0x68, 0x51];
+            v7_fields.pq_inputs[pq_idx].unlock_script = reencode_pq_pushes(&[], &bad_body);
+            Some((
+                format!("injected refused legacy OP_CHECKSIG in dead branch of PQ input {pq_idx}"),
+                tx.zcash_serialize_to_vec().ok()?,
+                None,
+            ))
+        }
+        "pq_refused_hash160" => {
+            // OP_0 OP_IF OP_HASH160 OP_ENDIF OP_1 (160-bit hash refused everywhere in PQ!)
+            let bad_body = vec![0x00, 0x63, 0xa9, 0x68, 0x51];
+            v7_fields.pq_inputs[pq_idx].unlock_script = reencode_pq_pushes(&[], &bad_body);
+            Some((
+                format!("injected refused 160-bit OP_HASH160 in dead branch of PQ input {pq_idx}"),
+                tx.zcash_serialize_to_vec().ok()?,
+                None,
+            ))
+        }
+        "pq_refused_copy_opcode" => {
+            // OP_0 OP_IF OP_2DUP OP_ENDIF OP_1 (copy opcodes other than DUP/IFDUP refused!)
+            let bad_body = vec![0x00, 0x63, 0x6e, 0x68, 0x51];
+            v7_fields.pq_inputs[pq_idx].unlock_script = reencode_pq_pushes(&[], &bad_body);
+            Some((
+                format!("injected refused OP_2DUP copy opcode in dead branch of PQ input {pq_idx}"),
+                tx.zcash_serialize_to_vec().ok()?,
+                None,
+            ))
+        }
         _ => None,
     }
 }
@@ -1058,6 +1290,23 @@ pub async fn probe_mutations_against_node(
             reproducer_raw_hex: repro.clone(),
         });
 
+        let final_state = match verdict {
+            TraceVerdict::Pass => super::traces::TxLifecycleState::Rejected,
+            TraceVerdict::UnexpectedAccept => super::traces::TxLifecycleState::UnexpectedAccept,
+            TraceVerdict::UnexpectedReject => super::traces::TxLifecycleState::Rejected,
+            TraceVerdict::NodeErrorOrCrash => super::traces::TxLifecycleState::NodeError,
+        };
+        let init_event = super::traces::LifecycleEvent {
+            at_unix_ms: super::traces::now_unix_ms(),
+            elapsed_since_submit_ms: submit_rpc_ms,
+            tip_height,
+            state: final_state,
+            detail: imm_detail.clone(),
+            block_hash: obs_bh.clone(),
+            block_height: obs_h,
+            confirmations: None,
+        };
+
         traces.push(TxTraceRecord {
             trace_id: format!("{source_instance_id}:probe:{idx:02}:{}", m.kind),
             instance_id: source_instance_id.to_string(),
@@ -1065,11 +1314,14 @@ pub async fn probe_mutations_against_node(
             category: "adversarial_probe".to_string(),
             expectation: TxExpectation::Reject,
             verdict,
+            final_state,
             txid,
             raw_bytes_sha256: raw_sha,
             serialized_bytes: raw_bytes.len(),
             pools_touched,
+            feature_tags: vec![m.kind.clone()],
             coverage_id: None,
+            expiry_height: 0,
             expected_reject_reason: Some(m.local_rejection_reason.clone()),
             sign_ms: None,
             submitted_at_unix_ms,
@@ -1078,13 +1330,19 @@ pub async fn probe_mutations_against_node(
             immediate_rpc_status: imm_status,
             immediate_rpc_detail: imm_detail,
             post_check_in_mempool: post_in_mempool,
+            ever_in_mempool: post_in_mempool,
             delayed_recheck_performed: false,
             observed_block_hash: obs_bh,
             observed_block_height: obs_h,
+            confirmations: 0,
+            evicted_at_height: None,
+            reorged_from_block: None,
+            reorg_count: 0,
             mempool_accept_ms: None,
             confirm_ms: None,
             confirm_blocks: None,
             fee_zats: None,
+            lifecycle_events: vec![init_event],
             raw_hex: repro,
         });
     }

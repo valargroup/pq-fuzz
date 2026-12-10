@@ -234,6 +234,12 @@ pub struct DynamicSpendPlan {
     /// the last PQ rollover output and emit zero legacy outputs (`lo = 0, po >= 1`).
     #[serde(default)]
     pub pq_only_outputs: bool,
+    /// Optional ZIP 233 NSM burn amount (`>= 0`, encoded as `value_deltas.nsm = -nsm_burn_zats`).
+    #[serde(default)]
+    pub nsm_burn_zats: i64,
+    /// Optional standard `OP_RETURN <data>` 0-zat output payload (`<= 80` bytes).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub op_return_data: Option<Vec<u8>>,
 }
 
 /// How a valid case builds its spending transaction.
@@ -1338,13 +1344,22 @@ fn build_case_tx_internal(
                     rollover_locks.len()
                 );
 
-                let mut allocated: i64 = fee;
+                let mut allocated: i64 = fee
+                    .checked_add(dyn_plan.nsm_burn_zats)
+                    .ok_or_else(|| eyre!("fee + nsm_burn_zats overflow"))?;
                 for &v in &dyn_plan.legacy_output_splits_zats {
                     ensure!(v > 0, "dynamic legacy split value must be positive, got {v}");
                     allocated = allocated
                         .checked_add(v)
                         .ok_or_else(|| eyre!("dynamic legacy split sum overflow"))?;
                     legacy_outputs.push(Output::new(amount(v)?, return_address.script()));
+                }
+                if let Some(payload) = &dyn_plan.op_return_data {
+                    let mut script = vec![0x6a]; // OP_RETURN
+                    if !payload.is_empty() {
+                        script.extend(push_data(payload));
+                    }
+                    legacy_outputs.push(Output::new(amount(0)?, Script::new(&script)));
                 }
 
                 if dyn_plan.pq_only_outputs && !dyn_plan.pq_rollover_outputs_zats.is_empty() {
@@ -1461,12 +1476,17 @@ fn build_case_tx_internal(
             })
             .collect();
 
-        build_v7_tx(
+        let nsm_burn = match &case.spend_plan {
+            ValidSpendPlan::Dynamic(d) => d.nsm_burn_zats,
+            _ => 0,
+        };
+        super::build_v7_tx_with_nsm(
             leg_ins,
             legacy_outputs,
             pq_ins,
             pq_outputs,
             fee,
+            nsm_burn,
             lock_time,
             expiry_height,
         )

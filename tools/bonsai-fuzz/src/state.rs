@@ -161,6 +161,9 @@ pub struct ConfirmedFeeRecord {
     pub txid: String,
     /// Actual mined fee in zatoshis.
     pub fee_zats: i64,
+    /// ZIP 233 NSM burned zatoshis in this transaction (positive magnitude of `-value_deltas.nsm`).
+    #[serde(default)]
+    pub nsm_burned_zats: i64,
     /// Block hash where this transaction confirmed.
     pub block_hash: String,
     /// Block height where this transaction confirmed.
@@ -315,9 +318,12 @@ pub struct ReconciliationReport {
     pub closing_ironwood_zats: i64,
     /// Sum of actual mined fees across confirmed run transactions on the active chain.
     pub actual_mined_fees_zats: i64,
-    /// Whether `opening + external_receipts == closing + actual_mined_fees` holds exactly.
+    /// Sum of ZIP 233 NSM burned zatoshis across confirmed run transactions on the active chain.
+    #[serde(default)]
+    pub actual_nsm_burned_zats: i64,
+    /// Whether `opening + external_receipts == closing + actual_mined_fees + actual_nsm_burned` holds exactly.
     pub balanced: bool,
-    /// Discrepancy (`(opening + external) - (closing + fees)`), expected `0`.
+    /// Discrepancy (`(opening + external) - (closing + fees + nsm_burned)`), expected `0`.
     pub discrepancy_zats: i64,
 }
 
@@ -457,6 +463,16 @@ impl RunState {
     /// Canonical path to the append-only critical fuzz anomaly findings log (`fuzz-findings.jsonl`).
     pub fn fuzz_findings_path(state_dir: &Path) -> PathBuf {
         state_dir.join("fuzz-findings.jsonl")
+    }
+
+    /// Canonical path to the append-only transaction lifecycle transition stream (`fuzz-lifecycle.jsonl`).
+    pub fn fuzz_lifecycle_path(state_dir: &Path) -> PathBuf {
+        state_dir.join("fuzz-lifecycle.jsonl")
+    }
+
+    /// Canonical path to the atomically-updated live campaign status dashboard (`campaign-status.json`).
+    pub fn campaign_status_path(state_dir: &Path) -> PathBuf {
+        state_dir.join("campaign-status.json")
     }
 
     /// Loads `state.json` from `state_dir`.
@@ -883,10 +899,14 @@ impl RunState {
             .ok_or_else(|| eyre!("closing owned balance overflow"))?;
 
         let mut actual_mined_fees_zats: i64 = 0;
+        let mut actual_nsm_burned_zats: i64 = 0;
         for f in self.confirmed_fees.values() {
             actual_mined_fees_zats = actual_mined_fees_zats
                 .checked_add(f.fee_zats)
                 .ok_or_else(|| eyre!("mined fees overflow"))?;
+            actual_nsm_burned_zats = actual_nsm_burned_zats
+                .checked_add(f.nsm_burned_zats)
+                .ok_or_else(|| eyre!("nsm burned overflow"))?;
         }
 
         let lhs = opening_owned_zats
@@ -894,6 +914,7 @@ impl RunState {
             .ok_or_else(|| eyre!("reconciliation LHS overflow"))?;
         let rhs = closing_owned_zats
             .checked_add(actual_mined_fees_zats)
+            .and_then(|v| v.checked_add(actual_nsm_burned_zats))
             .ok_or_else(|| eyre!("reconciliation RHS overflow"))?;
         let discrepancy_zats = lhs
             .checked_sub(rhs)
@@ -909,9 +930,74 @@ impl RunState {
             closing_pq_zats,
             closing_ironwood_zats,
             actual_mined_fees_zats,
+            actual_nsm_burned_zats,
             balanced: discrepancy_zats == 0,
             discrepancy_zats,
         })
+    }
+
+    /// Compacts old fully-settled fuzz batches during multi-hour / 24h+ campaigns so `state.json`
+    /// stays fast and bounded while preserving:
+    /// - EVERY monotonic `signer_ledger` count,
+    /// - EVERY `confirmed_fees` entry (for exact reconciliation + reorg rollback),
+    /// - EVERY unspent controlled PQ lock descriptor (migrated into `extra_controlled_pq_locks`),
+    /// - EVERY active/unconfirmed batch and the most recent `keep_recent` settled batches.
+    pub fn prune_settled_batches_for_long_run(&mut self, keep_recent: usize) -> usize {
+        if self.batches.len() <= keep_recent {
+            return 0;
+        }
+        let active_pq_locks: HashSet<&str> = self
+            .tracked_utxos
+            .values()
+            .filter(|u| u.kind == OutputKind::Pq && u.spent_by_txid.is_none())
+            .map(|u| u.locking_hex.as_str())
+            .collect();
+
+        let total = self.batches.len();
+        let cutoff = total.saturating_sub(keep_recent);
+        let mut kept = Vec::with_capacity(keep_recent + 8);
+        let mut pruned = 0usize;
+
+        for (idx, batch) in self.batches.drain(..).enumerate() {
+            let fully_settled = batch.fanout.status == TxAttemptStatus::Confirmed
+                && batch
+                    .cases
+                    .iter()
+                    .all(|c| matches!(c.status, CaseRunStatus::Confirmed | CaseRunStatus::Conflicted));
+            if idx < cutoff && fully_settled {
+                // Preserve any PQ lock descriptors whose coins are still unspent!
+                for c in &batch.cases {
+                    for lock in c.provisioned.locks.iter().chain(c.provisioned.all_rollover_locks()) {
+                        if let Ok(pq_lock) = lock.pq_lock() {
+                            let hex_key = super::encode_pq_lock_hex(&pq_lock);
+                            if active_pq_locks.contains(hex_key.as_str()) {
+                                self.extra_controlled_pq_locks
+                                    .entry(hex_key)
+                                    .or_insert_with(|| lock.clone());
+                            }
+                        }
+                    }
+                }
+                pruned += 1;
+            } else {
+                kept.push(batch);
+            }
+        }
+        self.batches = kept;
+        // Also prune spent reservations older than active UTXOs so reservations map stays bounded,
+        // while NEVER touching `Active` reservations!
+        if self.reservations.len() > 4_000 {
+            let unspent_ops: HashSet<String> = self
+                .tracked_utxos
+                .values()
+                .filter(|u| u.spent_by_txid.is_none())
+                .map(|u| format!("{}:{}", self.manifest.network.generation, u.outpoint))
+                .collect();
+            self.reservations.retain(|k, r| {
+                r.status == ReservationStatus::Active || unspent_ops.contains(k)
+            });
+        }
+        pruned
     }
 }
 
@@ -1045,6 +1131,7 @@ mod tests {
             ConfirmedFeeRecord {
                 txid: "bb".repeat(32),
                 fee_zats: 10_000,
+                nsm_burned_zats: 0,
                 block_hash: fanout_bh.clone(),
                 height: 4_726_012,
             },
@@ -1054,6 +1141,7 @@ mod tests {
             ConfirmedFeeRecord {
                 txid: "cc".repeat(32),
                 fee_zats: 21_200,
+                nsm_burned_zats: 0,
                 block_hash: spend_bh.clone(),
                 height: 4_726_013,
             },
