@@ -12,7 +12,7 @@ use chrono::{DateTime, Utc};
 use tokio::sync::oneshot;
 use tower::{service_fn, util::BoxCloneService, ServiceExt};
 use zakura_chain::{
-    amount::{Amount, NonNegative},
+    amount::{Amount, NonNegative, MAX_MONEY},
     serialization::{DateTime32, ZcashDeserialize, ZcashSerialize},
     transaction::{
         zip317::{self, conventional_actions, unpaid_actions},
@@ -129,7 +129,15 @@ fn run(
                 time: DateTime::<Utc>::from_timestamp(i64::from(env.block_time()), 0)
                     .expect("a valid time"),
             };
-            let response = runtime().block_on(verifier.oneshot(request))?;
+            let response = runtime().block_on(verifier.oneshot(request.clone()))?;
+            // In a block, Zakura's state service checks coinbase maturity
+            // (`check::utxo::transparent_coinbase_spend`), and the stub state above runs
+            // no such check; the mempool verifier runs it itself.
+            let spent: HashMap<OutPoint, Utxo> = coins
+                .iter()
+                .map(|coin| (coin.outpoint, utxo(coin)))
+                .collect();
+            Verifier::<State, Pool>::check_maturity_height(&network, &request, &spent)?;
             Ok(Verified {
                 fee: response.miner_fee().map(i64::from),
                 mempool: None,
@@ -268,12 +276,16 @@ pub fn last_push(script: &[u8]) -> Option<Vec<u8>> {
 
 /// Coins for every input of `tx`, so that Zakura's verifier reaches its checks past the
 /// coin lookup: an `OP_TRUE` P2SH coin per legacy input, and per PQ input a PQ coin that
-/// commits to the script the input reveals. Each holds one coin of value.
+/// commits to the script the input reveals. The coins of a v7 transaction share out the
+/// value its transparent delta states, when some values can; other coins hold one coin
+/// of value each.
 pub fn stand_in_coins(tx: &Transaction, height: u32) -> Vec<Coin> {
-    let value = Amount::<NonNegative>::try_from(100_000_000).expect("a valid amount");
+    let count = tx.inputs().iter().filter_map(|i| i.outpoint()).count() + tx.pq_inputs().len();
+    let mut values = stand_in_values(tx, count).into_iter();
     let mut coins = Vec::new();
     for input in tx.inputs() {
         if let Some(outpoint) = input.outpoint() {
+            let value = values.next().expect("one value per input");
             coins.push(Coin {
                 outpoint,
                 output: CreatedOutput::Legacy(transparent::Output::new(value, op_true_p2sh())),
@@ -285,6 +297,7 @@ pub fn stand_in_coins(tx: &Transaction, height: u32) -> Vec<Coin> {
     }
     for input in tx.pq_inputs() {
         let body = last_push(input.unlock_script.as_raw_bytes()).unwrap_or_default();
+        let value = values.next().expect("one value per input");
         coins.push(Coin {
             outpoint: input.outpoint,
             output: CreatedOutput::Pq(transparent::PqOutput {
@@ -297,6 +310,35 @@ pub fn stand_in_coins(tx: &Transaction, height: u32) -> Vec<Coin> {
         });
     }
     coins
+}
+
+/// The values of `count` stand-in coins for `tx`. For a v7 transaction they sum to the
+/// transparent delta plus the value of the created outputs, which ZIP 248 requires, when
+/// `count` coins can hold that sum.
+fn stand_in_values(tx: &Transaction, count: usize) -> Vec<Amount<NonNegative>> {
+    let coin = Amount::<NonNegative>::try_from(100_000_000).expect("a valid amount");
+    let fitted = (|| {
+        let delta = i128::from(i64::from(tx.v7_fields()?.value_deltas.transparent));
+        let created: i128 = tx
+            .outputs()
+            .iter()
+            .map(transparent::Output::value)
+            .chain(tx.pq_outputs().iter().map(|output| output.value))
+            .map(|value| i128::from(i64::from(value)))
+            .sum();
+        let spent = delta + created;
+        let n = i128::try_from(count).ok().filter(|n| *n > 0)?;
+        if spent < 0 || spent > n * i128::from(MAX_MONEY) {
+            return None;
+        }
+        (0..n)
+            .map(|i| {
+                let share = spent / n + i128::from(i < spent % n);
+                Amount::<NonNegative>::try_from(i64::try_from(share).ok()?).ok()
+            })
+            .collect::<Option<Vec<_>>>()
+    })();
+    fitted.unwrap_or_else(|| vec![coin; count])
 }
 
 /// Whether zcashd-compat would prune `script` from its coin set (`CScript::IsUnspendable`).
@@ -324,8 +366,14 @@ impl Party for Zakura {
         let coins = stand_in_coins(&tx, env.height);
         match run(env, &tx, &coins, context) {
             Ok(_) => Answer::Accept(()),
+            // The stand-in coins fit the stated delta whenever some coin values can.
+            Err(error @ TransactionError::V7TransparentDeltaMismatch) => {
+                Answer::Reject(format!("{error}, for every value of the spent coins"))
+            }
             Err(error) if is_rule_error(&error) => Answer::Reject(error.to_string()),
-            Err(_) => Answer::Accept(()),
+            // A check that depends on the spent coins stopped the verifier, so the
+            // checks after it did not run.
+            Err(_) => Answer::Passed("the checks before the first coin-dependent one"),
         }
     }
 
