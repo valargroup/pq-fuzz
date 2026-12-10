@@ -18,6 +18,7 @@ use super::{spend, structured_v7, Reader};
 use crate::{
     gen::{coinbase, CoinSource, Ctx},
     party::{
+        is_v7,
         zakura::{decode, stand_in_coins, ZAKURA},
         zcashd,
         zcashd::ZCASHD,
@@ -148,6 +149,15 @@ pub fn policy(data: &[u8]) -> Outcome {
             None => return outcome,
         }
     };
+    // Zakura's mempool refuses a v7 transaction before NU8 in its verifier, before its
+    // policy runs, so Zakura's policy takes no height; `nu8x_tx_rules` compares that.
+    if is_v7(&bytes) && env.height < env.nu8_height() {
+        outcome.skip(
+            "policy",
+            "a v7 transaction before NU8: compared by nu8x_tx_rules",
+        );
+        return outcome;
+    }
     let zakura = ZAKURA.policy(&env, &bytes, fee);
     let zcashd = ZCASHD.policy(&env, &bytes, fee);
     outcome.require(
