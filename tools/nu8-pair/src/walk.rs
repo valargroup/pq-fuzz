@@ -101,10 +101,18 @@ const GEN_BUILDERS: &[(&str, usize)] = &[
     ("nsm-remove", 4),
 ];
 
+/// The most coins a walk's pqnet-smoke case takes: the funding coin and up to two legacy
+/// `OP_TRUE` inputs.
+const SMOKE_COINS: usize = 3;
+/// The most coins a walk's `nu8x-gen` builder takes.
+const GEN_COINS: usize = 6;
+
 /// What the pair allows now.
 #[derive(Clone, Copy, Debug)]
 pub struct State {
     pub tip: u32,
+    /// Mature `OP_TRUE` coinbase coins that no step took ([`Ctx::coinbase_left`]).
+    pub coins: usize,
     pub nu8_height: Option<u32>,
     /// zcashd-compat relays v7 (`mempool-1`).
     pub relays_v7: bool,
@@ -115,19 +123,26 @@ pub struct State {
 impl State {
     /// The operations allowed in this state.
     pub fn allowed(&self) -> Vec<Op> {
-        let mature = self.tip > COINBASE_MATURITY;
         let next_is_nu8 = self.nu8_height.is_some_and(|h| self.tip + 1 >= h);
         let mut ops = vec![Op::Mine, Op::Restart];
         if self.tip > 4 {
             ops.push(Op::Reorg);
         }
-        if mature {
+        if self.coins >= 1 {
             ops.push(Op::Legacy);
             if !next_is_nu8 || self.wallet_at_nu8 {
                 ops.push(Op::Wallet);
             }
-            if next_is_nu8 && self.relays_v7 {
-                ops.extend([Op::Fund, Op::Smoke, Op::Gen]);
+        }
+        if next_is_nu8 && self.relays_v7 {
+            for (op, coins) in [
+                (Op::Fund, 1),
+                (Op::Smoke, SMOKE_COINS),
+                (Op::Gen, GEN_COINS),
+            ] {
+                if self.coins >= coins {
+                    ops.push(op);
+                }
             }
         }
         if self.nu8_height.is_some_and(|h| self.tip < h + 1) {
@@ -162,6 +177,7 @@ pub fn walk(ctx: &mut Ctx, rng: &mut Rng, steps: u32) -> Result<Vec<Op>> {
     for step in 0..steps {
         let state = State {
             tip: ctx.tip()?,
+            coins: ctx.coinbase_left()?,
             nu8_height: ctx.profile().has_nu8().then(|| ctx.h()),
             relays_v7: ctx.has(Package::Mempool1),
             wallet_at_nu8: ctx.has(Package::Wallet1),
@@ -244,6 +260,7 @@ mod tests {
     fn pre_nu8_walk_draws_no_v7_operations() {
         let state = State {
             tip: 120,
+            coins: 10,
             nu8_height: None,
             relays_v7: false,
             wallet_at_nu8: false,
@@ -259,6 +276,7 @@ mod tests {
     fn v7_operations_need_the_next_block_at_h_and_mempool_1() {
         let below = State {
             tip: 140,
+            coins: 10,
             nu8_height: Some(150),
             relays_v7: true,
             wallet_at_nu8: true,
@@ -280,6 +298,7 @@ mod tests {
     fn wallet_sends_at_h_need_im_wallet_1() {
         let state = State {
             tip: 160,
+            coins: 10,
             nu8_height: Some(150),
             relays_v7: true,
             wallet_at_nu8: false,
@@ -288,9 +307,25 @@ mod tests {
     }
 
     #[test]
+    fn operations_need_the_coins_they_take() {
+        let state = State {
+            tip: 149,
+            coins: 2,
+            nu8_height: Some(150),
+            relays_v7: true,
+            wallet_at_nu8: true,
+        };
+        let ops = state.allowed();
+        assert!(ops.contains(&Op::Legacy) && ops.contains(&Op::Fund));
+        assert!(!ops.contains(&Op::Smoke) && !ops.contains(&Op::Gen));
+        assert!(GEN_BUILDERS.iter().all(|(_, coins)| *coins <= GEN_COINS));
+    }
+
+    #[test]
     fn immature_tip_draws_no_coin_operations() {
         let state = State {
             tip: 50,
+            coins: 0,
             nu8_height: Some(150),
             relays_v7: true,
             wallet_at_nu8: true,
