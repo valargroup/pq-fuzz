@@ -132,3 +132,48 @@ pub fn coinbase(data: &[u8]) -> Outcome {
     );
     outcome
 }
+
+/// The target `nu8x_policy`. The first byte picks a signed spend plan or raw bytes; the
+/// next four give the fee.
+pub fn policy(data: &[u8]) -> Outcome {
+    let mut outcome = Outcome::default();
+    let mut r = Reader::new(data);
+    let selector = r.u8();
+    let fee = i64::from(r.below(1_000_000));
+    let (env, bytes) = if selector & 1 == 0 {
+        (Env::nu8(), r.rest().to_vec())
+    } else {
+        match spend::any_plan(r.rest()) {
+            Some(plan) => (plan.env, plan.bytes()),
+            None => return outcome,
+        }
+    };
+    let zakura = ZAKURA.policy(&env, &bytes, fee);
+    let zcashd = ZCASHD.policy(&env, &bytes, fee);
+    outcome.require(
+        "zcashd-compat never aborts",
+        !zcashd::aborted(&zcashd),
+        zcashd.describe(),
+    );
+    if let Answer::Skip(reason) = &zcashd {
+        outcome.skip("policy", format!("zcashd: {reason}"));
+    }
+    let both = |f: &dyn Fn(&Policy) -> String| -> Vec<(&str, Option<String>)> {
+        vec![
+            ("zakura", zakura.value().map(f)),
+            ("zcashd", zcashd.value().map(f)),
+        ]
+    };
+    outcome.values("standard", &both(&|p| p.nonstandard.is_none().to_string()));
+    outcome.values("dust outputs", &both(&|p| p.dust_outputs.to_string()));
+    outcome.values(
+        "conventional actions",
+        &both(&|p| p.conventional_actions.to_string()),
+    );
+    outcome.values(
+        "conventional fee",
+        &both(&|p| p.conventional_fee.to_string()),
+    );
+    outcome.values("unpaid actions", &both(&|p| p.unpaid_actions.to_string()));
+    outcome
+}
