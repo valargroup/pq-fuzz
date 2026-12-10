@@ -17,6 +17,7 @@
 //! | [`bridge_abort`] | zcashd-compat's bridge entry points | A |
 //! | [`wallet_build`] | zcashd-compat's wallet builder, then Zakura's verifier | W, A |
 
+mod abort;
 pub mod coins;
 pub mod known;
 mod parse;
@@ -24,6 +25,7 @@ mod policy;
 mod rules;
 mod spend;
 
+pub use abort::{bridge_abort, wallet_build};
 pub use coins::coins;
 pub use parse::{compare_parse, structured_v7, tx_parse};
 pub use policy::{coinbase, policy, sigops};
@@ -51,6 +53,8 @@ pub const TARGETS: &[(&str, Target)] = &[
     ("nu8x_coins", coins),
     ("nu8x_coinbase", coinbase),
     ("nu8x_policy", policy),
+    ("nu8x_bridge_abort", bridge_abort),
+    ("nu8x_wallet_build", wallet_build),
 ];
 
 /// The target named `name`.

@@ -107,6 +107,22 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "nu8x_bridge_abort"
+path = "fuzz_targets/nu8x_bridge_abort.rs"
+required-features = ["fuzz"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nu8x_wallet_build"
+path = "fuzz_targets/nu8x_wallet_build.rs"
+required-features = ["fuzz"]
+test = false
+doc = false
+bench = false
+
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 hex = "0.4"
