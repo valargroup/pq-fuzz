@@ -65,8 +65,10 @@ fn activation_boundary(ctx: &mut Ctx) -> Result<()> {
     ctx.mine_submitted(&submitted)?;
     // Tip H - 1: v7 now accepts.
     ctx.smoke("single-valid", None)?;
-    // Back below H - 1, then forward past H on a new branch.
-    ctx.reorg(2)?;
+    // Fork at H - 2, below the block that holds the NU7-branch transactions, and grow the
+    // new branch past H: those transactions return stale.
+    let depth = ctx.tip()? - (h - 2);
+    ctx.reorg(depth)?;
     ctx.check_mempool("after the reorg across H")
 }
 
