@@ -26,7 +26,7 @@ mod spend;
 
 pub use coins::coins;
 pub use parse::{compare_parse, structured_v7, tx_parse};
-pub use policy::sigops;
+pub use policy::{coinbase, sigops};
 pub use rules::tx_rules;
 pub use spend::{legacy_script, pq_script, pq_script_threshold_input, sighash, tx_inputs};
 
@@ -49,6 +49,7 @@ pub const TARGETS: &[(&str, Target)] = &[
     ("nu8x_sighash", sighash),
     ("nu8x_sigops", sigops),
     ("nu8x_coins", coins),
+    ("nu8x_coinbase", coinbase),
 ];
 
 /// The target named `name`.

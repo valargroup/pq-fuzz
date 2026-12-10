@@ -74,3 +74,61 @@ pub fn sigops(data: &[u8]) -> Outcome {
     );
     outcome
 }
+
+/// The target `nu8x_coinbase`.
+pub fn coinbase(data: &[u8]) -> Outcome {
+    let mut outcome = Outcome::default();
+    let mut r = Reader::new(data);
+    let ctx = Ctx::new(DEFAULT_NU8_HEIGHT, 1, CoinSource::Synthetic { next: 0 });
+    let env = Env::nu8().at(ctx.height().0);
+    let fees = i64::from(r.below(100_000));
+    let data_len = usize::from(r.small(100));
+    let coinbase_data = r.take(data_len).to_vec();
+    let built = if r.small(4) == 0 {
+        coinbase::v5(&ctx, fees, coinbase_data)
+    } else {
+        coinbase::v7(&ctx, fees, coinbase_data)
+    };
+    let Ok(mut tx) = built else {
+        return outcome;
+    };
+    // Claimed fees: those the coinbase collects, or a nearby amount.
+    let claimed = match r.small(4) {
+        0 => fees.saturating_sub(1 + i64::from(r.small(100))).max(0),
+        1 => fees + 1 + i64::from(r.small(100)),
+        _ => fees,
+    };
+    if r.small(4) == 0 {
+        let change = i64::from(r.small(3)) - 1;
+        if let Transaction::V5 { outputs, .. } | Transaction::V7 { outputs, .. } = &mut tx {
+            if let Some(output) = outputs.first_mut() {
+                if let Ok(value) = Amount::try_from(i64::from(output.value) + change) {
+                    output.value = value;
+                }
+            }
+        }
+    }
+    let nsm = if r.small(8) == 0 {
+        i64::from(r.below(1_000_000))
+    } else {
+        0
+    };
+    let bytes = tx
+        .zcash_serialize_to_vec()
+        .expect("writing to a vector succeeds");
+    let zakura = ZAKURA.coinbase(&env, &bytes, claimed, nsm, 0);
+    let zcashd = ZCASHD.coinbase(&env, &bytes, claimed, nsm, 0);
+    outcome.require(
+        "zcashd-compat never aborts",
+        !zcashd::aborted(&zcashd),
+        zcashd.describe(),
+    );
+    outcome.verdicts(
+        &format!(
+            "coinbase at height {} with fees {claimed} and NSM balance {nsm}",
+            env.height
+        ),
+        &[("zakura", zakura), ("zcashd", zcashd)],
+    );
+    outcome
+}
