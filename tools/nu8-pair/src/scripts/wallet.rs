@@ -568,24 +568,34 @@ fn pq_reorg(ctx: &mut Ctx) -> Result<()> {
     let sent = send(ctx, &ua, &[(&t, ZEC / 20)], 1, None)?;
     let spend = accepted(ctx, sent, "PQ spend before the reorg")?;
     let before = pq_balance(ctx, account, 1)?;
+    // The reorg drops the payment's block and the spend's block; both transactions go
+    // back to the mempools unconfirmed.
     ctx.reorg(2)?;
     wallet_view(ctx, "the reorg")?;
-    let tx = call(ctx, "gettransaction", json!([spend]))?;
+    let confirmations = call(ctx, "gettransaction", json!([spend]))?["confirmations"].as_i64();
     let mut report = Report::default();
     report.compare(
         "W",
         "the dropped spend is unconfirmed",
-        &json!(0),
-        &json!(tx["confirmations"].as_i64().map(|c| c.min(0))),
+        &json!(true),
+        &json!(confirmations.is_some_and(|confirmations| confirmations <= 0)),
     );
     report.compare(
         "W",
-        "pq balance follows the chain",
-        &json!(before.min(0)),
-        &json!(pq_balance(ctx, account, 1)?.min(0)),
+        "the confirmed PQ balance without the dropped payment",
+        &json!(0),
+        &json!(pq_balance(ctx, account, 1)?),
     );
     ctx.require("PQ reorg", report, None)?;
     ctx.mine(1)?;
+    let mut report = Report::default();
+    report.compare(
+        "W",
+        "the confirmed PQ balance once both are mined again",
+        &json!(before),
+        &json!(pq_balance(ctx, account, 1)?),
+    );
+    ctx.require("PQ reorg re-mined", report, None)?;
     wallet_view(ctx, "after the reorg")
 }
 
@@ -672,14 +682,17 @@ fn pq_and_legacy_inputs(ctx: &mut Ctx) -> Result<()> {
 
 fn most_pq_inputs(ctx: &mut Ctx) -> Result<()> {
     ctx.mine_to_nu8()?;
-    let value = 100_000;
+    // A PQ input costs 1,000 x ceil(n x 7,903 / 150) zatoshis of fee for n inputs
+    // (cases.md case-191): 2,055,000 for 39, 2,108,000 for 40, 2,161,000 for 41.
+    let value = 1_000_000;
     let (_, ua) = pq_account(ctx, 41, value)?;
     let t = taddr(ctx)?;
-    // 40 coins cover this; 41 are needed for the second.
-    let sent = send(ctx, &ua, &[(&t, 39 * value)], 1, None)?;
+    // 39 coins leave 36,945,000 after fees and 40 leave 37,892,000, so this needs 40.
+    let sent = send(ctx, &ua, &[(&t, 37_000_000)], 1, None)?;
     accepted(ctx, sent, "40 PQ inputs")?;
     let (_, ua) = pq_account(ctx, 41, value)?;
-    let sent = send(ctx, &ua, &[(&t, 40 * value)], 1, None)?;
+    // 40 coins leave 37,892,000 and 41 leave 38,839,000, so this needs 41.
+    let sent = send(ctx, &ua, &[(&t, 38_500_000)], 1, None)?;
     refused(ctx, sent, "41 PQ inputs")
 }
 
