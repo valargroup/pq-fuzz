@@ -127,6 +127,7 @@ pub fn append(path: &Path, record: &Value) -> Result<()> {
         .create(true)
         .append(true)
         .open(path)?;
-    writeln!(file, "{}", serde_json::to_string(record)?)?;
+    // One write per record, so concurrent walks sharing the file never interleave lines.
+    file.write_all(format!("{}\n", serde_json::to_string(record)?).as_bytes())?;
     Ok(())
 }
