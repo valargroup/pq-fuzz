@@ -1,0 +1,9 @@
+# The Hinoki prover picks its binary-field multiplication when it is compiled.
+# On x86-64 it uses the processor's carry-less multiply (PCLMULQDQ) only when
+# the build targets that instruction; otherwise it falls back to portable
+# arithmetic, which costs about three times the processor time per payment.
+# Every x86-64 processor made since 2011 has the instruction. A build for one
+# that lacks it must drop this flag, or the binary stops with an illegal
+# instruction. Setting RUSTFLAGS in the environment replaces these flags.
+[target.'cfg(target_arch = "x86_64")']
+rustflags = ["-C", "target-feature=+pclmulqdq"]
