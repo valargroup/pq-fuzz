@@ -43,6 +43,10 @@ transparent = { package = "zakura-transparent", git = "https://github.com/zakura
 zcash_address = { package = "zakura-address", git = "https://github.com/zakura-core/common.git", rev = "4671176c8498733bbd50e77a23ca71ac9c20bdd5" }
 zcash_primitives = { package = "zakura-primitives", git = "https://github.com/zakura-core/common.git", rev = "4671176c8498733bbd50e77a23ca71ac9c20bdd5" }
 zcash_protocol = { package = "zakura-protocol", git = "https://github.com/zakura-core/common.git", rev = "4671176c8498733bbd50e77a23ca71ac9c20bdd5" }
+# Named only to switch on the prover's carry-less multiply kernels, which it
+# uses when the build also targets PCLMULQDQ (`-C target-feature=+pclmulqdq`).
+# Without both, an x86-64 build proves with portable field arithmetic.
+hinoki = { package = "zakura-hinoki", git = "https://github.com/zakura-core//common", rev = "4671176c8498733bbd50e77a23ca71ac9c20bdd5", features = ["experimental-field"] }
 
 # The wallet builds, proves and signs every transaction. This is the commit the
 # devnet's wallet driver is based on; the patch table below holds its Common
