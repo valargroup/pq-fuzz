@@ -168,6 +168,9 @@ pub struct Network {
 #[derive(Clone, Debug, Deserialize)]
 pub struct FeedBlock {
     pub height: u32,
+    /// In display order.
+    #[serde(default)]
+    pub hash: String,
     /// All of them, the miner's own included.
     pub transactions: u64,
     /// The whole block.

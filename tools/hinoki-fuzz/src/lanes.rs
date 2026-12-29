@@ -81,6 +81,9 @@ struct Lane {
     wallet: String,
     child: Option<Child>,
     started: Instant,
+    /// The clock when its process was started. A status file written by a
+    /// run that began before then is another process's, not this lane's.
+    started_ms: u64,
     /// Set when the lane ended with an error and waits to start again.
     retry_at: Option<Instant>,
     /// Times in a row it ended with an error soon after it started.
@@ -101,7 +104,7 @@ fn restart_delay(failures: u32) -> Duration {
 
 /// Ask every lane to stop, as the long run stops: each finishes its step.
 /// One that has not ended after `STOP_WAIT` is killed.
-fn stop_all(lanes: &mut [Lane]) {
+fn stop_all(state: &Path, lanes: &mut [Lane]) {
     for lane in lanes.iter() {
         if let Some(child) = &lane.child {
             let _ = Command::new("kill")
@@ -121,13 +124,58 @@ fn stop_all(lanes: &mut [Lane]) {
             let _ = child.kill();
             let _ = child.wait();
         }
+        if let Some(status) = read_status(state, &lane.wallet, lane.started_ms) {
+            lane.carried.add(&status);
+        }
         lane.done = true;
     }
 }
 
-fn read_status(state: &Path, wallet: &str) -> Option<serde_json::Value> {
+/// The status file of a lane, if the process started at `since_ms` wrote it.
+/// One left by an earlier process, or written by a process that this one did
+/// not start, is not this lane's count.
+fn read_status(state: &Path, wallet: &str, since_ms: u64) -> Option<serde_json::Value> {
     let text = std::fs::read_to_string(state_of(state, wallet).join(STATUS_FILE)).ok()?;
-    serde_json::from_str(&text).ok()
+    own_status(serde_json::from_str(&text).ok()?, since_ms)
+}
+
+fn own_status(status: serde_json::Value, since_ms: u64) -> Option<serde_json::Value> {
+    (status["started_at_ms"].as_u64()? >= since_ms).then_some(status)
+}
+
+/// Add up what the lanes have counted, print it and save it.
+fn report(state: &Path, lanes: &[Lane]) -> Result<()> {
+    let mut totals = Totals {
+        lanes: lanes.len(),
+        running: lanes.iter().filter(|lane| lane.child.is_some()).count(),
+        restarts: lanes.iter().map(|lane| lane.restarts).sum(),
+        ..Totals::default()
+    };
+    for lane in lanes {
+        totals.merge(&lane.carried);
+        if lane.child.is_some()
+            && let Some(status) = read_status(state, &lane.wallet, lane.started_ms)
+        {
+            totals.add(&status);
+        }
+    }
+    eprintln!(
+        "[lanes] running={}/{} restarts={} in_flight={} sent={} passed={} failed={} build_failed={} probes={} findings={}",
+        totals.running,
+        totals.lanes,
+        totals.restarts,
+        totals.in_flight,
+        totals.sent,
+        totals.passed,
+        totals.failed,
+        totals.build_failed,
+        totals.probes_sent,
+        totals.findings
+    );
+    campaign::write_whole(
+        &state.join(LANES_STATUS_FILE),
+        &serde_json::to_vec_pretty(&totals)?,
+    )
 }
 
 /// Run one lane per wallet until each has ended by itself or this process is
@@ -144,13 +192,12 @@ pub async fn run(
     std::fs::create_dir_all(state.join(LANES_DIR))?;
     // Two of these on one state directory would run every wallet twice.
     let lock = std::fs::File::create(state.join(LANES_DIR).join(LOCK_FILE))?;
-    lock.try_lock()
-        .ok()
-        .with_context(|| format!("Lanes are already running on {}", state.display()))?;
+    campaign::lock(&lock, &state.join(LANES_DIR))?;
     let mut lanes = vec![];
     let result = supervise(state, wallets, duration, &lane_args, &mut lanes).await;
-    stop_all(&mut lanes);
-    result
+    stop_all(state, &mut lanes);
+    // The last word: what every lane had counted when it ended.
+    result.and(report(state, &lanes))
 }
 
 async fn supervise(
@@ -180,12 +227,12 @@ async fn supervise(
             .with_context(|| format!("Cannot start the lane of {wallet}"))
     };
     for (index, wallet) in wallets.iter().enumerate() {
-        // A status file left by an earlier run is not this run's count.
-        let _ = std::fs::remove_file(state_of(state, wallet).join(STATUS_FILE));
+        let started_ms = crate::journal::now_ms();
         lanes.push(Lane {
             wallet: wallet.clone(),
             child: Some(start(wallet, index, 0)?),
             started: Instant::now(),
+            started_ms,
             retry_at: None,
             failures: 0,
             restarts: 0,
@@ -205,10 +252,10 @@ async fn supervise(
                 };
                 lane.child = None;
                 // What it counted is kept: its next process starts at zero.
-                if let Some(status) = read_status(state, &lane.wallet) {
+                // The file stays, since it also says why the process ended.
+                if let Some(status) = read_status(state, &lane.wallet, lane.started_ms) {
                     lane.carried.add(&status);
                 }
-                let _ = std::fs::remove_file(state_of(state, &lane.wallet).join(STATUS_FILE));
                 if exit.success() {
                     lane.done = true;
                 } else {
@@ -232,6 +279,7 @@ async fn supervise(
                     lane.done = true;
                 } else {
                     lane.restarts += 1;
+                    lane.started_ms = crate::journal::now_ms();
                     lane.child = Some(start(&lane.wallet, index, lane.restarts)?);
                     lane.started = Instant::now();
                 }
@@ -240,37 +288,7 @@ async fn supervise(
         let over = lanes.iter().all(|lane| lane.done);
         if over || reported.is_none_or(|at| at.elapsed() >= REPORT_EVERY) {
             reported = Some(Instant::now());
-            let mut totals = Totals {
-                lanes: lanes.len(),
-                running: lanes.iter().filter(|lane| lane.child.is_some()).count(),
-                restarts: lanes.iter().map(|lane| lane.restarts).sum(),
-                ..Totals::default()
-            };
-            for lane in lanes.iter() {
-                totals.merge(&lane.carried);
-                if lane.child.is_some()
-                    && let Some(status) = read_status(state, &lane.wallet)
-                {
-                    totals.add(&status);
-                }
-            }
-            eprintln!(
-                "[lanes] running={}/{} restarts={} in_flight={} sent={} passed={} failed={} build_failed={} probes={} findings={}",
-                totals.running,
-                totals.lanes,
-                totals.restarts,
-                totals.in_flight,
-                totals.sent,
-                totals.passed,
-                totals.failed,
-                totals.build_failed,
-                totals.probes_sent,
-                totals.findings
-            );
-            campaign::write_whole(
-                &state.join(LANES_STATUS_FILE),
-                &serde_json::to_vec_pretty(&totals)?,
-            )?;
+            report(state, lanes)?;
         }
         if over {
             return Ok(());
@@ -334,6 +352,18 @@ mod tests {
         assert_eq!((totals.sent, totals.passed, totals.findings), (7, 7, 1));
         // Transactions on the way are counted once, by the process that follows them.
         assert_eq!(totals.in_flight, 4);
+    }
+
+    #[test]
+    fn a_status_file_another_process_wrote_is_not_the_lanes_count() {
+        let status = |started: u64| serde_json::json!({"started_at_ms": started, "findings": 3});
+        // Written by the process started at 1000, or by one started later.
+        assert!(own_status(status(1000), 1000).is_some());
+        assert!(own_status(status(1500), 1000).is_some());
+        // Left by an earlier process, or by one that is still running from a
+        // run before this one: counting it would repeat its findings.
+        assert!(own_status(status(999), 1000).is_none());
+        assert!(own_status(serde_json::json!({"findings": 3}), 1000).is_none());
     }
 
     #[test]

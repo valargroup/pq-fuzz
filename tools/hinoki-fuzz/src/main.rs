@@ -552,20 +552,34 @@ async fn main() -> Result<()> {
             // The status feed gives the size of its newest blocks. For an
             // older one each transaction is fetched, one at a time: the
             // wallet server answers many at once with errors.
-            let sized: std::collections::BTreeMap<u32, (u64, u64)> =
+            let sized: std::collections::BTreeMap<(u32, String), (u64, u64)> =
                 net::Status::fetch(&target.status_url)
                     .await
-                    .map(|feed| feed.network.blocks)
-                    .unwrap_or_default()
+                    .context("The status feed, which gives the block sizes, cannot be read")?
+                    .network
+                    .blocks
                     .into_iter()
-                    .map(|block| (block.height, (block.transactions, block.bytes)))
+                    .map(|block| {
+                        (
+                            (block.height, block.hash),
+                            (block.transactions, block.bytes),
+                        )
+                    })
                     .collect();
             let mut rows = vec![];
             let (mut bytes_all, mut count_all) = (0u64, 0u64);
             for pair in read.windows(2) {
                 let (before, block) = (&pair[0], &pair[1]);
                 let height = u32::try_from(block.height)?;
-                let (count, bytes) = match sized.get(&height) {
+                // The feed's block must be this block, not one a reorg replaced.
+                let hash: String = block
+                    .hash
+                    .iter()
+                    .rev()
+                    .map(|b| format!("{b:02x}"))
+                    .collect();
+                let whole = sized.get(&(height, hash));
+                let (count, bytes) = match whole {
                     Some(sized) => *sized,
                     None => {
                         let mut bytes = 0u64;
@@ -590,6 +604,10 @@ async fn main() -> Result<()> {
                     "seconds_after_previous": i64::from(block.time) - i64::from(before.time),
                     "transactions": count,
                     "bytes": bytes,
+                    // The feed counts the whole block. The wallet server lists
+                    // only transactions a wallet can scan, so the miner's own
+                    // may be missing from a block sized that way.
+                    "counted": if whole.is_some() { "whole block" } else { "listed transactions" },
                     "percent_full": (bytes * 1000 / BLOCK_BYTES) as f64 / 10.0,
                 }));
             }

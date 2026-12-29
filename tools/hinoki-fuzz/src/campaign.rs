@@ -42,7 +42,8 @@ const IN_FLIGHT_FILE: &str = "in-flight.json";
 const BUILD_BACKOFF: Duration = Duration::from_secs(600);
 /// Pause before retrying when the devnet cannot be reached or is on other commits.
 const RETRY: Duration = Duration::from_secs(30);
-/// How long one wave may go on building before it looks for what was sent.
+/// How long one wallet may go on building in a wave before the wave moves
+/// on, and so looks for what was sent.
 const WAVE_BUDGET: Duration = Duration::from_secs(30);
 const LOCK_FILE: &str = "run.lock";
 /// Blocks past its expiry height after which an unsettled transaction is given up on.
@@ -540,7 +541,6 @@ impl Round<'_> {
         let depth = self.config.options.depth;
         let flights_path = self.session.dir.join(IN_FLIGHT_FILE);
         let mut client = self.session.client();
-        let wave_started = Instant::now();
 
         // A feed that cannot be read changes nothing: the wave goes on.
         if let Ok(feed) = Feed::fetch(&self.config.status_url).await {
@@ -681,12 +681,15 @@ impl Round<'_> {
                 continue;
             }
             actor.wallet.sync(&mut client).await?;
+            // Each wallet gets its own time to build in, so that one with
+            // much to send cannot keep the others from sending.
+            let burst_started = Instant::now();
             // One wallet sends as many as it has room for, each from notes and
             // coins that no transaction still on its way spends.
             for _ in waiting..self.config.burst {
                 // A long burst must not keep the transactions already sent
                 // from being looked for.
-                if self.stop.load(Ordering::SeqCst) || wave_started.elapsed() > WAVE_BUDGET {
+                if self.stop.load(Ordering::SeqCst) || burst_started.elapsed() > WAVE_BUDGET {
                     idle = false;
                     break;
                 }
@@ -981,6 +984,20 @@ async fn setup(
     Ok((session, journal, actors, flights))
 }
 
+/// Take `file` for this process alone, until the process ends. `dir` is the
+/// directory it guards, for the message.
+pub fn lock(file: &std::fs::File, dir: &Path) -> Result<()> {
+    match file.try_lock() {
+        Ok(()) => Ok(()),
+        Err(std::fs::TryLockError::WouldBlock) => {
+            anyhow::bail!("Another run is using {}", dir.display())
+        }
+        Err(std::fs::TryLockError::Error(error)) => {
+            Err(error).with_context(|| format!("Cannot lock {}", dir.display()))
+        }
+    }
+}
+
 /// Run the campaign until its duration ends, it is stopped, or it has nothing
 /// left to do and was told to stop when empty.
 pub async fn fuzz(config: &Config) -> Result<()> {
@@ -991,11 +1008,9 @@ pub async fn fuzz(config: &Config) -> Result<()> {
     drop(seeds::load(&config.wallets, &config.wallet_ids)?);
     // Two runs on one state directory would spend each wallet's notes and
     // coins twice and overwrite each other's files.
-    let lock = std::fs::File::create(config.state.join(LOCK_FILE))
+    let held = std::fs::File::create(config.state.join(LOCK_FILE))
         .with_context(|| format!("Cannot write in {}", config.state.display()))?;
-    lock.try_lock()
-        .ok()
-        .with_context(|| format!("Another run is using {}", config.state.display()))?;
+    lock(&held, &config.state)?;
     let stop = stop_flag();
     let started = Instant::now();
     let mut rng = Rng::new(config.seed);
