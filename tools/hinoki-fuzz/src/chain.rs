@@ -9,17 +9,10 @@ use zcash_protocol::consensus::{
 };
 
 /// The Common commit in `Cargo.toml`. Move the two together.
-pub const COMMON_PIN: &str = "1a055c28aecaae66790f3480fb4bd6ba9f75fbd0";
-/// The wallet-libraries commit the devnet's own wallet build starts from. The status feed
-/// is checked against it.
-///
-/// `Cargo.toml` builds three commits past it, at
-/// 1e4ac6e589bb670c495aa1d82540a690abc1af3e, which is this commit merged with the fix
-/// that lets a wallet rebuild the tree of a pool few still use. Without the fix no
-/// Sapling withdrawal or Orchard key switch can be built on a fork of Testnet: the last
-/// full section of each pool ended more than 262,144 blocks before NU9, the most blocks
-/// the wallet would keep after it. Both commits pin the same Common.
-pub const WALLET_PIN: &str = "c38150ef3697305641d111bf7a2bc987841cf1a3";
+pub const COMMON_PIN: &str = "4671176c8498733bbd50e77a23ca71ac9c20bdd5";
+/// The wallet-libraries commit in `Cargo.toml`, which is the one the devnet's own wallet
+/// build starts from. The status feed is checked against it. It pins the same Common.
+pub const WALLET_PIN: &str = "8b9a18ec85c698be7377fe8f30fa85e4076ff6ba";
 
 /// Testnet rules with the devnet's upgrade heights.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -98,10 +98,10 @@ pub async fn build(
     match plan.flow {
         Flow::SaplingToPqTransparent => {
             let key = book.reserve_key()?;
-            flows::leave_closed_pool(plan.flow, wallet, channel, to, key).await
+            flows::leave_closed_pool(plan.flow, wallet, channel, key).await
         }
         Flow::OrchardToPqIronwood | Flow::IronwoodToPqIronwood => {
-            flows::leave_closed_pool(plan.flow, wallet, channel, to, 0).await
+            flows::leave_closed_pool(plan.flow, wallet, channel, 0).await
         }
         Flow::PqTransparentToPqIronwood => {
             flows::pay(plan.flow, wallet, channel, to, &plan.spend, 0, 0).await
