@@ -5,9 +5,11 @@ use hinoki_fuzz::{
     coins::CoinBook,
     faucet,
     flows::{self, Flow},
+    forge::{self, Forged, Wrong},
     journal::Journal,
     net,
     oracle::Depth,
+    pir,
     planner::Rng,
     probes::Probe,
     run::{self, Options},
@@ -49,6 +51,14 @@ struct Target {
         default_value = "https://159.65.39.166/api/status"
     )]
     status_url: String,
+    /// The private recovery-path service (Recovery Witness PIR).
+    #[arg(
+        long,
+        global = true,
+        env = "HINOKI_PIR",
+        default_value = "https://recovery-pir-devnet.valargroup.dev"
+    )]
+    pir: String,
     /// Directory for wallet databases, traces and findings, one subdirectory per generation.
     #[arg(long, global = true, env = "HINOKI_STATE", default_value = "./state")]
     state: PathBuf,
@@ -130,6 +140,22 @@ enum Command {
     /// Count the mined transactions of each of the five kinds since NU9, with the newest
     /// of each. Shows which kinds anyone has got onto this devnet. Needs no wallet.
     Census,
+    /// From the first selected wallet, send payments that are proven and signed but wrong
+    /// in one way each: a note that was never on the chain, a fee under the minimum, an
+    /// expiry that has passed. The node must refuse every one. None is stored, so the
+    /// wallet's notes stay free.
+    ProbeWallet {
+        /// Send one kind only: counterfeit_note, fee_below_minimum or already_expired.
+        #[arg(long)]
+        only: Option<String>,
+        /// Give up waiting for the results to settle after this long.
+        #[arg(long, default_value_t = 300)]
+        max_wait_secs: u64,
+    },
+    /// For each selected wallet, compare the paths of its unspent Ironwood notes as the
+    /// private recovery-path service gives them with the paths built from the wallet
+    /// server's blocks. Fails if the two contradict each other.
+    PirCheck,
     /// Print where each selected wallet can be funded. Addresses only, never a phrase.
     Addresses,
     /// Claim TAZ from the devnet's faucet as one post-quantum transparent coin of the
@@ -161,6 +187,48 @@ enum Command {
         #[arg(long, default_value_t = 2)]
         count: usize,
     },
+}
+
+/// Follow transactions the node must refuse until each is settled or `max_wait_secs`
+/// pass, and return their records. Fails if the node took one, or if one is still open.
+async fn refused(
+    client: &mut net::Client,
+    journal: &Journal,
+    mut flights: Vec<run::InFlight>,
+    mut tip: u32,
+    max_wait_secs: u64,
+) -> Result<Vec<hinoki_fuzz::journal::Trace>> {
+    // One with an ID of its own must also stay away for a few blocks.
+    let depth = Depth(3);
+    let deadline = std::time::Instant::now() + Duration::from_secs(max_wait_secs);
+    while flights
+        .iter()
+        .any(|flight| !flight.tracked.is_final(tip, depth))
+        && std::time::Instant::now() < deadline
+    {
+        tokio::time::sleep(Duration::from_secs(10)).await;
+        if let Ok((_, block)) = net::tip(client).await {
+            tip = u32::try_from(block.height).unwrap_or(tip);
+        }
+        for flight in &mut flights {
+            flight.poll(client, tip, journal, depth).await?;
+        }
+    }
+    let mut results = vec![];
+    for flight in &flights {
+        results.push(flight.finish(journal, tip, depth, None)?);
+    }
+    if results.iter().any(|trace| trace.is_finding()) {
+        eprintln!("{}", serde_json::to_string_pretty(&results)?);
+        anyhow::bail!("The node took a transaction it must refuse");
+    }
+    anyhow::ensure!(
+        flights
+            .iter()
+            .all(|flight| flight.tracked.is_final(tip, depth)),
+        "Some results were still open when the wait ended"
+    );
+    Ok(results)
 }
 
 #[tokio::main]
@@ -198,6 +266,7 @@ async fn main() -> Result<()> {
                 seed: seed.unwrap_or_else(hinoki_fuzz::journal::now_ms),
                 max_pay,
                 probe_percent,
+                pir: target.pir,
             };
             return campaign::fuzz(&config).await;
         }
@@ -398,6 +467,34 @@ async fn main() -> Result<()> {
             });
             println!("{}", serde_json::to_string_pretty(&report)?);
         }
+        Command::PirCheck => {
+            let path = target
+                .wallets
+                .context("Give the wallets file with --wallets or NU9_TEST_WALLETS")?;
+            let mut client = session.client();
+            let mut rows = vec![];
+            let mut contradicted = false;
+            for mut wallet in session
+                .wallets(seeds::load(&path, &target.wallet_ids)?)
+                .await?
+            {
+                wallet.sync(&mut client).await?;
+                let started = std::time::Instant::now();
+                let check =
+                    pir::cross_check(&mut wallet, session.channel.clone(), &target.pir).await?;
+                contradicted |= check.is_finding();
+                rows.push(serde_json::json!({
+                    "wallet": wallet.id,
+                    "check_ms": started.elapsed().as_millis() as u64,
+                    "check": check,
+                }));
+            }
+            println!("{}", serde_json::to_string_pretty(&rows)?);
+            anyhow::ensure!(
+                !contradicted,
+                "The private service and the wallet server contradict each other"
+            );
+        }
         Command::Addresses => {
             let path = target
                 .wallets
@@ -488,36 +585,65 @@ async fn main() -> Result<()> {
                     .await?,
                 );
             }
-            // A broken copy with an ID of its own must also stay away for a few blocks.
-            let depth = Depth(3);
-            let deadline = std::time::Instant::now() + Duration::from_secs(300);
-            let mut tip = tip;
-            while flights
-                .iter()
-                .any(|flight| !flight.tracked.is_final(tip, depth))
-                && std::time::Instant::now() < deadline
-            {
-                tokio::time::sleep(Duration::from_secs(10)).await;
-                if let Ok((_, block)) = net::tip(&mut client).await {
-                    tip = u32::try_from(block.height).unwrap_or(tip);
-                }
-                for flight in &mut flights {
-                    flight.poll(&mut client, tip, &journal, depth).await?;
-                }
-            }
-            let mut results = vec![];
-            for flight in &flights {
-                results.push(flight.finish(&journal, tip, depth, None)?);
-            }
-            let accepted = results.iter().any(|trace| trace.is_finding());
+            let results = refused(&mut client, &journal, flights, tip, 300).await?;
             println!("{}", serde_json::to_string_pretty(&results)?);
-            anyhow::ensure!(!accepted, "The node took a transaction it must refuse");
-            anyhow::ensure!(
-                flights
-                    .iter()
-                    .all(|flight| flight.tracked.is_final(tip, depth)),
-                "Some results were still open when the wait ended"
-            );
+        }
+        Command::ProbeWallet {
+            only,
+            max_wait_secs,
+        } => {
+            let kinds = match only {
+                Some(name) => {
+                    vec![Wrong::parse(&name).with_context(|| format!("Unknown kind {name}"))?]
+                }
+                None => Wrong::ALL.to_vec(),
+            };
+            let path = target
+                .wallets
+                .context("Give the wallets file with --wallets or NU9_TEST_WALLETS")?;
+            let mut wallet = session
+                .wallets(seeds::load(&path, &target.wallet_ids)?)
+                .await?
+                .into_iter()
+                .next()
+                .context("No wallet selected")?;
+            let mut client = session.client();
+            let mut journal = Journal::open(&session.dir);
+            let tip = wallet.sync(&mut client).await?;
+            let mut flights = vec![];
+            let mut not_built = vec![];
+            for wrong in kinds {
+                let started = std::time::Instant::now();
+                match forge::forge(&mut wallet, session.channel.clone(), wrong).await? {
+                    Forged::Built(bytes) => {
+                        eprintln!(
+                            "{} built in {} ms, {} bytes",
+                            wrong.name(),
+                            started.elapsed().as_millis(),
+                            bytes.len()
+                        );
+                        flights.push(
+                            run::InFlight::submit_probe(
+                                &mut client,
+                                &mut journal,
+                                &wallet.id,
+                                forge::FLOW,
+                                "",
+                                wrong.name(),
+                                &bytes,
+                            )
+                            .await?,
+                        );
+                    }
+                    Forged::NotBuildable(why) => {
+                        not_built.push(serde_json::json!({ "kind": wrong.name(), "why": why }));
+                    }
+                }
+            }
+            let results = refused(&mut client, &journal, flights, tip, max_wait_secs).await;
+            // What could not be built was not tested: say so even when the rest failed.
+            eprintln!("not built: {}", serde_json::to_string(&not_built)?);
+            println!("{}", serde_json::to_string_pretty(&results?)?);
         }
         Command::RunOnce {
             flow,

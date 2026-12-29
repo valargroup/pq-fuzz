@@ -20,6 +20,8 @@ path = "src/main.rs"
 anyhow = "1"
 bip0039 = "0.12"
 clap = { version = "4.5", default-features = false, features = ["derive", "std", "help", "usage", "error-context", "env"] }
+# The Bonsai signer the wallet library signs payments with.
+bonsai-reference = { package = "zpq-blake2-144", version = "=0.1.0-alpha.1", default-features = false, features = ["sign"] }
 hex = "0.4"
 rand = { version = "0.10", features = ["thread_rng"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }

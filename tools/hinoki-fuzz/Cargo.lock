@@ -1014,6 +1014,7 @@ dependencies = [
  "zakura-sapling-crypto",
  "zakura-transparent",
  "zip32 0.2.1",
+ "zpq-blake2-144",
 ]
 
 [[package]]

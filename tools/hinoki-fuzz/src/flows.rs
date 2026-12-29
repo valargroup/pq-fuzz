@@ -44,7 +44,7 @@ use zcash_primitives::transaction::{
 use zcash_protocol::{TxId, consensus::Parameters};
 
 /// The recovery service's name for the devnet's network.
-const NETWORK: &str = "Testnet";
+pub(crate) const NETWORK: &str = "Testnet";
 /// Format and signature scheme of a single-key Bonsai coin.
 const FORMAT: u8 = 0;
 const SCHEME: u8 = 1;
@@ -231,7 +231,7 @@ pub fn addresses(wallet: &Wallet) -> Result<Addresses> {
     })
 }
 
-fn recovery(channel: Channel) -> Ztreamer<'static> {
+pub(crate) fn recovery(channel: Channel) -> Ztreamer<'static> {
     // The channel is TLS to the devnet's own wallet server, which is also the
     // only source of the chain this tool tests.
     Ztreamer::new(channel, NETWORK, RootTrust::TrustedEndpoint)

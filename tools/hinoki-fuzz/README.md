@@ -57,6 +57,12 @@ cargo run --release -- status
 # No wallet needed: resend a mined transaction, and each broken form of it. All must be refused.
 cargo run --release -- probe-mined
 
+# Payments that are proven and signed but wrong in one way each. All must be refused.
+cargo run --release -- --wallet-id <id> probe-wallet
+
+# Compare the private recovery-path service with the wallet server for each wallet's notes.
+cargo run --release -- --wallet-id <id> pir-check
+
 # No wallet needed: how many transactions of each kind have been mined since NU9.
 cargo run --release -- census
 
@@ -124,7 +130,25 @@ A broken copy that gets an ID of its own is looked up like any other transaction
 
 In the long run the broken copy is made from a transaction that has not been sent yet and goes first, so the node meets it fresh. `probe-mined` uses a transaction that is already mined, which needs no funds but is a weaker test: the node may refuse a copy for being old before it looks at what was changed.
 
-Not built yet: two valid transactions spending the same notes at once (exactly one may be mined), and transactions that are wrong on the inside but properly signed (a fee under the minimum, a wrong frozen root, value sent into a closed pool).
+### Proven and signed, but wrong
+
+A damaged copy can be refused for its bad proof or signature alone. These payments are built by hand instead, the way the wallet library builds one, so the proof and the signature hold for what the transaction says and the node has to refuse each for the one rule it breaks. None is stored in the wallet, so a refused one leaves the wallet's notes free.
+
+| Name | What is wrong |
+|---|---|
+| `counterfeit_note` | Spends a note that was never on the chain. Its path leads to the root of a tree holding only that note, and the proof holds for that root |
+| `fee_below_minimum` | Spends the wallet's own notes and pays 1,000 zatoshis |
+| `already_expired` | Spends the wallet's own notes with an expiry height that has passed |
+
+`probe-wallet` sends each once from the first selected wallet; the counterfeit needs no funds at all. In the long run one goes out now and then before a valid transaction. Two more cannot be made this way, because the code that states what a payment does refuses them before there is anything to prove: a payment under another upgrade's rules, and one that spends the same note in both inputs.
+
+The devnet refuses a fee under the minimum when the transaction is offered to it, as a rule about what it relays. That does not show what a block containing such a transaction would meet.
+
+### The private recovery-path service
+
+A wallet can learn the path of an Ironwood note from the blocks the wallet server streams, or from the recovery witness service, which answers encrypted queries so it cannot tell which note was asked about. `pir-check` reads both at the same block for every unspent Ironwood note of the selected wallets and fails if they differ. The long run does the same now and then and counts the results under `pir` in the status file: a contradiction is a finding, a service that is down or behind is only counted.
+
+Not built: tampering inside a Sapling withdrawal or a key switch (a wrong frozen root, a second output, value sent into a closed pool). Those need their own hand-built proofs.
 
 ## Moving the pins
 

@@ -12,9 +12,11 @@
 use crate::{
     coins::CoinBook,
     flows::Flow,
+    forge::{self, Forged, Wrong},
     journal::{self, Journal},
     net::{self, Status as Feed},
     oracle::{Depth, Verdict},
+    pir::{self, Check},
     planner::{self, Rng},
     probes::Probe,
     run::{self, InFlight, Options, Sent},
@@ -64,8 +66,11 @@ pub struct Config {
     pub max_pay: u64,
     /// Out of 100 valid transactions, how many are preceded by a broken copy
     /// of themselves, and how many are sent a second time once buried. Both
-    /// must be refused.
+    /// must be refused. The same share is preceded by a payment that is proven
+    /// and signed but wrong, and by a check of the private recovery-path service.
     pub probe_percent: u64,
+    /// The private recovery-path service.
+    pub pir: String,
 }
 
 /// Parse a run length: `45s`, `90m`, `24h`, `7d`, or `forever`.
@@ -110,6 +115,42 @@ pub struct WalletReport {
     pub coin_zatoshis: u64,
 }
 
+/// Comparisons of the private recovery-path service with the wallet server.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PirReport {
+    /// Times both sources were read at one block.
+    pub checks: u64,
+    /// Note paths compared in those checks.
+    pub paths_compared: u64,
+    /// Times nothing could be compared: the service was down, ahead or elsewhere.
+    pub unavailable: u64,
+    /// Times the two sources contradicted each other. Each is a finding.
+    pub contradictions: u64,
+    /// Why the last comparison could not be made.
+    pub last_unavailable: Option<String>,
+}
+
+impl PirReport {
+    /// Count one comparison. Returns whether it is a finding.
+    pub fn record(&mut self, check: &Check) -> bool {
+        match check {
+            Check::Compared { compared, .. } => {
+                self.checks += 1;
+                self.paths_compared += *compared as u64;
+            }
+            Check::Disagrees { .. } => self.checks += 1,
+            Check::Unavailable { why } => {
+                self.unavailable += 1;
+                self.last_unavailable = Some(why.clone());
+            }
+        }
+        if check.is_finding() {
+            self.contradictions += 1;
+        }
+        check.is_finding()
+    }
+}
+
 /// The dashboard file, rewritten after every wave.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Report {
@@ -129,6 +170,8 @@ pub struct Report {
     /// the ones refused as they must be; `failed` the ones the node took.
     #[serde(default)]
     pub probes: BTreeMap<String, Counts>,
+    #[serde(default)]
+    pub pir: PirReport,
     /// Records written to the findings file.
     pub findings: u64,
     pub recovered_wave_errors: u64,
@@ -572,6 +615,62 @@ impl Round<'_> {
             let Some(plan) = plan else {
                 continue;
             };
+            // Now and then, before a valid transaction, the private service is
+            // compared with the wallet server. Neither this nor the next step
+            // may stop the valid transaction.
+            if self.rng.draw() % 100 < self.config.probe_percent {
+                let channel = self.session.channel.clone();
+                let check = pir::cross_check(&mut actor.wallet, channel, &self.config.pir)
+                    .await
+                    .unwrap_or_else(|error| Check::Unavailable {
+                        why: format!("{error:#}"),
+                    });
+                if self.report.pir.record(&check) {
+                    self.journal.note(
+                        "pir_contradiction",
+                        &actor.wallet.id,
+                        "ironwood",
+                        &serde_json::to_string(&check)?,
+                    )?;
+                    self.report.findings += 1;
+                }
+            }
+            // And now and then a payment goes first that is proven and signed
+            // but breaks one rule. It spends nothing the wallet has locked.
+            if self.rng.draw() % 100 < self.config.probe_percent {
+                let wrong = Wrong::ALL[(self.rng.draw() % Wrong::ALL.len() as u64) as usize];
+                let channel = self.session.channel.clone();
+                let sent = match forge::forge(&mut actor.wallet, channel, wrong).await {
+                    Ok(Forged::Built(bytes)) => InFlight::submit_probe(
+                        &mut client,
+                        self.journal,
+                        &actor.wallet.id,
+                        forge::FLOW,
+                        "",
+                        wrong.name(),
+                        &bytes,
+                    )
+                    .await
+                    .map(Some),
+                    // The wallet has no notes for this one.
+                    Ok(Forged::NotBuildable(_)) => Ok(None),
+                    Err(error) => Err(error),
+                };
+                match sent {
+                    Ok(Some(flight)) => {
+                        self.report.probe(wrong.name()).sent += 1;
+                        self.flights.push(flight);
+                        save_flights(&flights_path, self.flights, None)?;
+                    }
+                    Ok(None) => {}
+                    Err(error) => self.journal.note(
+                        "probe_failed",
+                        &actor.wallet.id,
+                        wrong.name(),
+                        &format!("{error:#}"),
+                    )?,
+                }
+            }
             let built = run::build(self.session, &mut actor.wallet, &mut actor.book, &plan).await;
             // Now and then a broken copy goes first. It must be refused, and
             // must not stop the valid transaction that follows it.
@@ -831,6 +930,33 @@ pub async fn fuzz(config: &Config) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_contradiction_from_the_private_service_is_counted_as_a_finding() {
+        let mut report = PirReport::default();
+        let compared = |differing| Check::Compared {
+            height: 9,
+            behind: 0,
+            compared: 2,
+            missing: 0,
+            differing,
+        };
+        assert!(!report.record(&compared(vec![])));
+        assert!(!report.record(&Check::Unavailable {
+            why: "HTTP 503".into()
+        }));
+        assert!(report.record(&compared(vec![5])));
+        assert_eq!(
+            report,
+            PirReport {
+                checks: 2,
+                paths_compared: 4,
+                unavailable: 1,
+                contradictions: 1,
+                last_unavailable: Some("HTTP 503".into()),
+            }
+        );
+    }
 
     #[test]
     fn durations_parse_with_a_unit_or_as_forever() {
