@@ -59,6 +59,10 @@ cargo run --release -- probe-mined
 
 # New wallets reserved for this tool, written to a new file readable by its owner only.
 cargo run --release -- keygen --out /path/to/fuzz-wallets.json --count 2
+
+# Where each selected wallet can be funded: a Sapling address and an Orchard-receiver
+# address for notes made before NU9, and the post-quantum Ironwood address.
+cargo run --release -- --wallets /path/to/fuzz-wallets.json addresses
 ```
 
 ### The long run

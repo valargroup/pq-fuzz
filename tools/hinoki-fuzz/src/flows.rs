@@ -29,7 +29,7 @@ use zakura_pir_client::recovery_witness::ztreamer::{RootTrust, Ztreamer};
 use zakura_pq_keys::{PqKeyIndex, PqKeyPolicy, PqSignRequest, PqSigner, SeedPqSigner};
 use zakura_recovery_tree::Pool;
 use zcash_client_backend::{
-    data_api::WalletRead,
+    data_api::{Account, WalletRead},
     pq_shielded::{
         self, Funding, IronwoodPayment, IronwoodReceiver, Proposal, Request, SpendingKeys,
     },
@@ -186,6 +186,49 @@ pub fn coin_key(wallet: &Wallet, index: u32) -> Result<PqExportedReceiver> {
 /// The post-quantum Ironwood address `index` of the account `keys` spend from.
 pub fn receiver(keys: &SpendingKeys, index: u32) -> Result<IronwoodReceiver> {
     IronwoodReceiver::from_keys(keys, index).context("No post-quantum Ironwood address")
+}
+
+/// Where a wallet can be funded. Addresses are public; nothing here is secret.
+#[derive(Clone, Debug, Serialize)]
+pub struct Addresses {
+    /// The pre-NU9 account's address with every receiver it has.
+    pub legacy_unified: String,
+    /// The same account, Sapling only: pay here before NU9 to make Sapling notes.
+    pub legacy_sapling: Option<String>,
+    /// The same account, Orchard receiver only: pay here before NU9 to make
+    /// Orchard notes, or Ironwood notes, which use the same receiver.
+    pub legacy_orchard: Option<String>,
+    /// The post-quantum Ironwood address, for payments after NU9.
+    pub pq_ironwood: String,
+}
+
+pub fn addresses(wallet: &Wallet) -> Result<Addresses> {
+    use zcash_client_backend::{
+        address::{Address, UnifiedAddress},
+        keys::UnifiedAddressRequest,
+    };
+    // Derived from the account's viewing key, so it is the same every time.
+    let (legacy, _) = wallet
+        .db
+        .get_account(wallet.legacy)?
+        .context("The pre-NU9 account is missing")?
+        .ufvk()
+        .context("The pre-NU9 account has no viewing key")?
+        .default_address(UnifiedAddressRequest::AllAvailableKeys)
+        .map_err(|error| anyhow!("The pre-NU9 account has no address: {error:?}"))?;
+    let orchard_only = |receiver: orchard::Address| {
+        UnifiedAddress::from_receivers(Some(receiver), None, None, None, None)
+            .map(|address| Address::Unified(Box::new(address)).encode(&wallet.params))
+            .context("Cannot encode an Orchard-only address")
+    };
+    Ok(Addresses {
+        legacy_sapling: legacy
+            .sapling()
+            .map(|receiver| Address::Sapling(Box::new(*receiver)).encode(&wallet.params)),
+        legacy_orchard: legacy.orchard().copied().map(orchard_only).transpose()?,
+        pq_ironwood: orchard_only(receiver(&wallet.keys()?, 0)?.address())?,
+        legacy_unified: Address::Unified(Box::new(legacy)).encode(&wallet.params),
+    })
 }
 
 fn recovery(channel: Channel) -> Ztreamer<'static> {

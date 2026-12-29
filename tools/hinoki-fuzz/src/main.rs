@@ -126,6 +126,8 @@ enum Command {
         #[arg(long, default_value_t = 2_000)]
         search_blocks: u32,
     },
+    /// Print where each selected wallet can be funded. Addresses only, never a phrase.
+    Addresses,
     /// Print the status file of the last or current run.
     Status,
     /// Make new wallets reserved for this tool and write them to a new wallets file.
@@ -241,6 +243,22 @@ async fn main() -> Result<()> {
                 "wallets": rows,
             });
             println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        Command::Addresses => {
+            let path = target
+                .wallets
+                .context("Give the wallets file with --wallets or NU9_TEST_WALLETS")?;
+            let mut rows = vec![];
+            for wallet in session
+                .wallets(seeds::load(&path, &target.wallet_ids)?)
+                .await?
+            {
+                rows.push(serde_json::json!({
+                    "wallet": wallet.id,
+                    "addresses": flows::addresses(&wallet)?,
+                }));
+            }
+            println!("{}", serde_json::to_string_pretty(&rows)?);
         }
         Command::ProbeMined {
             txid,

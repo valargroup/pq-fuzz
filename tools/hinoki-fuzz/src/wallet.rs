@@ -326,6 +326,17 @@ mod tests {
 
         let again = open(dir.path(), 7).unwrap();
         assert_eq!((again.legacy, again.payment), accounts);
+
+        // Four different testnet addresses, the same every time for one seed.
+        let addresses = crate::flows::addresses(&again).unwrap();
+        let sapling = addresses.legacy_sapling.clone().unwrap();
+        let orchard = addresses.legacy_orchard.clone().unwrap();
+        assert!(sapling.starts_with("ztestsapling1"), "{sapling}");
+        for unified in [&addresses.legacy_unified, &orchard, &addresses.pq_ironwood] {
+            assert!(unified.starts_with("utest1"), "{unified}");
+        }
+        assert_ne!(orchard, addresses.pq_ironwood);
+        assert_ne!(orchard, addresses.legacy_unified);
         drop(again);
         assert!(open(dir.path(), 8).is_err());
     }
