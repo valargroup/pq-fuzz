@@ -1,7 +1,7 @@
-//! One fuzz wallet: an on-disk database holding two accounts for the same seed.
+//! One fuzz wallet: an on-disk database holding one account with two keys.
 //!
-//! The *legacy* account owns what the seed received before NU9: Sapling,
-//! Orchard and old-key Ironwood notes. The *payment* account owns the notes the
+//! The account's own key owns what the seed received before NU9: Sapling,
+//! Orchard and old-key Ironwood notes. Its *switched* key owns the notes the
 //! seed receives at its post-quantum Ironwood address. A key switch moves value
 //! from the first to the second; payments spend the second.
 use crate::{
@@ -15,9 +15,12 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use zcash_client_backend::{
     data_api::{
-        Account, AccountBirthday, AccountPurpose, InputSource, WalletRead, WalletWrite,
+        AccountBirthday, InputSource, WalletRead, WalletWrite,
         chain::{BlockSource, error::Error as ChainError, scan_cached_blocks},
-        wallet::input_selection::{LockFilter, LockedInputPolicy},
+        wallet::{
+            ConfirmationsPolicy,
+            input_selection::{LockFilter, LockedInputPolicy},
+        },
     },
     pq_shielded::SpendingKeys,
     proto::{compact_formats::CompactBlock, service::TreeState},
@@ -56,8 +59,9 @@ impl BlockSource for Blocks<'_> {
     }
 }
 
-/// Unspent, mined, unlocked notes of one pool in one account. Notes of 5,000
-/// zatoshis or less are left out: the wallet library never selects them.
+/// Unspent, mined, unlocked notes of one pool under one of the account's keys.
+/// In the pools closed at NU9, notes of 5,000 zatoshis or less are left out:
+/// the wallet library never selects them there.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Notes {
     pub count: usize,
@@ -65,6 +69,17 @@ pub struct Notes {
     /// Value of the two largest notes, or of the only one. The wallet spends
     /// at most two notes in one transaction.
     pub largest_pair: u64,
+}
+
+impl Notes {
+    fn of(mut values: Vec<u64>) -> Self {
+        values.sort_unstable_by(|a, b| b.cmp(a));
+        Self {
+            count: values.len(),
+            zatoshis: values.iter().sum(),
+            largest_pair: values.iter().take(2).sum(),
+        }
+    }
 }
 
 /// What a wallet can still spend, by source.
@@ -83,8 +98,7 @@ pub struct Wallet {
     pub id: String,
     pub db: Db,
     pub params: Devnet,
-    pub legacy: AccountUuid,
-    pub payment: AccountUuid,
+    pub account: AccountUuid,
     seed: SecretVec<u8>,
     birthday: u32,
     path: PathBuf,
@@ -127,44 +141,30 @@ impl Wallet {
             .map_err(|_| anyhow!("Invalid tree state for the wallet birthday"))?;
         let first_block = u32::try_from(prior.height + 1).context("Invalid birthday")?;
         let keys = keys(&params, &seed)?;
-        let payment_key = keys
-            .payment_account()
-            .context("This seed has no post-quantum payment account")?;
-        let payment = match db.get_account_for_ufvk(&payment_key)? {
-            Some(account) => account.id(),
-            None => db
-                .import_account_ufvk(
-                    "payment",
-                    &payment_key,
-                    &birthday,
-                    AccountPurpose::Spending { derivation: None },
-                    None,
-                )?
-                .id(),
-        };
-        let others: Vec<_> = db
-            .get_account_ids()?
-            .into_iter()
-            .filter(|account| *account != payment)
-            .collect();
-        let legacy = match others.as_slice() {
-            [] => db.create_account("legacy", &seed, &birthday, None)?.0,
+        let switched = keys
+            .payment_viewing_key()
+            .context("This seed has no post-quantum payment key")?;
+        let account = match db.get_account_ids()?.as_slice() {
+            [] => db.create_account("fuzz", &seed, &birthday, None)?.0,
             [account] => *account,
             _ => anyhow::bail!("{} holds accounts this tool did not create", path.display()),
         };
+        // Recording the same key again does nothing. A key of another seed is
+        // refused, so one file serves one seed.
+        db.set_switched_ironwood_key(account, &switched)
+            .with_context(|| format!("{} belongs to another seed", path.display()))?;
         Ok(Self {
             id: id.to_owned(),
             db,
             params,
-            legacy,
-            payment,
+            account,
             seed,
             birthday: first_block,
             path: path.to_owned(),
         })
     }
 
-    /// Spending keys for both accounts.
+    /// Spending keys for both of the account's keys.
     pub fn keys(&self) -> Result<SpendingKeys> {
         keys(&self.params, &self.seed)
     }
@@ -197,8 +197,7 @@ impl Wallet {
             id: self.id.clone(),
             db,
             params: self.params,
-            legacy: self.legacy,
-            payment: self.payment,
+            account: self.account,
             seed: SecretVec::new(self.seed.expose_secret().clone()),
             birthday: self.birthday,
             path: path.to_owned(),
@@ -256,9 +255,10 @@ impl Wallet {
         }
     }
 
-    fn notes(&self, account: AccountUuid, pool: ShieldedPool, tip: u32) -> Result<Notes> {
+    /// Notes under the account's own key. Its switched key's notes are left out.
+    fn notes(&self, pool: ShieldedPool, tip: u32) -> Result<Notes> {
         let notes = self.db.select_unspent_notes(
-            account,
+            self.account,
             &[pool],
             BlockHeight::from(tip + 1).into(),
             &[],
@@ -282,21 +282,33 @@ impl Wallet {
                 .map(|note| (note.mined_height(), note.note().value().inner()))
                 .collect(),
         };
-        let mut values: Vec<u64> = found
+        let values = found
             .iter()
             .filter(|(height, _)| height.is_some_and(|h| u32::from(h) <= tip))
             .map(|(_, value)| *value)
             .collect();
-        values.sort_unstable_by(|a, b| b.cmp(a));
-        Ok(Notes {
-            count: values.len(),
-            zatoshis: values.iter().sum(),
-            largest_pair: values.iter().take(2).sum(),
-        })
+        Ok(Notes::of(values))
+    }
+
+    /// Notes at the post-quantum address that a payment built on `tip` can
+    /// spend, however small.
+    fn switched_notes(&self, tip: u32) -> Result<Notes> {
+        let notes = self.db.select_switched_ironwood_notes(
+            self.account,
+            BlockHeight::from(tip + 1).into(),
+            ConfirmationsPolicy::MIN,
+            &[],
+            LockFilter::Policy(&LockedInputPolicy::Exclude),
+        )?;
+        let values = notes
+            .iter()
+            .map(|note| note.note().value().inner())
+            .collect();
+        Ok(Notes::of(values))
     }
 
     /// Values of every Ironwood note the mined transaction `txid` paid to the
-    /// payment account, spent since or not and however small. Read straight
+    /// post-quantum address, spent since or not and however small. Read straight
     /// from the wallet's tables, because the library's note selection leaves
     /// out notes too small to be worth spending.
     pub fn received(&self, txid: &zcash_protocol::TxId) -> Result<Vec<u64>> {
@@ -310,9 +322,10 @@ impl Wallet {
              JOIN transactions t ON t.id_tx = rn.transaction_id
              JOIN accounts a ON a.id = rn.account_id
              WHERE t.txid = ?1 AND a.uuid = ?2 AND t.mined_height IS NOT NULL
+               AND rn.switched_recipient IS NOT NULL
              ORDER BY rn.value",
         )?;
-        let account = self.payment.expose_uuid();
+        let account = self.account.expose_uuid();
         let values = query
             .query_map(
                 rusqlite::params![txid.as_ref().as_slice(), account.as_bytes().as_slice()],
@@ -322,15 +335,15 @@ impl Wallet {
         Ok(values)
     }
 
-    /// Count what each account can spend as of the last scanned block.
+    /// Count what each key can spend as of the last scanned block.
     pub fn inventory(&self) -> Result<Inventory> {
         let height = self.scanned()?.context("Scan the wallet first")?;
         Ok(Inventory {
             height,
-            sapling: self.notes(self.legacy, ShieldedPool::Sapling, height)?,
-            orchard: self.notes(self.legacy, ShieldedPool::Orchard, height)?,
-            ironwood_old_key: self.notes(self.legacy, ShieldedPool::Ironwood, height)?,
-            ironwood_pq: self.notes(self.payment, ShieldedPool::Ironwood, height)?,
+            sapling: self.notes(ShieldedPool::Sapling, height)?,
+            orchard: self.notes(ShieldedPool::Orchard, height)?,
+            ironwood_old_key: self.notes(ShieldedPool::Ironwood, height)?,
+            ironwood_pq: self.switched_notes(height)?,
         })
     }
 }
@@ -368,15 +381,14 @@ mod tests {
     fn a_wallet_file_serves_one_seed_and_answers_which_notes_a_transaction_paid() {
         let dir = tempfile::tempdir().unwrap();
         let wallet = open(dir.path(), 7).unwrap();
-        let accounts = (wallet.legacy, wallet.payment);
-        assert_ne!(accounts.0, accounts.1);
+        let account = wallet.account;
         // The query runs against the wallet's real tables; nothing was received yet.
         let unknown = zcash_protocol::TxId::from_bytes([1; 32]);
         assert!(wallet.received(&unknown).unwrap().is_empty());
         drop(wallet);
 
         let again = open(dir.path(), 7).unwrap();
-        assert_eq!((again.legacy, again.payment), accounts);
+        assert_eq!(again.account, account);
 
         // Four different testnet addresses, the same every time for one seed.
         let addresses = crate::flows::addresses(&again).unwrap();
@@ -400,10 +412,7 @@ mod tests {
         // A file left by a run that was cut short is replaced.
         std::fs::write(&path, b"left over").unwrap();
         let twin = wallet.twin(&path).unwrap();
-        assert_eq!(
-            (twin.0.legacy, twin.0.payment),
-            (wallet.legacy, wallet.payment)
-        );
+        assert_eq!(twin.0.account, wallet.account);
         assert_eq!(
             crate::flows::addresses(&twin.0).unwrap().pq_ironwood,
             crate::flows::addresses(&wallet).unwrap().pq_ironwood
