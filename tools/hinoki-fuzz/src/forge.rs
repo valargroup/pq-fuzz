@@ -22,7 +22,7 @@ use orchard::{
         LegacyLeaf, RecoveryAnchor, RecoveryPath,
         ironwood_joinsplit::{BonsaiAuthorization, BonsaiJoinSplitKey, JoinSplitWitness},
     },
-    hardware_wallet::{BONSAI_V2, DeviceSecrets, bonsai_viewing_key},
+    hardware_wallet::{BONSAI_V2, DeviceSecrets, bonsai_viewing_key, payment_message},
     keys::{Diversifier, FullViewingKey, Scope, SpendingKey},
     note::{NoteVersion, Nullifier, RandomSeed, Rho},
     value::NoteValue,
@@ -43,7 +43,6 @@ use zcash_primitives::transaction::v7::{
     ironwood_joinsplit::{Authorization, Effects, JoinSplit, JoinSplitKind},
 };
 use zcash_protocol::{
-    ShieldedPool,
     consensus::{BlockHeight, BranchId, NetworkConstants},
     value::Zatoshis,
 };
@@ -159,15 +158,14 @@ pub async fn forge(wallet: &mut Wallet, channel: Channel, wrong: Wrong) -> Resul
         else {
             return Ok(Forged::NotBuildable("The Ironwood pool is empty".into()));
         };
-        let unspent = wallet.db.select_unspent_notes(
-            wallet.payment,
-            &[ShieldedPool::Ironwood],
+        let unspent = wallet.db.select_switched_ironwood_notes(
+            wallet.account,
             BlockHeight::from(tip + 1).into(),
+            flows::CONFIRMED,
             &[],
             LockFilter::Policy(&LockedInputPolicy::Exclude),
         )?;
         let mut held: Vec<(Note, u32)> = unspent
-            .ironwood()
             .iter()
             .filter(|note| note.mined_height().is_some_and(|h| u32::from(h) <= tip))
             .map(|note| {
@@ -255,14 +253,17 @@ pub async fn forge(wallet: &mut Wallet, channel: Channel, wrong: Wrong) -> Resul
         Err(why) => return refused("effects", format!("{why:?}")),
     };
     let sighash = effects.sighash();
+    // The one signature covers both inputs of the only JoinSplit.
+    let covered = 0..2;
     let signature = BonsaiAuthorization {
         public_key: signer.public_key(),
         signature: signer
-            .sign(&sighash, BONSAI_V2.context)
+            .sign(&payment_message(&sighash, &covered), BONSAI_V2.context)
             .map_err(|_| anyhow!("Payment signing failed"))?,
+        inputs: covered,
     };
     let proof = match BonsaiJoinSplitKey::<2>::new()
-        .and_then(|key| key.prove(&signature, &witness, sighash))
+        .and_then(|key| key.prove(&signature, &witness, sighash, 0))
     {
         Ok(proof) => proof,
         Err(why) => return refused("proof", why),

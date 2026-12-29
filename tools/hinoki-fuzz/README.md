@@ -123,7 +123,7 @@ Endpoints default to the shared devnet and can be changed with `--ztreamer`, `--
 
 | File | Contents |
 |---|---|
-| `wallet-<id>.sqlite` | The wallet database: a legacy account (pre-NU9 notes) and a payment account (post-quantum Ironwood notes) for one seed |
+| `wallet-<id>.sqlite` | The wallet database: one account for one seed, holding its pre-NU9 notes under its own key and its post-quantum Ironwood notes under its switched key |
 | `coins-<id>.json` | The wallet's post-quantum transparent coins and the next unused coin key number |
 | `fuzz-traces.jsonl` | One record per finished transaction: expectation, verdict, final state, hash, fee, latencies, state changes |
 | `fuzz-lifecycle.jsonl` | One record per state change |

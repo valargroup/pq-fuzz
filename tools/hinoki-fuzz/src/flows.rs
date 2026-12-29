@@ -29,7 +29,7 @@ use zakura_pir_client::recovery_witness::ztreamer::{Error as RecoveryError, Root
 use zakura_pq_keys::{PqKeyIndex, PqKeyPolicy, PqSignRequest, PqSigner, SeedPqSigner};
 use zakura_recovery_tree::Pool;
 use zcash_client_backend::{
-    data_api::{Account, WalletRead},
+    data_api::{Account, WalletRead, wallet::ConfirmationsPolicy},
     pq_shielded::{
         self, Funding, IronwoodPayment, IronwoodReceiver, Proposal, Request, SpendingKeys,
     },
@@ -42,6 +42,9 @@ use zcash_primitives::transaction::{
     v7::{Envelope, pq_shielded::Operation},
 };
 use zcash_protocol::{TxId, consensus::Parameters};
+
+/// How settled a note has to be before the wallet spends it: mined, at any depth.
+pub const CONFIRMED: ConfirmationsPolicy = ConfirmationsPolicy::MIN;
 
 /// The recovery service's name for the devnet's network.
 pub(crate) const NETWORK: &str = "Testnet";
@@ -241,7 +244,7 @@ pub fn addresses(wallet: &Wallet) -> Result<Addresses> {
     // Derived from the account's viewing key, so it is the same every time.
     let (legacy, _) = wallet
         .db
-        .get_account(wallet.legacy)?
+        .get_account(wallet.account)?
         .context("The pre-NU9 account is missing")?
         .ufvk()
         .context("The pre-NU9 account has no viewing key")?
@@ -316,12 +319,12 @@ fn sorted(mut values: Vec<u64>) -> Vec<u64> {
 }
 
 /// Move value out of a closed pool: a Sapling withdrawal to the wallet's coin
-/// key `coin_index`, or an Orchard or Ironwood key switch to `to`.
+/// key `coin_index`, or an Orchard or Ironwood key switch, which pays the
+/// wallet's own post-quantum address.
 pub async fn leave_closed_pool(
     flow: Flow,
     wallet: &mut Wallet,
     channel: Channel,
-    to: IronwoodReceiver,
     coin_index: u32,
 ) -> Result<Built> {
     let started = Instant::now();
@@ -334,12 +337,12 @@ pub async fn leave_closed_pool(
                 Some(key),
             )
         }
-        Flow::OrchardToPqIronwood => (Pool::Orchard, Request::OrchardKeySwitch(to), None),
-        Flow::IronwoodToPqIronwood => (Pool::Ironwood, Request::IronwoodKeySwitch(to), None),
+        Flow::OrchardToPqIronwood => (Pool::Orchard, Request::OrchardKeySwitch, None),
+        Flow::IronwoodToPqIronwood => (Pool::Ironwood, Request::IronwoodKeySwitch, None),
         _ => bail!("{} does not leave a closed pool", flow.name()),
     };
     let params = wallet.params;
-    let proposal = pq_shielded::propose(&wallet.db, &params, wallet.legacy, request)
+    let proposal = pq_shielded::propose(&wallet.db, &params, wallet.account, request, CONFIRMED)
         .map_err(|e| anyhow!("Cannot propose {}: {e}", flow.name()))?;
     let service = recovery(channel);
     let ironwood = if pool == Pool::Sapling {
@@ -528,9 +531,16 @@ pub async fn pay(
     )
     .map_err(|e| anyhow!("Invalid payment: {e:?}"))?;
     let funding_txs = funding(&mut Client::new(channel.clone()), spend).await?;
-    let proposal: Proposal<AccountUuid> =
-        pq_shielded::propose_mixed(&wallet.db, &params, wallet.payment, to, coins, &funding_txs)
-            .map_err(|e| anyhow!("Cannot propose {}: {e}", flow.name()))?;
+    let proposal: Proposal<AccountUuid> = pq_shielded::propose_mixed(
+        &wallet.db,
+        &params,
+        wallet.account,
+        to,
+        coins,
+        &funding_txs,
+        CONFIRMED,
+    )
+    .map_err(|e| anyhow!("Cannot propose {}: {e}", flow.name()))?;
     let service = recovery(channel);
     let tree = refreshed!(
         service
