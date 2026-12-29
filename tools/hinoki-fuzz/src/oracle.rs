@@ -310,6 +310,21 @@ impl Tracked {
             .is_some_and(|at| tip.saturating_sub(at) >= depth.0)
     }
 
+    /// Whether it ended without ever being mined because its time ran out:
+    /// it expired, or the node refused it as past its expiry. What it would
+    /// have spent is still unspent.
+    pub fn ran_out_of_time(&self) -> bool {
+        self.mined_height.is_none()
+            && match self.state {
+                State::Expired => true,
+                State::Rejected => self
+                    .rejection
+                    .as_ref()
+                    .is_some_and(|(_, why)| why.contains("expiry")),
+                _ => false,
+            }
+    }
+
     pub fn verdict(&self, tip: u32, depth: Depth) -> Verdict {
         use Expectation::{AcceptAndConfirm, Reject};
         match (self.expectation, self.state) {
@@ -497,6 +512,31 @@ mod tests {
                 (State::BytesTampered, Verdict::Fail)
             );
         }
+    }
+
+    #[test]
+    fn a_transaction_ran_out_of_time_when_it_expired_or_was_refused_as_expired() {
+        let mut late = valid(b"tx");
+        let past = "must not be mined at a block Height(121) greater than its expiry Height(120)";
+        late.submitted(Some(Err((-25, past.into()))), 119, 5);
+        assert_eq!(late.state, State::Rejected);
+        assert!(late.ran_out_of_time());
+
+        // Refused for what it is, not for when it came.
+        let mut wrong = valid(b"tx");
+        wrong.submitted(Some(Err((-25, "invalid proof".into()))), 100, 5);
+        assert!(!wrong.ran_out_of_time());
+
+        let mut unmined = valid(b"tx");
+        unmined.submitted(Some(Ok(())), 100, 5);
+        unmined.observe(&Seen::Absent, 121, DEPTH, 10);
+        assert_eq!(unmined.state, State::Expired);
+        assert!(unmined.ran_out_of_time());
+
+        let mut mined = valid(b"tx");
+        mined.submitted(Some(Ok(())), 100, 5);
+        mined.observe(&Seen::Mined(101, b"tx".to_vec()), 104, DEPTH, 10);
+        assert!(!mined.ran_out_of_time());
     }
 
     #[test]
