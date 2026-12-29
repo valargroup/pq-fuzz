@@ -1043,7 +1043,7 @@ mod tests {
         let mined = net::Seen::Mined(101, hex::decode(&flight.sent.raw_hex).unwrap());
         flight.tracked.observe(&mined, 101, Depth(3), 2);
         flight.settle_coins(&mut book).unwrap();
-        assert_eq!(book.coins(), [made.clone()]);
+        assert_eq!(book.coins(), std::slice::from_ref(&made));
         // A later transaction spends the coin, and then the tool restarts
         // while the first is still waiting to be buried.
         book.settle(&[made], &[]).unwrap();
