@@ -57,6 +57,9 @@ cargo run --release -- status
 # No wallet needed: resend a mined transaction, and each broken form of it. All must be refused.
 cargo run --release -- probe-mined
 
+# No wallet needed: how many transactions of each kind have been mined since NU9.
+cargo run --release -- census
+
 # New wallets reserved for this tool, written to a new file readable by its owner only.
 cargo run --release -- keygen --out /path/to/fuzz-wallets.json --count 2
 
@@ -125,4 +128,4 @@ Not built yet: two valid transactions spending the same notes at once (exactly o
 
 ## Moving the pins
 
-When the devnet moves to new commits, change the two `rev` values in `Cargo.toml` and `COMMON_PIN` / `WALLET_PIN` in `src/chain.rs` together. The devnet runs wallet-libraries with local changes on a public base commit; pin the base. The `[patch]` table moves the wallet library's own Common pin to the node's commit.
+When the devnet moves to new commits, change the two `rev` values in `Cargo.toml` and `COMMON_PIN` / `WALLET_PIN` in `src/chain.rs` together. The devnet runs wallet-libraries with local changes on a public base commit: `WALLET_PIN` is that base, and `Cargo.toml` may build a later commit that pins the same Common when the base lacks a wallet fix the tool needs. Today it builds the base merged with the fix for rebuilding the Sapling and Orchard trees on a fork of Testnet. The `[patch]` table moves the wallet library's own Common pin to the node's commit.

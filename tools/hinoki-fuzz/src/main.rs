@@ -127,6 +127,9 @@ enum Command {
         #[arg(long, default_value_t = 2_000)]
         search_blocks: u32,
     },
+    /// Count the mined transactions of each of the five kinds since NU9, with the newest
+    /// of each. Shows which kinds anyone has got onto this devnet. Needs no wallet.
+    Census,
     /// Print where each selected wallet can be funded. Addresses only, never a phrase.
     Addresses,
     /// Claim TAZ from the devnet's faucet as one post-quantum transparent coin of the
@@ -334,6 +337,64 @@ async fn main() -> Result<()> {
                 "waited_ms": started.elapsed().as_millis() as u64,
                 "coins": coins,
                 "coins_total": book.total(),
+            });
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        Command::Census => {
+            let mut client = session.client();
+            let tip = u32::try_from(net::tip(&mut client).await?.1.height)?;
+            let first = session.params.nu9();
+            // Kind to (how many, height and ID of the newest).
+            let mut seen = std::collections::BTreeMap::<&str, (u64, u32, String)>::new();
+            let mut other = 0u64;
+            let mut start = first;
+            while start <= tip {
+                let end = tip.min(start + 199);
+                for block in net::blocks(&mut client, start, end).await? {
+                    for tx in &block.vtx {
+                        let Ok(id) = <[u8; 32]>::try_from(tx.txid.as_slice()) else {
+                            continue;
+                        };
+                        let net::Seen::Mined(height, bytes) = net::lookup(&mut client, id).await?
+                        else {
+                            continue;
+                        };
+                        match flows::decode(&bytes)
+                            .ok()
+                            .and_then(|tx| flows::classify(&tx))
+                        {
+                            Some(flow) => {
+                                let row = seen.entry(flow.name()).or_default();
+                                *row = (
+                                    row.0 + 1,
+                                    height,
+                                    zcash_protocol::TxId::from_bytes(id).to_string(),
+                                );
+                            }
+                            None => other += 1,
+                        }
+                    }
+                }
+                start = end + 1;
+            }
+            let kinds = Flow::ALL
+                .iter()
+                .map(|flow| {
+                    let (count, height, txid) = seen.remove(flow.name()).unwrap_or_default();
+                    serde_json::json!({
+                        "kind": flow.name(),
+                        "mined": count,
+                        "newest_height": (count > 0).then_some(height),
+                        "newest_txid": (count > 0).then_some(txid),
+                    })
+                })
+                .collect::<Vec<_>>();
+            let report = serde_json::json!({
+                "generation": session.generation,
+                "from": first,
+                "to": tip,
+                "kinds": kinds,
+                "other_transactions": other,
             });
             println!("{}", serde_json::to_string_pretty(&report)?);
         }

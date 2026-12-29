@@ -45,11 +45,11 @@ zcash_protocol = { package = "zakura-protocol", git = "https://github.com/zakura
 # The wallet builds, proves and signs every transaction. This is the commit the
 # devnet's wallet driver is based on; the patch table below moves its Common
 # pin to the node's commit, as the devnet's own "Pin Common alpha.10" change does.
-zakura-pir-client = { git = "https://github.com/zakura-core/wallet-libraries", rev = "c38150ef3697305641d111bf7a2bc987841cf1a3", default-features = false, features = ["recovery-witness-wallet", "sqlite", "lightwalletd"] }
-zakura-pq-keys = { git = "https://github.com/zakura-core/wallet-libraries", rev = "c38150ef3697305641d111bf7a2bc987841cf1a3" }
-zakura-recovery-tree = { git = "https://github.com/zakura-core/wallet-libraries", rev = "c38150ef3697305641d111bf7a2bc987841cf1a3" }
-zcash_client_backend = { package = "zakura-client-backend", git = "https://github.com/zakura-core/wallet-libraries", rev = "c38150ef3697305641d111bf7a2bc987841cf1a3", features = ["orchard", "pq-shielded-transactions"] }
-zcash_client_sqlite = { package = "zakura-client-sqlite", git = "https://github.com/zakura-core/wallet-libraries", rev = "c38150ef3697305641d111bf7a2bc987841cf1a3", features = ["orchard", "transparent-inputs", "unstable", "recovery-trees"] }
+zakura-pir-client = { git = "https://github.com/zakura-core/wallet-libraries", rev = "1e4ac6e589bb670c495aa1d82540a690abc1af3e", default-features = false, features = ["recovery-witness-wallet", "sqlite", "lightwalletd"] }
+zakura-pq-keys = { git = "https://github.com/zakura-core/wallet-libraries", rev = "1e4ac6e589bb670c495aa1d82540a690abc1af3e" }
+zakura-recovery-tree = { git = "https://github.com/zakura-core/wallet-libraries", rev = "1e4ac6e589bb670c495aa1d82540a690abc1af3e" }
+zcash_client_backend = { package = "zakura-client-backend", git = "https://github.com/zakura-core/wallet-libraries", rev = "1e4ac6e589bb670c495aa1d82540a690abc1af3e", features = ["orchard", "pq-shielded-transactions"] }
+zcash_client_sqlite = { package = "zakura-client-sqlite", git = "https://github.com/zakura-core/wallet-libraries", rev = "1e4ac6e589bb670c495aa1d82540a690abc1af3e", features = ["orchard", "transparent-inputs", "unstable", "recovery-trees"] }
 
 [dev-dependencies]
 tempfile = "3"
