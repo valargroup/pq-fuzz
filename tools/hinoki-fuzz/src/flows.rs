@@ -22,7 +22,7 @@ use crate::{
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use secrecy::{ExposeSecret, SecretVec};
 use serde::{Deserialize, Serialize};
-use std::time::Instant;
+use std::{collections::BTreeSet, time::Instant};
 use tonic::transport::Channel;
 use transparent::pq::{ParameterSet, output::SIGNING_CONTEXT, single_key};
 use zakura_pir_client::recovery_witness::ztreamer::{RootTrust, Ztreamer};
@@ -151,6 +151,37 @@ pub fn classify(tx: &Transaction) -> Option<Flow> {
 
 fn txid_hex(txid: &TxId) -> String {
     txid.to_string()
+}
+
+/// What a transaction spends: every shielded nullifier it reveals and every
+/// post-quantum transparent coin it takes. Two transactions that share an
+/// entry cannot both be mined.
+pub fn spends(tx: &Transaction) -> BTreeSet<Vec<u8>> {
+    let mut spent = BTreeSet::new();
+    match tx.pq_shielded() {
+        Some(Operation::SaplingWithdrawal { withdrawal, .. }) => {
+            spent.extend(withdrawal.statement().nullifiers.map(|nf| nf.to_vec()));
+        }
+        Some(Operation::KeySwitch { ironwood, orchard }) => {
+            spent.extend(ironwood.nullifiers().map(|nf| nf.to_bytes().to_vec()));
+            spent.extend(
+                orchard
+                    .iter()
+                    .flat_map(|orchard| orchard.spends())
+                    .flat_map(|spend| spend.nullifiers)
+                    .map(|nf| nf.to_bytes().to_vec()),
+            );
+        }
+        Some(Operation::Payment { ironwood, pq, .. }) => {
+            spent.extend(ironwood.nullifiers().map(|nf| nf.to_bytes().to_vec()));
+            for input in pq.iter().flat_map(|pq| pq.inputs()) {
+                let coin = input.prevout();
+                spent.insert([coin.hash().as_slice(), &coin.n().to_le_bytes()].concat());
+            }
+        }
+        None => {}
+    }
+    spent
 }
 
 pub fn txid_bytes(display: &str) -> Result<[u8; 32]> {

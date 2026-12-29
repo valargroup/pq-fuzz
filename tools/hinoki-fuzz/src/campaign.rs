@@ -67,7 +67,9 @@ pub struct Config {
     /// Out of 100 valid transactions, how many are preceded by a broken copy
     /// of themselves, and how many are sent a second time once buried. Both
     /// must be refused. The same share is preceded by a payment that is proven
-    /// and signed but wrong, and by a check of the private recovery-path service.
+    /// and signed but wrong, and by a check of the private recovery-path service;
+    /// and the same share is paired with a second valid transaction that spends
+    /// the same thing, sent at the same moment or once the first is buried.
     pub probe_percent: u64,
     /// The private recovery-path service.
     pub pir: String,
@@ -122,7 +124,11 @@ pub struct PirReport {
     pub checks: u64,
     /// Note paths compared in those checks.
     pub paths_compared: u64,
-    /// Times nothing could be compared: the service was down, ahead or elsewhere.
+    /// Rows fetched from the service that fit the wallet server's tree.
+    #[serde(default)]
+    pub rows_fetched: u64,
+    /// Times nothing could be compared: the service was down, ahead or
+    /// elsewhere, or the wallet held no note in the service's tree.
     pub unavailable: u64,
     /// Times the two sources contradicted each other. Each is a finding.
     pub contradictions: u64,
@@ -134,9 +140,24 @@ impl PirReport {
     /// Count one comparison. Returns whether it is a finding.
     pub fn record(&mut self, check: &Check) -> bool {
         match check {
-            Check::Compared { compared, .. } => {
+            // A check that compared no path and fetched no row proved nothing.
+            Check::Compared {
+                height,
+                behind,
+                compared: 0,
+                rows: 0,
+                missing,
+                ..
+            } => {
+                self.unavailable += 1;
+                self.last_unavailable = Some(format!(
+                    "Nothing to compare at block {height}, {behind} blocks under the tip ({missing} notes without a path from blocks)"
+                ));
+            }
+            Check::Compared { compared, rows, .. } => {
                 self.checks += 1;
                 self.paths_compared += *compared as u64;
+                self.rows_fetched += *rows as u64;
             }
             Check::Disagrees { .. } => self.checks += 1,
             Check::Unavailable { why } => {
@@ -342,14 +363,27 @@ fn load_flights(path: &Path) -> Result<Vec<InFlight>> {
     sent.into_iter().map(InFlight::resume).collect()
 }
 
-/// Save the transactions being followed, and `staged`, one about to be sent.
-fn save_flights(path: &Path, flights: &[InFlight], staged: Option<&Sent>) -> Result<()> {
+/// Save the transactions being followed, and `staged`, those about to be sent.
+fn save_flights(path: &Path, flights: &[InFlight], staged: &[&Sent]) -> Result<()> {
     let sent: Vec<&Sent> = flights
         .iter()
         .map(|flight| &flight.sent)
-        .chain(staged)
+        .chain(staged.iter().copied())
         .collect();
     write_whole(path, &serde_json::to_vec(&sent)?)
+}
+
+/// Record a deliberately wrong transaction that could not be made or sent.
+/// Nothing was tested, so this says nothing about the node.
+fn probe_failed(
+    journal: &Journal,
+    report: &mut Report,
+    wallet: &str,
+    label: &str,
+    error: &anyhow::Error,
+) -> Result<()> {
+    report.findings += 1;
+    journal.note("probe_failed", wallet, label, &format!("{error:#}"))
 }
 
 /// Close every transaction being followed as cut short by a reset. Each one
@@ -374,7 +408,7 @@ fn void_flights(
         );
         flights.remove(0);
     }
-    save_flights(path, flights, None)
+    save_flights(path, flights, &[])
 }
 
 /// A reset while the tool was stopped leaves transactions recorded under the
@@ -516,7 +550,7 @@ impl Round<'_> {
             }
         }
         // What was learned about each transaction must survive a restart.
-        save_flights(&flights_path, self.flights, None)?;
+        save_flights(&flights_path, self.flights, &[])?;
 
         let mut index = 0;
         while index < self.flights.len() {
@@ -582,7 +616,25 @@ impl Round<'_> {
                 self.report.probe(run::REPLAY).sent += 1;
                 self.flights.push(again);
             }
-            save_flights(&flights_path, self.flights, None)?;
+            // A second transaction held back since the first was built spends
+            // what the first, now buried, has spent. It must be refused too.
+            if !flight.is_probe() && trace.verdict == Verdict::Pass && !trace.is_finding() {
+                match flight.send_held_rival(&mut client, self.journal, tip).await {
+                    Ok(Some(late)) => {
+                        self.report.probe(run::LATE).sent += 1;
+                        self.flights.push(late);
+                    }
+                    Ok(None) => {}
+                    Err(error) => probe_failed(
+                        self.journal,
+                        self.report,
+                        &flight.sent.wallet,
+                        run::LATE,
+                        &error,
+                    )?,
+                }
+            }
+            save_flights(&flights_path, self.flights, &[])?;
         }
 
         if !self.report.pin_drift.is_empty() {
@@ -660,18 +712,48 @@ impl Round<'_> {
                     Ok(Some(flight)) => {
                         self.report.probe(wrong.name()).sent += 1;
                         self.flights.push(flight);
-                        save_flights(&flights_path, self.flights, None)?;
+                        save_flights(&flights_path, self.flights, &[])?;
                     }
                     Ok(None) => {}
-                    Err(error) => self.journal.note(
-                        "probe_failed",
+                    Err(error) => probe_failed(
+                        self.journal,
+                        self.report,
                         &actor.wallet.id,
                         wrong.name(),
-                        &format!("{error:#}"),
+                        &error,
                     )?,
                 }
             }
+            // Now and then the wallet is copied first, so the copy can build a
+            // second valid transaction that spends the same thing.
+            let twin = (self.rng.draw() % 100 < self.config.probe_percent).then(|| {
+                let path = self
+                    .session
+                    .dir
+                    .join(format!("wallet-{}.twin.sqlite", actor.wallet.id));
+                actor.wallet.twin(&path)
+            });
             let built = run::build(self.session, &mut actor.wallet, &mut actor.book, &plan).await;
+            let rival = match (&built, twin) {
+                (Ok(first), Some(Ok(mut twin))) => {
+                    run::rival(self.session, &mut twin.0, &mut actor.book, &plan, first).await
+                }
+                (Ok(_), Some(Err(error))) => Err(error),
+                _ => Ok(None),
+            };
+            let rival = match rival {
+                Ok(rival) => rival,
+                Err(error) => {
+                    probe_failed(
+                        self.journal,
+                        self.report,
+                        &actor.wallet.id,
+                        run::RACE,
+                        &error,
+                    )?;
+                    None
+                }
+            };
             // Now and then a broken copy goes first. It must be refused, and
             // must not stop the valid transaction that follows it.
             if let Ok(built) = &built
@@ -699,14 +781,15 @@ impl Round<'_> {
                     Ok(Some(flight)) => {
                         self.report.probe(probe.name()).sent += 1;
                         self.flights.push(flight);
-                        save_flights(&flights_path, self.flights, None)?;
+                        save_flights(&flights_path, self.flights, &[])?;
                     }
                     Ok(None) => {}
-                    Err(error) => self.journal.note(
-                        "probe_failed",
+                    Err(error) => probe_failed(
+                        self.journal,
+                        self.report,
                         &actor.wallet.id,
                         probe.name(),
-                        &format!("{error:#}"),
+                        &error,
                     )?,
                 }
             }
@@ -718,18 +801,64 @@ impl Round<'_> {
                 Err(error) => Err(error),
             };
             match staged {
-                Ok(sent) => {
+                Ok(mut sent) => {
+                    // The second transaction either goes out at the same moment
+                    // as the first, or is held until the first is buried.
+                    let mut racer = None;
+                    if let Some(rival) = rival {
+                        if self.rng.draw().is_multiple_of(2) {
+                            // One that has already expired is left out.
+                            racer = InFlight::stage(
+                                &mut client,
+                                self.journal,
+                                &actor.wallet.id,
+                                &rival,
+                            )
+                            .await
+                            .ok()
+                            .map(|mut second| {
+                                second.probe = Some(run::RACE.to_owned());
+                                second
+                            });
+                        } else {
+                            sent.held_rival = Some(hex::encode(&rival.bytes));
+                        }
+                    }
                     // Saved before it is sent, so a crash in between cannot
                     // lose it: the next run finds the record and sends it.
-                    save_flights(&flights_path, self.flights, Some(&sent))?;
+                    let staged: Vec<&Sent> = std::iter::once(&sent).chain(&racer).collect();
+                    save_flights(&flights_path, self.flights, &staged)?;
                     // Counted against the ration first: a crash may cost a
                     // send, never grant one from a pool that cannot be refilled.
                     if plan.flow.spends_closed_pool() {
                         actor.sent_closed(plan.flow)?;
                     }
-                    let flight = InFlight::send(&mut client, self.journal, sent).await?;
-                    self.flights.push(flight);
-                    save_flights(&flights_path, self.flights, None)?;
+                    match racer {
+                        Some(second) => {
+                            let mut other = self.session.client();
+                            let (first, second) = InFlight::race(
+                                (&mut client, &mut other),
+                                self.journal,
+                                sent,
+                                second,
+                            )
+                            .await?;
+                            self.report.probe(run::RACE).sent += 1;
+                            // The one followed as valid goes first: after a
+                            // restart it is also the first to be sent again.
+                            let (valid, loser) = if first.is_probe() {
+                                (second, first)
+                            } else {
+                                (first, second)
+                            };
+                            self.flights.extend([valid, loser]);
+                        }
+                        None => {
+                            let flight = InFlight::send(&mut client, self.journal, sent).await?;
+                            self.flights.push(flight);
+                        }
+                    }
+                    save_flights(&flights_path, self.flights, &[])?;
                     self.report.flow(plan.flow).sent += 1;
                 }
                 // Not built, or built too late to be sent.
@@ -934,24 +1063,29 @@ mod tests {
     #[test]
     fn a_contradiction_from_the_private_service_is_counted_as_a_finding() {
         let mut report = PirReport::default();
-        let compared = |differing| Check::Compared {
+        let compared = |compared, differing| Check::Compared {
             height: 9,
             behind: 0,
-            compared: 2,
+            full_groups: 3,
+            rows: compared / 2,
+            compared,
             missing: 0,
             differing,
         };
-        assert!(!report.record(&compared(vec![])));
+        assert!(!report.record(&compared(2, vec![])));
+        // A check that had nothing to compare is not counted as one.
+        assert!(!report.record(&compared(0, vec![])));
         assert!(!report.record(&Check::Unavailable {
             why: "HTTP 503".into()
         }));
-        assert!(report.record(&compared(vec![5])));
+        assert!(report.record(&compared(2, vec![5])));
         assert_eq!(
             report,
             PirReport {
                 checks: 2,
                 paths_compared: 4,
-                unavailable: 1,
+                rows_fetched: 2,
+                unavailable: 2,
                 contradictions: 1,
                 last_unavailable: Some("HTTP 503".into()),
             }
@@ -1047,9 +1181,10 @@ mod tests {
             answer_only: false,
             acknowledged: false,
             rejection: None,
+            held_rival: None,
         };
         let flights = vec![InFlight::resume(sent).unwrap()];
-        save_flights(&path, &flights, None).unwrap();
+        save_flights(&path, &flights, &[]).unwrap();
         let loaded = load_flights(&path).unwrap();
         assert_eq!(loaded.len(), 1);
         assert_eq!(loaded[0].sent.notes_made, [4, 5]);
@@ -1081,6 +1216,7 @@ mod tests {
             answer_only: false,
             acknowledged: false,
             rejection: None,
+            held_rival: None,
         })
         .unwrap()
     }
@@ -1099,7 +1235,7 @@ mod tests {
         let path = dir.path().join(IN_FLIGHT_FILE);
         let followed = vec![flight(1)];
         let staged = flight(2).sent;
-        save_flights(&path, &followed, Some(&staged)).unwrap();
+        save_flights(&path, &followed, &[&staged]).unwrap();
         let loaded = load_flights(&path).unwrap();
         let ids: Vec<u64> = loaded.iter().map(|flight| flight.sent.trace_id).collect();
         assert_eq!(ids, [1, 2]);
@@ -1114,7 +1250,7 @@ mod tests {
         let current = state.path().join("current");
         for dir in [&old, &current] {
             std::fs::create_dir(dir).unwrap();
-            save_flights(&dir.join(IN_FLIGHT_FILE), &[flight(1), flight(2)], None).unwrap();
+            save_flights(&dir.join(IN_FLIGHT_FILE), &[flight(1), flight(2)], &[]).unwrap();
         }
         let mut report = Report::default();
 

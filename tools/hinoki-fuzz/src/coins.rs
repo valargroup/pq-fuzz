@@ -59,6 +59,15 @@ impl CoinBook {
         Ok(key)
     }
 
+    /// Never hand out `key`, which is in use, or a lower number.
+    pub fn used_key(&mut self, key: u32) -> Result<()> {
+        if self.saved.next_key <= key {
+            self.saved.next_key = key.checked_add(1).context("Out of coin keys")?;
+            self.save()?;
+        }
+        Ok(())
+    }
+
     pub fn coins(&self) -> &[Coin] {
         &self.saved.coins
     }

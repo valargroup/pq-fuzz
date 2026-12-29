@@ -90,6 +90,25 @@ pub struct Wallet {
     path: PathBuf,
 }
 
+/// A throwaway copy of a wallet. Its file is removed when it is dropped.
+pub struct Twin(pub Wallet);
+
+impl Twin {
+    fn remove(path: &Path) {
+        for suffix in ["", "-journal", "-wal", "-shm"] {
+            let mut file = path.as_os_str().to_owned();
+            file.push(suffix);
+            let _ = std::fs::remove_file(file);
+        }
+    }
+}
+
+impl Drop for Twin {
+    fn drop(&mut self) {
+        Self::remove(&self.0.path);
+    }
+}
+
 impl Wallet {
     /// Open or create the wallet database at `path`. `prior` is the tree state at
     /// the end of the block before the wallet's first block.
@@ -152,6 +171,38 @@ impl Wallet {
 
     pub fn seed(&self) -> &SecretVec<u8> {
         &self.seed
+    }
+
+    /// A copy of this wallet at `path`, with the same keys and everything this
+    /// wallet has recorded so far. What the copy builds is unknown to this
+    /// wallet, so the copy can spend what this wallet is about to spend. The
+    /// file is removed when the copy is dropped.
+    pub fn twin(&self, path: &Path) -> Result<Twin> {
+        Twin::remove(path);
+        // A copy made by the database itself is whole whatever was last written.
+        rusqlite::Connection::open_with_flags(
+            &self.path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )
+        .and_then(|conn| {
+            conn.execute(
+                "VACUUM INTO ?1",
+                rusqlite::params![path.to_string_lossy().as_ref()],
+            )
+        })
+        .with_context(|| format!("Cannot copy {}", self.path.display()))?;
+        let db = WalletDb::for_path(path, self.params, SystemClock, UnwrapErr(SysRng))
+            .with_context(|| format!("Cannot open {}", path.display()))?;
+        Ok(Twin(Self {
+            id: self.id.clone(),
+            db,
+            params: self.params,
+            legacy: self.legacy,
+            payment: self.payment,
+            seed: SecretVec::new(self.seed.expose_secret().clone()),
+            birthday: self.birthday,
+            path: path.to_owned(),
+        }))
     }
 
     /// The last block scanned, if any.
@@ -339,5 +390,30 @@ mod tests {
         assert_ne!(orchard, addresses.legacy_unified);
         drop(again);
         assert!(open(dir.path(), 8).is_err());
+    }
+
+    #[test]
+    fn a_copy_of_a_wallet_has_the_same_keys_and_leaves_no_file_behind() {
+        let dir = tempfile::tempdir().unwrap();
+        let wallet = open(dir.path(), 7).unwrap();
+        let path = dir.path().join("copy.sqlite");
+        // A file left by a run that was cut short is replaced.
+        std::fs::write(&path, b"left over").unwrap();
+        let twin = wallet.twin(&path).unwrap();
+        assert_eq!(
+            (twin.0.legacy, twin.0.payment),
+            (wallet.legacy, wallet.payment)
+        );
+        assert_eq!(
+            crate::flows::addresses(&twin.0).unwrap().pq_ironwood,
+            crate::flows::addresses(&wallet).unwrap().pq_ironwood
+        );
+        // The copy has the wallet's tables.
+        let unknown = zcash_protocol::TxId::from_bytes([1; 32]);
+        assert!(twin.0.received(&unknown).unwrap().is_empty());
+        drop(twin);
+        assert!(!path.exists());
+        // The wallet itself is untouched.
+        assert!(wallet.received(&unknown).unwrap().is_empty());
     }
 }

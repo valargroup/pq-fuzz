@@ -8,7 +8,7 @@ use hinoki_fuzz::{
     forge::{self, Forged, Wrong},
     journal::Journal,
     net,
-    oracle::Depth,
+    oracle::{Depth, Verdict},
     pir,
     planner::Rng,
     probes::Probe,
@@ -91,6 +91,26 @@ enum Command {
         #[arg(long, default_value_t = 3)]
         depth: u32,
         /// Seconds to follow it before reporting it unresolved.
+        #[arg(long, default_value_t = 900)]
+        max_wait_secs: u64,
+        /// Zatoshis an unshield pays to the transparent coin.
+        #[arg(long, default_value_t = 100_000)]
+        pay: u64,
+    },
+    /// Build two valid transactions of one kind that spend the same thing, and
+    /// check that the node takes only one of them.
+    Race {
+        /// The kind of transaction, named as for run-once.
+        #[arg(long)]
+        flow: String,
+        /// Send the second only once the first is buried, instead of both at
+        /// the same moment.
+        #[arg(long)]
+        late: bool,
+        /// Blocks the mined one must be buried under, and the refused one stay away.
+        #[arg(long, default_value_t = 3)]
+        depth: u32,
+        /// Seconds to follow them before reporting them unresolved.
         #[arg(long, default_value_t = 900)]
         max_wait_secs: u64,
         /// Zatoshis an unshield pays to the transparent coin.
@@ -198,6 +218,10 @@ async fn refused(
     mut tip: u32,
     max_wait_secs: u64,
 ) -> Result<Vec<hinoki_fuzz::journal::Trace>> {
+    anyhow::ensure!(
+        !flights.is_empty(),
+        "Nothing was sent, so nothing was tested"
+    );
     // One with an ID of its own must also stay away for a few blocks.
     let depth = Depth(3);
     let deadline = std::time::Instant::now() + Duration::from_secs(max_wait_secs);
@@ -228,6 +252,10 @@ async fn refused(
             .all(|flight| flight.tracked.is_final(tip, depth)),
         "Some results were still open when the wait ended"
     );
+    if results.iter().any(|trace| trace.verdict != Verdict::Pass) {
+        eprintln!("{}", serde_json::to_string_pretty(&results)?);
+        anyhow::bail!("The node never answered about some, so they could not be judged");
+    }
     Ok(results)
 }
 
@@ -374,6 +402,8 @@ async fn main() -> Result<()> {
                     (key_index, receipt.txids, Some(receipt.sent))
                 }
             };
+            anyhow::ensure!(!txids.is_empty(), "No payment to look for");
+            book.used_key(key_index)?;
             let key = flows::coin_key(&wallet, key_index)?;
             let mut client = session.client();
             let started = std::time::Instant::now();
@@ -393,10 +423,13 @@ async fn main() -> Result<()> {
                 };
                 let made = faucet::paid(&flows::decode(&bytes)?, &key, key_index)?;
                 anyhow::ensure!(!made.is_empty(), "{txid} does not pay coin key {key_index}");
+                // Recorded payment by payment, in the book as it is now: a
+                // later payment that never arrives must not cost this one.
+                book = CoinBook::open(&session.dir.join(format!("coins-{}.json", wallet.id)))?;
+                book.settle(&[], &made)?;
                 heights.push(height);
                 coins.extend(made);
             }
-            book.settle(&[], &coins)?;
             let report = serde_json::json!({
                 "wallet": wallet.id,
                 "address": key.address,
@@ -614,36 +647,162 @@ async fn main() -> Result<()> {
             let mut not_built = vec![];
             for wrong in kinds {
                 let started = std::time::Instant::now();
-                match forge::forge(&mut wallet, session.channel.clone(), wrong).await? {
-                    Forged::Built(bytes) => {
+                // One that cannot be made or sent must not abandon those
+                // already sent, which still have to be followed.
+                let sent = match forge::forge(&mut wallet, session.channel.clone(), wrong).await {
+                    Ok(Forged::Built(bytes)) => {
                         eprintln!(
                             "{} built in {} ms, {} bytes",
                             wrong.name(),
                             started.elapsed().as_millis(),
                             bytes.len()
                         );
-                        flights.push(
-                            run::InFlight::submit_probe(
-                                &mut client,
-                                &mut journal,
-                                &wallet.id,
-                                forge::FLOW,
-                                "",
-                                wrong.name(),
-                                &bytes,
-                            )
-                            .await?,
-                        );
+                        run::InFlight::submit_probe(
+                            &mut client,
+                            &mut journal,
+                            &wallet.id,
+                            forge::FLOW,
+                            "",
+                            wrong.name(),
+                            &bytes,
+                        )
+                        .await
                     }
-                    Forged::NotBuildable(why) => {
-                        not_built.push(serde_json::json!({ "kind": wrong.name(), "why": why }));
-                    }
+                    Ok(Forged::NotBuildable(why)) => Err(anyhow::anyhow!(why)),
+                    Err(error) => Err(error),
+                };
+                match sent {
+                    Ok(flight) => flights.push(flight),
+                    Err(error) => not_built.push(
+                        serde_json::json!({ "kind": wrong.name(), "why": format!("{error:#}") }),
+                    ),
                 }
             }
             let results = refused(&mut client, &journal, flights, tip, max_wait_secs).await;
             // What could not be built was not tested: say so even when the rest failed.
             eprintln!("not built: {}", serde_json::to_string(&not_built)?);
             println!("{}", serde_json::to_string_pretty(&results?)?);
+            anyhow::ensure!(not_built.is_empty(), "Some kinds were not tested");
+        }
+        Command::Race {
+            flow,
+            late,
+            depth,
+            max_wait_secs,
+            pay,
+        } => {
+            let flow = Flow::parse(&flow).with_context(|| format!("Unknown flow {flow}"))?;
+            anyhow::ensure!(
+                session.drift.is_empty(),
+                "This build cannot make proofs the devnet accepts; rebuild at its commits"
+            );
+            let path = target
+                .wallets
+                .context("Give the wallets file with --wallets or NU9_TEST_WALLETS")?;
+            let mut wallet = session
+                .wallets(seeds::load(&path, &target.wallet_ids)?)
+                .await?
+                .into_iter()
+                .next()
+                .context("No wallet selected")?;
+            let mut book = CoinBook::open(&session.dir.join(format!("coins-{}.json", wallet.id)))?;
+            let mut journal = Journal::open(&session.dir);
+            let mut client = session.client();
+            let depth = Depth(depth);
+            let plan = run::Plan::simple(flow, &book, pay)?;
+            wallet.sync(&mut client).await?;
+            let mut twin = wallet.twin(
+                &session
+                    .dir
+                    .join(format!("wallet-{}.twin.sqlite", wallet.id)),
+            )?;
+            let first = run::build(&session, &mut wallet, &mut book, &plan).await?;
+            let second = run::rival(&session, &mut twin.0, &mut book, &plan, &first)
+                .await?
+                .context("The two transactions spend different things: nothing to test")?;
+            drop(twin);
+            eprintln!(
+                "built {} ({} ms) and {} ({} ms)",
+                first.txid, first.build_ms, second.txid, second.build_ms
+            );
+            let mut sent =
+                run::InFlight::stage(&mut client, &mut journal, &wallet.id, &first).await?;
+            let mut flights = if late {
+                sent.held_rival = Some(hex::encode(&second.bytes));
+                vec![run::InFlight::send(&mut client, &mut journal, sent).await?]
+            } else {
+                let mut rival =
+                    run::InFlight::stage(&mut client, &mut journal, &wallet.id, &second).await?;
+                rival.probe = Some(run::RACE.to_owned());
+                let mut other = session.client();
+                let (first, second) =
+                    run::InFlight::race((&mut client, &mut other), &mut journal, sent, rival)
+                        .await?;
+                vec![first, second]
+            };
+            let mut tip = flights[0].sent.submitted_tip;
+            let deadline = std::time::Instant::now() + Duration::from_secs(max_wait_secs);
+            let mut results = vec![];
+            let mut second_sent = !late;
+            loop {
+                let mut index = 0;
+                while index < flights.len() {
+                    if !flights[index].tracked.is_final(tip, depth) {
+                        index += 1;
+                        continue;
+                    }
+                    let flight = flights.remove(index);
+                    let buried =
+                        !flight.is_probe() && flight.tracked.verdict(tip, depth) == Verdict::Pass;
+                    // A check that cannot run is reported with the record, never instead of it.
+                    let effect = if buried {
+                        flight
+                            .check_effects(&session, &mut wallet)
+                            .await
+                            .unwrap_or_else(|error| {
+                                Some(format!("could not check the wallet: {error:#}"))
+                            })
+                    } else {
+                        None
+                    };
+                    let trace = flight.finish(&journal, tip, depth, effect)?;
+                    if buried
+                        && !trace.is_finding()
+                        && let Some(held) = flight
+                            .send_held_rival(&mut client, &mut journal, tip)
+                            .await?
+                    {
+                        second_sent = true;
+                        flights.push(held);
+                    }
+                    results.push(trace);
+                }
+                if flights.is_empty() || std::time::Instant::now() >= deadline {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                if let Ok((_, block)) = net::tip(&mut client).await {
+                    tip = u32::try_from(block.height).unwrap_or(tip);
+                }
+                for flight in &mut flights {
+                    flight.poll(&mut client, tip, &journal, depth).await?;
+                    flight.settle_coins(&mut book)?;
+                }
+            }
+            for flight in &flights {
+                results.push(flight.finish(&journal, tip, depth, None)?);
+            }
+            println!("{}", serde_json::to_string_pretty(&results)?);
+            anyhow::ensure!(
+                results
+                    .iter()
+                    .all(|trace| trace.verdict == Verdict::Pass && !trace.is_finding()),
+                "The node did not take exactly one of the two"
+            );
+            anyhow::ensure!(
+                second_sent,
+                "The second transaction expired before the first was buried: nothing was tested"
+            );
         }
         Command::RunOnce {
             flow,

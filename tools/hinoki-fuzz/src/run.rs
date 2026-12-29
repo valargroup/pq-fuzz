@@ -143,10 +143,61 @@ pub struct Sent {
     /// The node's refusal, when it gave one.
     #[serde(default)]
     pub rejection: Option<(i32, String)>,
+    /// The bytes of a second valid transaction that spends what this one
+    /// spends, held back until this one is buried. The node must then refuse it.
+    #[serde(default)]
+    pub held_rival: Option<String>,
 }
 
 /// The name of the probe that sends an already mined transaction again.
 pub const REPLAY: &str = "replay_mined";
+/// The name given to the loser of two valid transactions that spend the same
+/// thing and are sent at the same moment.
+pub const RACE: &str = "double_spend_race";
+/// The name of the probe that spends, in a second valid transaction, what a
+/// buried transaction already spent.
+pub const LATE: &str = "double_spend_late";
+
+/// Words the node's refusal must contain for a transaction that was made to
+/// break one particular rule. A refusal without any of them means the node
+/// turned it away for something else, so the rule itself went untested.
+/// Empty for transactions whose bytes were damaged, which can fail anywhere.
+fn expected_refusal(label: &str) -> &'static [&'static str] {
+    match label {
+        "counterfeit_note" => &["anchor"],
+        "fee_below_minimum" => &["unpaid actions", "fee"],
+        "already_expired" => &["expiry", "expired"],
+        RACE | LATE => &["spent", "double-spend", "duplicate", "could not find"],
+        _ => &[],
+    }
+}
+
+/// The node's answer to a submission, or `None` when it never answered.
+type Answer = Option<std::result::Result<(), (i32, String)>>;
+
+/// Whether, of two transactions sent at the same moment, the node took the
+/// second and not the first.
+fn second_won(first: &Answer, second: &Answer) -> bool {
+    matches!(second, Some(Ok(()))) && !matches!(first, Some(Ok(())))
+}
+
+/// Build a second valid transaction from the same plan in `twin`, a copy of
+/// the wallet taken before `first` was built. `None` when the two turn out to
+/// spend different things, so both could be mined and nothing would be tested.
+pub async fn rival(
+    session: &Session,
+    twin: &mut Wallet,
+    book: &mut CoinBook,
+    plan: &Plan,
+    first: &Built,
+) -> Result<Option<Built>> {
+    let second = build(session, twin, book, plan).await?;
+    let spent = flows::spends(&flows::decode(&first.bytes)?);
+    let shared = flows::spends(&flows::decode(&second.bytes)?)
+        .intersection(&spent)
+        .count();
+    Ok((shared > 0 && second.txid != first.txid).then_some(second))
+}
 
 /// A transaction that has been sent and is being followed.
 pub struct InFlight {
@@ -232,6 +283,7 @@ impl InFlight {
             answer_only: false,
             acknowledged: false,
             rejection: None,
+            held_rival: None,
         })
     }
 
@@ -275,26 +327,94 @@ impl InFlight {
             probe: Some(label.to_owned()),
             acknowledged: false,
             rejection: None,
+            held_rival: None,
         };
         Self::send(client, journal, sent).await
     }
 
+    /// Send the held second transaction, now that this one is buried. `None`
+    /// when there is none, or when it has expired: an expired transaction is
+    /// refused for its age, which says nothing about what it spends.
+    pub async fn send_held_rival(
+        &self,
+        client: &mut Client,
+        journal: &mut Journal,
+        tip: u32,
+    ) -> Result<Option<Self>> {
+        let Some(held) = &self.sent.held_rival else {
+            return Ok(None);
+        };
+        let bytes = hex::decode(held).context("Invalid stored transaction bytes")?;
+        let expiry = u32::from(flows::decode(&bytes)?.expiry_height());
+        if expiry != 0 && tip + 1 >= expiry {
+            return Ok(None);
+        }
+        Self::submit_probe(
+            client,
+            journal,
+            &self.sent.wallet,
+            self.sent.flow,
+            &self.sent.txid,
+            LATE,
+            &bytes,
+        )
+        .await
+        .map(Some)
+    }
+
+    /// Send two valid transactions that spend the same thing at the same
+    /// moment, over two connections. The node may take either and never both.
+    /// The one it takes is followed as the valid transaction and the other as
+    /// one it must refuse; when the answers do not say which, `first` is the
+    /// valid one. `second` must already be marked as the one to refuse, so a
+    /// crash before the answers leaves the same roles.
+    pub async fn race(
+        clients: (&mut Client, &mut Client),
+        journal: &mut Journal,
+        mut first: Sent,
+        mut second: Sent,
+    ) -> Result<(Self, Self)> {
+        let asked = Instant::now();
+        let (a, b) = tokio::join!(
+            net::submit(clients.0, hex::decode(&first.raw_hex)?),
+            net::submit(clients.1, hex::decode(&second.raw_hex)?),
+        );
+        let (a, b) = (a.ok(), b.ok());
+        let ms = asked.elapsed().as_millis() as u64;
+        if second_won(&a, &b) {
+            first.probe = Some(RACE.to_owned());
+            second.probe = None;
+        }
+        Ok((
+            Self::answered(journal, first, a, ms)?,
+            Self::answered(journal, second, b, ms)?,
+        ))
+    }
+
     /// Send a staged transaction and record the node's answer.
     pub async fn send(client: &mut Client, journal: &mut Journal, sent: Sent) -> Result<Self> {
-        let mut flight = Self::new(sent)?;
-        let bytes = hex::decode(&flight.sent.raw_hex)?;
+        let bytes = hex::decode(&sent.raw_hex)?;
         let asked = Instant::now();
         // An error here means the node never answered. A transaction that can
         // be looked up is settled by the chain; one that cannot is asked about
         // twice more.
         let mut answer = net::submit(client, bytes.clone()).await.ok();
         for _ in 0..2 {
-            if answer.is_some() || !flight.sent.answer_only {
+            if answer.is_some() || !sent.answer_only {
                 break;
             }
             answer = net::submit(client, bytes.clone()).await.ok();
         }
-        flight.latencies.submit_rpc_ms = Some(asked.elapsed().as_millis() as u64);
+        Self::answered(journal, sent, answer, asked.elapsed().as_millis() as u64)
+    }
+
+    /// Start following a transaction from the node's answer to its
+    /// submission. `None` means the node never answered.
+    fn answered(journal: &mut Journal, sent: Sent, answer: Answer, submit_ms: u64) -> Result<Self> {
+        let mut flight = Self::new(sent)?;
+        // Times are counted from the moment it was sent.
+        flight.started -= Duration::from_millis(submit_ms);
+        flight.latencies.submit_rpc_ms = Some(submit_ms);
         let at_ms = flight.started.elapsed().as_millis() as u64;
         let tip = flight.sent.submitted_tip;
         if answer.is_none() && flight.sent.answer_only {
@@ -439,6 +559,14 @@ impl InFlight {
     }
 
     pub fn trace(&self, tip: u32, depth: Depth, effect_error: Option<String>) -> Trace {
+        // Refused, but not for breaking the rule it was made to break.
+        let wanted = expected_refusal(&self.tracked.label);
+        let effect_error = effect_error.or_else(|| {
+            let (_, message) = self.tracked.rejection.as_ref()?;
+            let message = message.to_lowercase();
+            (self.is_probe() && !wanted.is_empty() && !wanted.iter().any(|w| message.contains(w)))
+                .then(|| format!("refused for another reason than one of {wanted:?}"))
+        });
         Trace {
             trace_id: self.sent.trace_id,
             label: self.tracked.label.clone(),
@@ -569,6 +697,7 @@ mod tests {
             answer_only: false,
             acknowledged: false,
             rejection: None,
+            held_rival: None,
         }
     }
 
@@ -649,6 +778,55 @@ mod tests {
             (State::Unanswered, Verdict::Void)
         );
         assert!(!trace.is_finding());
+    }
+
+    #[test]
+    fn of_two_raced_transactions_the_one_the_node_took_is_followed_as_valid() {
+        let refusal = || Some(Err((-25, "already spent".to_owned())));
+        assert!(second_won(&refusal(), &Some(Ok(()))));
+        assert!(second_won(&None, &Some(Ok(()))));
+        // Otherwise the first keeps the role it was saved with.
+        assert!(!second_won(&Some(Ok(())), &refusal()));
+        assert!(!second_won(&Some(Ok(())), &Some(Ok(()))));
+        assert!(!second_won(&refusal(), &refusal()));
+        assert!(!second_won(&None, &None));
+
+        // The loser must stay refused; taken as well, it is a finding.
+        let mut loser = sent();
+        loser.probe = Some(RACE.into());
+        let mut flight = InFlight::new(loser.clone()).unwrap();
+        flight.tracked.submitted(refusal(), 100, 1);
+        let trace = flight.trace(103, Depth(3), None);
+        assert_eq!((trace.verdict, trace.is_finding()), (Verdict::Pass, false));
+        let mut flight = InFlight::new(loser).unwrap();
+        flight.tracked.submitted(Some(Ok(())), 100, 1);
+        assert!(flight.trace(100, Depth(3), None).is_finding());
+    }
+
+    #[test]
+    fn a_refusal_for_another_reason_than_the_broken_rule_is_reported() {
+        let refused_with = |label: &str, message: &str| {
+            let mut probe = sent();
+            probe.probe = Some(label.into());
+            let mut flight = InFlight::new(probe).unwrap();
+            flight
+                .tracked
+                .submitted(Some(Err((-25, message.into()))), 100, 1);
+            flight.trace(103, Depth(3), None)
+        };
+        let trace = refused_with("counterfeit_note", "the Anchor is not a valid root");
+        assert_eq!((trace.verdict, trace.is_finding()), (Verdict::Pass, false));
+        // Refused, but the rule under test was never reached.
+        let trace = refused_with(
+            "counterfeit_note",
+            "Unpaid actions is higher than the limit",
+        );
+        assert_eq!(trace.verdict, Verdict::Pass);
+        assert!(trace.effect_error.is_some() && trace.is_finding());
+        assert!(refused_with(LATE, "has expired").is_finding());
+        assert!(!refused_with(LATE, "duplicate nullifier").is_finding());
+        // Damaged bytes can be refused anywhere.
+        assert!(!refused_with("proof_damaged", "anything").is_finding());
     }
 
     #[test]

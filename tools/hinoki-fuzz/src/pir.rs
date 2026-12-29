@@ -4,16 +4,22 @@
 //! blocks the wallet server streams, or from the recovery witness service,
 //! which answers encrypted queries so that it cannot tell which note was asked
 //! about. Both must give the same path for the same note at the same block.
-//! A difference is a finding; a service that is down or behind is only noted.
+//!
+//! Each check asks the service afresh: its description of the tree is held
+//! against the tree the wallet server reports for the same block, and a row
+//! is fetched for every note of the wallet, whatever the wallet has stored.
+//! Nothing the service says is written to the wallet. A service that
+//! contradicts the wallet server is a finding; one that is down, behind or on
+//! another block is only noted.
 use crate::{flows::NETWORK, wallet::Wallet};
 use anyhow::{Context, Result};
+use rand::RngExt;
 use serde::Serialize;
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 use tonic::transport::Channel;
 use zakura_pir_client::recovery_witness::{
-    Error as PirError, UpdateError,
+    Error as PirError, LAYOUT,
     transport::{self, Transport},
-    update_recovery_witnesses,
 };
 use zcash_client_backend::{
     data_api::WalletRead,
@@ -23,7 +29,7 @@ use zcash_client_backend::{
     },
     recovery::{
         RecoveryHeadRead, RecoveryRoots, RecoveryTreeRead, update_recovery_trees,
-        zakura_recovery_tree::{Pool, RecoveryFrontier, SectionLevel, TreeState},
+        zakura_recovery_tree::{HeadCheckError, Pool, RecoveryFrontier, SectionLevel, TreeState},
     },
 };
 
@@ -89,11 +95,20 @@ pub enum Check {
     Compared {
         height: u32,
         behind: u32,
-        /// Notes whose two paths were compared.
+        /// Full groups of notes in the tree, each with a row at the service.
+        full_groups: u32,
+        /// Rows fetched from the service that fit the wallet server's tree:
+        /// one for each full group holding a note of the wallet, or one
+        /// picked at random when the wallet has no note in a full group.
+        rows: usize,
+        /// Notes whose two paths were compared. A note in the last,
+        /// unfinished group needs no row: the service's description of the
+        /// tree gives its path.
         compared: usize,
-        /// Notes one source had no path for, so nothing could be compared.
+        /// Notes the blocks gave no path for, so nothing could be compared.
         missing: usize,
-        /// Tree positions of the notes whose two paths differ.
+        /// Tree positions of the notes whose two paths differ, or for which
+        /// the service gave no usable path.
         differing: Vec<u32>,
     },
     /// The service's description of the tree, or a row it served, does not fit
@@ -113,6 +128,16 @@ impl Check {
             Self::Unavailable { .. } => false,
         }
     }
+}
+
+/// Whether a failed request says nothing about the service's data: it could
+/// not be reached, it moved to a new table in between, or it speaks a format
+/// this build does not.
+fn outage(error: &PirError) -> bool {
+    matches!(
+        error,
+        PirError::Transport(_) | PirError::Revision | PirError::Unsupported
+    )
 }
 
 /// Compare the paths of `wallet`'s unspent Ironwood notes as the service at
@@ -165,20 +190,50 @@ pub async fn cross_check(wallet: &mut Wallet, channel: Channel, origin: &str) ->
         notes: state.notes,
         root,
     };
+    let disagrees = |why: String| Ok(Check::Disagrees { height, why });
+    let checked = match head.check(&trusted) {
+        Ok(checked) => checked,
+        // Another block at the same height: a fork, or a block since replaced.
+        Err(HeadCheckError::WrongBlockHash) => {
+            return unavailable(format!(
+                "The service holds another block at height {height}"
+            ));
+        }
+        Err(error) => return disagrees(error.to_string()),
+    };
 
-    match update_recovery_witnesses(origin, &http, NETWORK, &mut wallet.db, &head, &trusted).await {
-        Ok(()) => {}
-        Err(UpdateError::Pir(error)) => return unavailable(format!("No rows: {error}")),
-        Err(UpdateError::NotInWalletChain(at)) => {
-            return unavailable(format!("Block {at} left the wallet's chain"));
-        }
-        Err(UpdateError::Wallet(error)) => return Err(error.into()),
-        Err(error) => {
-            return Ok(Check::Disagrees {
-                height,
-                why: error.to_string(),
-            });
-        }
+    // A row for every note in a full group, asked for afresh.
+    let notes: Vec<_> = wallet
+        .db
+        .recovery_head_notes()?
+        .into_iter()
+        .filter(|note| u64::from(note.position) < trusted.notes)
+        .collect();
+    let full_groups = checked.table_groups();
+    let mut groups: Vec<u32> = notes
+        .iter()
+        .map(|note| LAYOUT.group_of(note.position))
+        .filter(|group| *group < full_groups)
+        .collect();
+    // The wallet needs no row: ask for one anyway, so the service's answers
+    // are held against the wallet server's tree in every check.
+    if groups.is_empty() && full_groups > 0 {
+        groups.push(rand::rng().random_range(0..full_groups));
+    }
+    let mut rows = BTreeMap::new();
+    if !groups.is_empty() {
+        let client = match transport::open(origin, &http, &checked, NETWORK).await {
+            Ok(Some(client)) => client,
+            Ok(None) => return disagrees("The service names no table for its full groups".into()),
+            Err(error) if outage(&error) => return unavailable(format!("No table: {error}")),
+            Err(PirError::Endpoint(error)) => return Err(error.into()),
+            Err(error) => return disagrees(format!("Table: {error}")),
+        };
+        rows = match transport::fetch(origin, &http, &client, groups).await {
+            Ok(rows) => rows,
+            Err(error) if outage(&error) => return unavailable(format!("No rows: {error}")),
+            Err(error) => return disagrees(format!("Rows: {error}")),
+        };
     }
 
     // The other way to the same paths, anchored at the same block.
@@ -189,32 +244,33 @@ pub async fn cross_check(wallet: &mut Wallet, channel: Channel, origin: &str) ->
     {
         return unavailable(format!("No paths from blocks at {height}: {error:?}"));
     }
-    let positions: Vec<u32> = wallet
-        .db
-        .recovery_head_notes()?
-        .into_iter()
-        .map(|note| note.position)
-        .filter(|position| u64::from(*position) < trusted.notes)
-        .collect();
+    let positions: Vec<u32> = notes.iter().map(|note| note.position).collect();
     let from_blocks = wallet
         .db
         .get_recovery_paths(LEVEL, Pool::Ironwood, &positions, &trusted)?;
     let (mut compared, mut missing, mut differing) = (0, 0, vec![]);
-    for (position, from_blocks) in positions.iter().zip(from_blocks) {
-        let private = wallet.db.get_recovery_path_at_head(*position, &trusted)?;
-        match (private, from_blocks) {
-            (Some(private), Some(from_blocks)) => {
-                compared += 1;
-                if private != from_blocks {
-                    differing.push(*position);
-                }
-            }
-            _ => missing += 1,
+    for (note, from_blocks) in notes.iter().zip(from_blocks) {
+        let Some(from_blocks) = from_blocks else {
+            missing += 1;
+            continue;
+        };
+        // The lower part of the path comes from the row just fetched, never
+        // from what the wallet has stored.
+        let row = rows.get(&LAYOUT.group_of(note.position));
+        let private = row
+            .map(|row| row.siblings(note.position, &note.leaf))
+            .transpose()
+            .and_then(|lower| checked.path(note.position, &note.leaf, lower.as_ref()));
+        compared += 1;
+        if private.as_ref().ok() != Some(from_blocks.path()) {
+            differing.push(note.position);
         }
     }
     Ok(Check::Compared {
         height,
         behind: tip.saturating_sub(height),
+        full_groups,
+        rows: rows.len(),
         compared,
         missing,
         differing,
@@ -230,6 +286,8 @@ mod tests {
         let compared = |differing| Check::Compared {
             height: 10,
             behind: 2,
+            full_groups: 4,
+            rows: 2,
             compared: 3,
             missing: 0,
             differing,

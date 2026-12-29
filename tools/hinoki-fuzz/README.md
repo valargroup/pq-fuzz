@@ -60,6 +60,11 @@ cargo run --release -- probe-mined
 # Payments that are proven and signed but wrong in one way each. All must be refused.
 cargo run --release -- --wallet-id <id> probe-wallet
 
+# Two valid transactions that spend the same thing. The node must take exactly one:
+# both sent at the same moment, or with --late the second once the first is buried.
+cargo run --release -- --wallet-id <id> race --flow pq_ironwood_to_pq_transparent
+cargo run --release -- --wallet-id <id> race --flow pq_ironwood_to_pq_transparent --late
+
 # Compare the private recovery-path service with the wallet server for each wallet's notes.
 cargo run --release -- --wallet-id <id> pir-check
 
@@ -76,6 +81,7 @@ cargo run --release -- --wallets /path/to/fuzz-wallets.json addresses
 # Claim TAZ from the devnet's faucet as one post-quantum transparent coin of the first
 # selected wallet. Enough to shield and unshield; the faucet cannot make notes in the
 # pools that closed at NU9, so the other three kinds still need a wallet funded before it.
+# Not while a long run is using the same wallet: both write its coin book.
 cargo run --release -- --wallets /path/to/fuzz-wallets.json faucet --taz 10
 ```
 
@@ -88,7 +94,7 @@ cargo run --release -- --wallets /path/to/fuzz-wallets.json faucet --taz 10
 - **Other commits.** When the devnet runs commits this build was not made from, nothing is sent (the status file says `pin_drift`) until the build matches again.
 - **No funds.** With nothing to spend the run waits (`waiting_for_funds`), or ends with `--stop-when-empty`.
 - **Disk.** The run ends (`state_full`) when the state directory passes `--max-state-bytes` (5 GB by default).
-- **Broken transactions.** For 20 in 100 valid transactions (`--probe-percent`), a broken copy is sent first, and a buried one is sent a second time. See below.
+- **Broken transactions.** For 20 in 100 valid transactions (`--probe-percent`), a broken copy is sent first, and a buried one is sent a second time. The same share gets a payment that is signed but wrong, a second transaction spending the same thing, and a check of the private recovery-path service. See below.
 - **Repeatable choices.** `--seed` fixes the choices the run makes; the status file records the seed used.
 
 Endpoints default to the shared devnet and can be changed with `--ztreamer`, `--status-url` and `--state` (or `HINOKI_ZTREAMER`, `HINOKI_STATUS_URL`, `HINOKI_STATE`).
@@ -144,9 +150,30 @@ A damaged copy can be refused for its bad proof or signature alone. These paymen
 
 The devnet refuses a fee under the minimum when the transaction is offered to it, as a rule about what it relays. That does not show what a block containing such a transaction would meet.
 
+A refusal counts only when the node's message names the rule that was broken. One refused for something else, for example a counterfeit turned away because the minimum fee has risen, is reported as a finding: the rule under test was never reached.
+
+### Spending the same thing twice
+
+Before a valid transaction is built, the wallet's file is copied, and the copy builds a second valid transaction from the same plan. The two differ in their randomness and spend the same notes or the same coin, so at most one can be mined. The copy is deleted straight away, and the pair is dropped if the two turn out to spend different things.
+
+| Name | What is done |
+|---|---|
+| `double_spend_race` | Both are sent at the same moment over two connections. The one the node takes is followed as the valid transaction; the other must be refused and stay away |
+| `double_spend_late` | The second is held back until the first is buried, then sent. It must be refused for spending what the chain already holds as spent. One that has expired by then is not sent, since it would be refused for its age |
+
+`race` does either once for one kind of transaction. In the long run a pair costs nothing extra from a pool that cannot be refilled, because only one of the two is mined.
+
 ### The private recovery-path service
 
-A wallet can learn the path of an Ironwood note from the blocks the wallet server streams, or from the recovery witness service, which answers encrypted queries so it cannot tell which note was asked about. `pir-check` reads both at the same block for every unspent Ironwood note of the selected wallets and fails if they differ. The long run does the same now and then and counts the results under `pir` in the status file: a contradiction is a finding, a service that is down or behind is only counted.
+A wallet can learn the path of an Ironwood note from the blocks the wallet server streams, or from the recovery witness service, which answers encrypted queries so it cannot tell which note was asked about. `pir-check` holds the service against the wallet server at one block, in three steps:
+
+1. The service's description of the tree (its block, note count and the hashes that lead to the root) must match the tree the wallet server reports for that block.
+2. A row is fetched from the service for every full group of notes that holds a note of the wallet, and must hash to that root. When the wallet has no note in a full group, one row picked at random is fetched instead, so the service's answers are checked every time.
+3. For each unspent Ironwood note, the path made from the service's answers must equal the path built from the wallet server's blocks.
+
+The rows are asked for afresh in every check and nothing from the service is stored in the wallet, so a path the wallet already holds cannot stand in for the service's answer. The result says how many rows were fetched (`rows`) and how many notes were compared: a note in the last, unfinished group of the tree needs no row, because the description of the tree already gives its path.
+
+The long run does the same now and then and counts the results under `pir` in the status file. A contradiction is a finding. A service that is down, behind, or on another block at the same height is only counted, as is a check that had nothing to compare.
 
 Not built: tampering inside a Sapling withdrawal or a key switch (a wrong frozen root, a second output, value sent into a closed pool). Those need their own hand-built proofs.
 
