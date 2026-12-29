@@ -25,6 +25,8 @@ After NU9 the node refuses new Sapling, Orchard and ordinary Ironwood bundles, s
 
 Requires Rust 1.98 (`rust-toolchain.toml`). Always build in release: proving in a debug build is impractically slow.
 
+Build from this directory. Its `.cargo/config.toml` makes an x86-64 build target the processor's carry-less multiply, which the prover needs at build time to use it (together with its `experimental-field` feature, switched on in `Cargo.toml`). Without it a payment costs about three times the processor time. Setting `RUSTFLAGS` yourself replaces that flag, so add `-C target-feature=+pclmulqdq` to whatever you set.
+
 ```bash
 cd tools/hinoki-fuzz
 cargo fmt --check
