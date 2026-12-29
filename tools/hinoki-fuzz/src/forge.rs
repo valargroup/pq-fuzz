@@ -149,10 +149,13 @@ pub async fn forge(wallet: &mut Wallet, channel: Channel, wrong: Wrong) -> Resul
         inputs.push((note, path));
         anchor
     } else {
-        let Some(tree) = flows::recovery(channel)
-            .update_compact(&wallet.params, &mut wallet.db, Pool::Ironwood)
-            .await
-            .map_err(|e| anyhow!("Cannot refresh the Ironwood recovery tree: {e:?}"))?
+        let service = flows::recovery(channel);
+        let Some(tree) = flows::refreshed!(
+            service
+                .update_compact(&wallet.params, &mut wallet.db, Pool::Ironwood)
+                .await
+        )
+        .map_err(|e| anyhow!("Cannot refresh the Ironwood recovery tree: {e:?}"))?
         else {
             return Ok(Forged::NotBuildable("The Ironwood pool is empty".into()));
         };

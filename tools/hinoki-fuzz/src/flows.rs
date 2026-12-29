@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, time::Instant};
 use tonic::transport::Channel;
 use transparent::pq::{ParameterSet, output::SIGNING_CONTEXT, single_key};
-use zakura_pir_client::recovery_witness::ztreamer::{RootTrust, Ztreamer};
+use zakura_pir_client::recovery_witness::ztreamer::{Error as RecoveryError, RootTrust, Ztreamer};
 use zakura_pq_keys::{PqKeyIndex, PqKeyPolicy, PqSignRequest, PqSigner, SeedPqSigner};
 use zakura_recovery_tree::Pool;
 use zcash_client_backend::{
@@ -262,6 +262,36 @@ pub fn addresses(wallet: &Wallet) -> Result<Addresses> {
     })
 }
 
+/// How often, and how far apart, a refresh is tried again while the wallet
+/// server's recovery data has not reached the block the wallet just scanned.
+/// That happens when blocks arrive in a burst.
+pub(crate) const BEHIND_RETRIES: u32 = 8;
+pub(crate) const BEHIND_PAUSE: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Whether a refresh failed only because the wallet server's recovery data
+/// is behind its blocks.
+pub(crate) fn behind<T, E>(result: &Result<T, RecoveryError<E>>) -> bool {
+    matches!(result, Err(RecoveryError::Behind))
+}
+
+/// Refresh a recovery tree with `$call`, waiting and trying again while the
+/// wallet server's recovery data is behind the wallet.
+macro_rules! refreshed {
+    ($call:expr) => {{
+        let mut tries = 0;
+        loop {
+            let result = $call;
+            if $crate::flows::behind(&result) && tries < $crate::flows::BEHIND_RETRIES {
+                tries += 1;
+                tokio::time::sleep($crate::flows::BEHIND_PAUSE).await;
+            } else {
+                break result;
+            }
+        }
+    }};
+}
+pub(crate) use refreshed;
+
 pub(crate) fn recovery(channel: Channel) -> Ztreamer<'static> {
     // The channel is TLS to the devnet's own wallet server, which is also the
     // only source of the chain this tool tests.
@@ -316,20 +346,24 @@ pub async fn leave_closed_pool(
         None
     } else {
         Some(
-            service
-                .update_compact(&params, &mut wallet.db, Pool::Ironwood)
-                .await
-                .map_err(|e| anyhow!("Cannot refresh the Ironwood recovery tree: {e:?}"))?
-                .context("The Ironwood pool is empty")?,
+            refreshed!(
+                service
+                    .update_compact(&params, &mut wallet.db, Pool::Ironwood)
+                    .await
+            )
+            .map_err(|e| anyhow!("Cannot refresh the Ironwood recovery tree: {e:?}"))?
+            .context("The Ironwood pool is empty")?,
         )
     };
     let frozen = if pool == Pool::Ironwood {
         None
     } else {
-        service
-            .update_compact_frozen(&params, &mut wallet.db, pool, params.last_open_height())
-            .await
-            .map_err(|e| anyhow!("Cannot refresh the closed pool's recovery tree: {e:?}"))?
+        refreshed!(
+            service
+                .update_compact_frozen(&params, &mut wallet.db, pool, params.last_open_height())
+                .await
+        )
+        .map_err(|e| anyhow!("Cannot refresh the closed pool's recovery tree: {e:?}"))?
     };
     let keys = wallet.keys()?;
     let txid = pq_shielded::create(
@@ -497,11 +531,14 @@ pub async fn pay(
     let proposal: Proposal<AccountUuid> =
         pq_shielded::propose_mixed(&wallet.db, &params, wallet.payment, to, coins, &funding_txs)
             .map_err(|e| anyhow!("Cannot propose {}: {e}", flow.name()))?;
-    let tree = recovery(channel)
-        .update_compact(&params, &mut wallet.db, Pool::Ironwood)
-        .await
-        .map_err(|e| anyhow!("Cannot refresh the Ironwood recovery tree: {e:?}"))?
-        .context("The Ironwood pool is empty")?;
+    let service = recovery(channel);
+    let tree = refreshed!(
+        service
+            .update_compact(&params, &mut wallet.db, Pool::Ironwood)
+            .await
+    )
+    .map_err(|e| anyhow!("Cannot refresh the Ironwood recovery tree: {e:?}"))?
+    .context("The Ironwood pool is empty")?;
     let keys = wallet.keys()?;
     let txid = if spend.is_empty() {
         pq_shielded::create(&mut wallet.db, &params, &keys, &proposal, Some(&tree), None)

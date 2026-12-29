@@ -93,6 +93,7 @@ cargo run --release -- --wallets /path/to/fuzz-wallets.json faucet --taz 10
 - **Reset.** When the devnet's generation changes, transactions on their way are closed as void and the run starts over in a new `<state>/<generation>/` directory.
 - **Other commits.** When the devnet runs commits this build was not made from, nothing is sent (the status file says `pin_drift`) until the build matches again.
 - **No funds.** With nothing to spend the run waits (`waiting_for_funds`), or ends with `--stop-when-empty`.
+- **Bursts of blocks.** When blocks arrive faster than the wallet server prepares its recovery data for them, a build waits up to 40 seconds for that data before it gives up and is recorded as failed.
 - **Disk.** The run ends (`state_full`) when the state directory passes `--max-state-bytes` (5 GB by default).
 - **Broken transactions.** For 20 in 100 valid transactions (`--probe-percent`), a broken copy is sent first, and a buried one is sent a second time. The same share gets a payment that is signed but wrong, a second transaction spending the same thing, and a check of the private recovery-path service. See below.
 - **Repeatable choices.** `--seed` fixes the choices the run makes; the status file records the seed used.
