@@ -29,7 +29,9 @@ use zcash_client_backend::{
     },
     recovery::{
         RecoveryHeadRead, RecoveryRoots, RecoveryTreeRead, update_recovery_trees,
-        zakura_recovery_tree::{HeadCheckError, Pool, RecoveryFrontier, SectionLevel, TreeState},
+        zakura_recovery_tree::{
+            Head, HeadCheckError, Pool, RecoveryFrontier, SectionLevel, TreeState,
+        },
     },
 };
 
@@ -53,8 +55,10 @@ impl Http {
         limit: usize,
     ) -> Result<Vec<u8>, PirError> {
         let reply = reply.map_err(|error| PirError::Transport(error.to_string()))?;
+        // The table was replaced since the head was read: an outage for
+        // this check, not a statement about the service's data.
         if reply.status() == reqwest::StatusCode::GONE {
-            return Err(PirError::Revision);
+            return Err(PirError::Transport("HTTP 410: the table changed".into()));
         }
         if !reply.status().is_success() {
             return Err(PirError::Transport(format!("HTTP {}", reply.status())));
@@ -134,10 +138,15 @@ impl Check {
 /// not be reached, it moved to a new table in between, or it speaks a format
 /// this build does not.
 fn outage(error: &PirError) -> bool {
-    matches!(
-        error,
-        PirError::Transport(_) | PirError::Revision | PirError::Unsupported
-    )
+    matches!(error, PirError::Transport(_) | PirError::Unsupported)
+}
+
+/// Whether the service has moved to another block or table since `head` was
+/// read. An answer that does not fit `head` then proves nothing.
+async fn moved_on(origin: &str, http: &Http, head: &Head) -> bool {
+    transport::head(origin, http, NETWORK, Pool::Ironwood)
+        .await
+        .map_or(true, |now| now.block() != head.block())
 }
 
 /// Compare the paths of `wallet`'s unspent Ironwood notes as the service at
@@ -225,13 +234,17 @@ pub async fn cross_check(wallet: &mut Wallet, channel: Channel, origin: &str) ->
         let client = match transport::open(origin, &http, &checked, NETWORK).await {
             Ok(Some(client)) => client,
             Ok(None) => return disagrees("The service names no table for its full groups".into()),
-            Err(error) if outage(&error) => return unavailable(format!("No table: {error}")),
             Err(PirError::Endpoint(error)) => return Err(error.into()),
+            Err(error) if outage(&error) || moved_on(origin, &http, &head).await => {
+                return unavailable(format!("No table: {error}"));
+            }
             Err(error) => return disagrees(format!("Table: {error}")),
         };
         rows = match transport::fetch(origin, &http, &client, groups).await {
             Ok(rows) => rows,
-            Err(error) if outage(&error) => return unavailable(format!("No rows: {error}")),
+            Err(error) if outage(&error) || moved_on(origin, &http, &head).await => {
+                return unavailable(format!("No rows: {error}"));
+            }
             Err(error) => return disagrees(format!("Rows: {error}")),
         };
     }

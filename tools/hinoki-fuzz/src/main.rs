@@ -244,7 +244,11 @@ async fn refused(
     }
     if results.iter().any(|trace| trace.is_finding()) {
         eprintln!("{}", serde_json::to_string_pretty(&results)?);
-        anyhow::bail!("The node took a transaction it must refuse");
+        anyhow::ensure!(
+            results.iter().all(|trace| trace.verdict != Verdict::Fail),
+            "The node took a transaction it must refuse"
+        );
+        anyhow::bail!("A transaction was refused, but not for the rule it breaks");
     }
     anyhow::ensure!(
         flights
@@ -733,7 +737,7 @@ async fn main() -> Result<()> {
             } else {
                 let mut rival =
                     run::InFlight::stage(&mut client, &mut journal, &wallet.id, &second).await?;
-                rival.probe = Some(run::RACE.to_owned());
+                sent.pair_with(&mut rival);
                 let mut other = session.client();
                 let (first, second) =
                     run::InFlight::race((&mut client, &mut other), &mut journal, sent, rival)
@@ -768,9 +772,8 @@ async fn main() -> Result<()> {
                     let trace = flight.finish(&journal, tip, depth, effect)?;
                     if buried
                         && !trace.is_finding()
-                        && let Some(held) = flight
-                            .send_held_rival(&mut client, &mut journal, tip)
-                            .await?
+                        && let Some(held) =
+                            flight.send_held_rival(&mut client, &mut journal).await?
                     {
                         second_sent = true;
                         flights.push(held);
@@ -786,6 +789,9 @@ async fn main() -> Result<()> {
                 }
                 for flight in &mut flights {
                     flight.poll(&mut client, tip, &journal, depth).await?;
+                }
+                run::swap_lost_races(&mut flights)?;
+                for flight in &mut flights {
                     flight.settle_coins(&mut book)?;
                 }
             }

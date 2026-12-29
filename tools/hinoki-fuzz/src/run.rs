@@ -147,6 +147,55 @@ pub struct Sent {
     /// spends, held back until this one is buried. The node must then refuse it.
     #[serde(default)]
     pub held_rival: Option<String>,
+    /// The ID of the transaction this one was sent at the same moment as,
+    /// which spends the same thing.
+    #[serde(default)]
+    pub raced_with: Option<String>,
+}
+
+impl Sent {
+    /// Mark two staged transactions as a pair to be sent at the same moment:
+    /// `self` is followed as the valid one and `second` as the one to refuse,
+    /// until the node shows it took the second instead.
+    pub fn pair_with(&mut self, second: &mut Sent) {
+        self.raced_with = Some(second.txid.clone());
+        second.raced_with = Some(self.txid.clone());
+        second.probe = Some(RACE.to_owned());
+    }
+}
+
+/// Where the node turns out to have taken the transaction that was followed
+/// as the loser of a race, and never the one followed as valid, the two change
+/// roles. This happens when the node's answer to a submission was lost, so the
+/// roles had to be guessed. With both taken nothing changes: that is a finding.
+pub fn swap_lost_races(flights: &mut [InFlight]) -> Result<()> {
+    for loser in 0..flights.len() {
+        let flight = &flights[loser];
+        if flight.sent.probe.as_deref() != Some(RACE)
+            || flight.tracked.state != State::UnexpectedAccept
+        {
+            continue;
+        }
+        let Some(valid) = flights.iter().position(|other| {
+            Some(&other.sent.txid) == flight.sent.raced_with.as_ref() && !other.is_probe()
+        }) else {
+            continue;
+        };
+        if flights[valid].taken() {
+            continue;
+        }
+        let mut winner = flights[loser].sent.clone();
+        winner.probe = None;
+        winner.acknowledged = true;
+        winner.rejection = None;
+        // What the node answered about it goes with it into its new role.
+        flights[valid].remember();
+        let mut refused = flights[valid].sent.clone();
+        refused.probe = Some(RACE.to_owned());
+        flights[loser] = InFlight::resume(winner)?;
+        flights[valid] = InFlight::resume(refused)?;
+    }
+    Ok(())
 }
 
 /// The name of the probe that sends an already mined transaction again.
@@ -167,7 +216,16 @@ fn expected_refusal(label: &str) -> &'static [&'static str] {
         "counterfeit_note" => &["anchor"],
         "fee_below_minimum" => &["unpaid actions", "fee"],
         "already_expired" => &["expiry", "expired"],
-        RACE | LATE => &["spent", "double-spend", "duplicate", "could not find"],
+        // A spend of a transparent coin that is already spent is not turned
+        // away at once: the node waits for the coin, and a second sending is
+        // told the first is still queued.
+        RACE | LATE => &[
+            "spent",
+            "double-spend",
+            "duplicate",
+            "could not find",
+            "queued for download",
+        ],
         _ => &[],
     }
 }
@@ -284,6 +342,7 @@ impl InFlight {
             acknowledged: false,
             rejection: None,
             held_rival: None,
+            raced_with: None,
         })
     }
 
@@ -328,8 +387,23 @@ impl InFlight {
             acknowledged: false,
             rejection: None,
             held_rival: None,
+            raced_with: None,
         };
         Self::send(client, journal, sent).await
+    }
+
+    /// Whether the node is known to have taken this transaction: it said
+    /// yes, or the transaction was seen in the mempool or a block.
+    fn taken(&self) -> bool {
+        let held = |state: State| {
+            matches!(
+                state,
+                State::MempoolAccepted | State::Committed | State::DeeplyConfirmed
+            )
+        };
+        held(self.tracked.state)
+            || self.tracked.events.iter().any(|event| held(event.to))
+            || (self.tracked.acknowledged() && self.tracked.rejection.is_none())
     }
 
     /// Send the held second transaction, now that this one is buried. `None`
@@ -339,14 +413,15 @@ impl InFlight {
         &self,
         client: &mut Client,
         journal: &mut Journal,
-        tip: u32,
     ) -> Result<Option<Self>> {
         let Some(held) = &self.sent.held_rival else {
             return Ok(None);
         };
         let bytes = hex::decode(held).context("Invalid stored transaction bytes")?;
         let expiry = u32::from(flows::decode(&bytes)?.expiry_height());
-        if expiry != 0 && tip + 1 >= expiry {
+        // The tip as it is now, with room for a block or two to arrive.
+        let tip = u32::try_from(net::tip(client).await?.1.height)?;
+        if expiry != 0 && tip + 2 >= expiry {
             return Ok(None);
         }
         Self::submit_probe(
@@ -366,8 +441,9 @@ impl InFlight {
     /// moment, over two connections. The node may take either and never both.
     /// The one it takes is followed as the valid transaction and the other as
     /// one it must refuse; when the answers do not say which, `first` is the
-    /// valid one. `second` must already be marked as the one to refuse, so a
-    /// crash before the answers leaves the same roles.
+    /// valid one until [`swap_lost_races`] learns otherwise. The two must
+    /// already be [paired](Sent::pair_with), so a crash before the answers
+    /// leaves the same roles.
     pub async fn race(
         clients: (&mut Client, &mut Client),
         journal: &mut Journal,
@@ -698,6 +774,7 @@ mod tests {
             acknowledged: false,
             rejection: None,
             held_rival: None,
+            raced_with: None,
         }
     }
 
@@ -801,6 +878,53 @@ mod tests {
         let mut flight = InFlight::new(loser).unwrap();
         flight.tracked.submitted(Some(Ok(())), 100, 1);
         assert!(flight.trace(100, Depth(3), None).is_finding());
+    }
+
+    #[test]
+    fn a_race_whose_answers_were_lost_is_judged_by_what_the_node_holds() {
+        let pair = || {
+            let (mut first, mut second) = (sent(), sent());
+            second.txid = format!("{}02", "00".repeat(31));
+            first.pair_with(&mut second);
+            (first, second)
+        };
+        let seen = net::Seen::Mempool(b"tx".to_vec());
+
+        // The node refused the first and took the second, whose answer was lost.
+        let (first, second) = pair();
+        let mut flights = [
+            InFlight::new(first).unwrap(),
+            InFlight::new(second).unwrap(),
+        ];
+        flights[0]
+            .tracked
+            .submitted(Some(Err((-25, "already spent".into()))), 100, 1);
+        flights[1].tracked.submitted(None, 100, 1);
+        flights[1].tracked.observe(&seen, 100, Depth(3), 2);
+        assert_eq!(flights[1].tracked.state, State::UnexpectedAccept);
+        swap_lost_races(&mut flights).unwrap();
+        assert!(flights[0].is_probe() && !flights[1].is_probe());
+        assert_eq!(flights[0].tracked.verdict(103, Depth(3)), Verdict::Pass);
+        flights[1]
+            .tracked
+            .observe(&net::Seen::Mined(101, b"tx".to_vec()), 103, Depth(3), 3);
+        assert_eq!(flights[1].tracked.verdict(103, Depth(3)), Verdict::Pass);
+        // Settled: a second look changes nothing.
+        swap_lost_races(&mut flights).unwrap();
+        assert!(flights[0].is_probe() && !flights[1].is_probe());
+
+        // The node took both: the roles stay, and the second is a finding.
+        let (first, second) = pair();
+        let mut flights = [
+            InFlight::new(first).unwrap(),
+            InFlight::new(second).unwrap(),
+        ];
+        flights[0].tracked.submitted(Some(Ok(())), 100, 1);
+        flights[1].tracked.submitted(None, 100, 1);
+        flights[1].tracked.observe(&seen, 100, Depth(3), 2);
+        swap_lost_races(&mut flights).unwrap();
+        assert!(!flights[0].is_probe() && flights[1].is_probe());
+        assert!(flights[1].trace(100, Depth(3), None).is_finding());
     }
 
     #[test]

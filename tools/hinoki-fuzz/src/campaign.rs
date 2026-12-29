@@ -549,6 +549,7 @@ impl Round<'_> {
                 flight.settle_coins(&mut actor.book)?;
             }
         }
+        run::swap_lost_races(self.flights)?;
         // What was learned about each transaction must survive a restart.
         save_flights(&flights_path, self.flights, &[])?;
 
@@ -619,7 +620,7 @@ impl Round<'_> {
             // A second transaction held back since the first was built spends
             // what the first, now buried, has spent. It must be refused too.
             if !flight.is_probe() && trace.verdict == Verdict::Pass && !trace.is_finding() {
-                match flight.send_held_rival(&mut client, self.journal, tip).await {
+                match flight.send_held_rival(&mut client, self.journal).await {
                     Ok(Some(late)) => {
                         self.report.probe(run::LATE).sent += 1;
                         self.flights.push(late);
@@ -817,7 +818,7 @@ impl Round<'_> {
                             .await
                             .ok()
                             .map(|mut second| {
-                                second.probe = Some(run::RACE.to_owned());
+                                sent.pair_with(&mut second);
                                 second
                             });
                         } else {
@@ -1182,6 +1183,7 @@ mod tests {
             acknowledged: false,
             rejection: None,
             held_rival: None,
+            raced_with: None,
         };
         let flights = vec![InFlight::resume(sent).unwrap()];
         save_flights(&path, &flights, &[]).unwrap();
@@ -1217,6 +1219,7 @@ mod tests {
             acknowledged: false,
             rejection: None,
             held_rival: None,
+            raced_with: None,
         })
         .unwrap()
     }
