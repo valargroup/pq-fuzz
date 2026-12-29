@@ -9,6 +9,7 @@ pub mod faucet;
 pub mod flows;
 pub mod forge;
 pub mod journal;
+pub mod lanes;
 pub mod net;
 pub mod oracle;
 pub mod pir;

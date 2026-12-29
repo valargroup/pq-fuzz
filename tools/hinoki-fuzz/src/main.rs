@@ -21,6 +21,9 @@ use secrecy::SecretVec;
 use std::path::PathBuf;
 use std::time::Duration;
 
+/// The most bytes a block may hold.
+const BLOCK_BYTES: u64 = 2_000_000;
+
 #[derive(Parser)]
 #[command(
     name = "hinoki-fuzz",
@@ -73,6 +76,40 @@ struct Target {
     birthday: u32,
 }
 
+/// What the long run takes.
+#[derive(Args, Clone)]
+struct FuzzArgs {
+    /// How long to run: 45s, 90m, 24h, 7d or forever.
+    #[arg(long, default_value = "24h")]
+    pub duration: String,
+    /// Seconds between waves.
+    #[arg(long, default_value_t = 10)]
+    pub cooldown_secs: u64,
+    /// Blocks a transaction must be buried under to pass.
+    #[arg(long, default_value_t = 3)]
+    pub depth: u32,
+    /// Stop when the state directory grows past this many bytes.
+    #[arg(long, default_value_t = 5_000_000_000)]
+    pub max_state_bytes: u64,
+    /// Stop, instead of waiting for funds, when no wallet can send anything.
+    #[arg(long)]
+    pub stop_when_empty: bool,
+    /// Seed for the choices the run makes. Defaults to the clock; the status file records it.
+    #[arg(long)]
+    pub seed: Option<u64>,
+    /// Largest amount an unshield pays, in zatoshis.
+    #[arg(long, default_value_t = 1_000_000)]
+    pub max_pay: u64,
+    /// Out of 100 valid transactions, how many are preceded by a broken copy the node
+    /// must refuse, and how many are sent a second time once buried. 0 sends none.
+    #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u64).range(0..=100))]
+    pub probe_percent: u64,
+    /// Valid transactions one wallet may have waiting for a block at once. Each spends
+    /// notes or coins of its own, so a wallet needs that many to use the room.
+    #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u64).range(1..=200))]
+    pub burst: u64,
+}
+
 #[derive(Subcommand)]
 enum Command {
     /// Scan the selected wallets and print what each can still spend.
@@ -119,32 +156,17 @@ enum Command {
     },
     /// Keep every selected wallet sending valid transactions of all five kinds and
     /// follow each one, until the duration ends or the run is stopped.
-    Fuzz {
-        /// How long to run: 45s, 90m, 24h, 7d or forever.
-        #[arg(long, default_value = "24h")]
-        duration: String,
-        /// Seconds between waves.
-        #[arg(long, default_value_t = 10)]
-        cooldown_secs: u64,
-        /// Blocks a transaction must be buried under to pass.
-        #[arg(long, default_value_t = 3)]
-        depth: u32,
-        /// Stop when the state directory grows past this many bytes.
-        #[arg(long, default_value_t = 5_000_000_000)]
-        max_state_bytes: u64,
-        /// Stop, instead of waiting for funds, when no wallet can send anything.
-        #[arg(long)]
-        stop_when_empty: bool,
-        /// Seed for the choices the run makes. Defaults to the clock; the status file records it.
-        #[arg(long)]
-        seed: Option<u64>,
-        /// Largest amount an unshield pays, in zatoshis.
-        #[arg(long, default_value_t = 1_000_000)]
-        max_pay: u64,
-        /// Out of 100 valid transactions, how many are preceded by a broken copy the node
-        /// must refuse, and how many are sent a second time once buried. 0 sends none.
-        #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u64).range(0..=100))]
-        probe_percent: u64,
+    Fuzz(FuzzArgs),
+    /// The long run once per selected wallet, each in a process and a state directory
+    /// (`<state>/lanes/<wallet>`) of its own, so they build and send at the same time.
+    /// A lane that ends with an error starts again; stopping this stops them all.
+    Lanes(FuzzArgs),
+    /// Read the newest blocks and print how full each is: its transactions, their bytes
+    /// against the two-megabyte limit, and the time since the block before. Needs no wallet.
+    Fill {
+        /// How many of the newest blocks to read.
+        #[arg(long, default_value_t = 20)]
+        blocks: u32,
     },
     /// Take a transaction that is already mined and send it a second time, then once in each
     /// broken form. The node must refuse every one. Needs no wallet and no funds.
@@ -206,6 +228,9 @@ enum Command {
         /// How many wallets to make.
         #[arg(long, default_value_t = 2)]
         count: usize,
+        /// Number of the first one: 3 names them fuzz-3, fuzz-4 and so on.
+        #[arg(long, default_value_t = 1)]
+        first: usize,
     },
 }
 
@@ -268,16 +293,18 @@ async fn main() -> Result<()> {
     let Cli { target, command } = Cli::parse();
     // The long run and the status reader manage the devnet connection themselves.
     let command = match command {
-        Command::Fuzz {
-            duration,
-            cooldown_secs,
-            depth,
-            max_state_bytes,
-            stop_when_empty,
-            seed,
-            max_pay,
-            probe_percent,
-        } => {
+        Command::Fuzz(run) => {
+            let FuzzArgs {
+                duration,
+                cooldown_secs,
+                depth,
+                max_state_bytes,
+                stop_when_empty,
+                seed,
+                max_pay,
+                probe_percent,
+                burst,
+            } = run;
             let config = Config {
                 wallets: target
                     .wallets
@@ -298,9 +325,72 @@ async fn main() -> Result<()> {
                 seed: seed.unwrap_or_else(hinoki_fuzz::journal::now_ms),
                 max_pay,
                 probe_percent,
+                burst: burst as usize,
                 pir: target.pir,
             };
             return campaign::fuzz(&config).await;
+        }
+        Command::Lanes(run) => {
+            let wallets = target
+                .wallets
+                .clone()
+                .context("Give the wallets file with --wallets or NU9_TEST_WALLETS")?;
+            let ids: Vec<String> = seeds::load(&wallets, &target.wallet_ids)?
+                .into_iter()
+                .map(|seed| seed.id)
+                .collect();
+            anyhow::ensure!(!ids.is_empty(), "No wallet selected");
+            let seed = run.seed.unwrap_or_else(hinoki_fuzz::journal::now_ms);
+            let lane_args = |wallet: &str, index: usize, left: Option<Duration>| {
+                let mut args: Vec<String> = [
+                    ("--ztreamer", target.ztreamer.clone()),
+                    ("--status-url", target.status_url.clone()),
+                    ("--pir", target.pir.clone()),
+                    ("--birthday", target.birthday.to_string()),
+                    ("--wallet-id", wallet.to_owned()),
+                ]
+                .into_iter()
+                .flat_map(|(name, value)| [name.to_owned(), value])
+                .collect();
+                args.push("--wallets".into());
+                args.push(wallets.display().to_string());
+                args.push("--state".into());
+                args.push(
+                    hinoki_fuzz::lanes::state_of(&target.state, wallet)
+                        .display()
+                        .to_string(),
+                );
+                args.push("fuzz".into());
+                for (name, value) in [
+                    // A lane started again gets only the time that is left.
+                    (
+                        "--duration",
+                        left.map_or("forever".into(), |left| format!("{}s", left.as_secs())),
+                    ),
+                    ("--cooldown-secs", run.cooldown_secs.to_string()),
+                    ("--depth", run.depth.to_string()),
+                    ("--max-state-bytes", run.max_state_bytes.to_string()),
+                    // Each lane makes its own choices.
+                    ("--seed", seed.wrapping_add(index as u64).to_string()),
+                    ("--max-pay", run.max_pay.to_string()),
+                    ("--probe-percent", run.probe_percent.to_string()),
+                    ("--burst", run.burst.to_string()),
+                ] {
+                    args.push(name.into());
+                    args.push(value);
+                }
+                if run.stop_when_empty {
+                    args.push("--stop-when-empty".into());
+                }
+                args
+            };
+            return hinoki_fuzz::lanes::run(
+                &target.state,
+                &ids,
+                campaign::parse_duration(&run.duration)?,
+                lane_args,
+            )
+            .await;
         }
         Command::Status => {
             let path = target.state.join(campaign::STATUS_FILE);
@@ -309,8 +399,8 @@ async fn main() -> Result<()> {
             print!("{text}");
             return Ok(());
         }
-        Command::Keygen { out, count } => {
-            let ids = seeds::generate(&out, count)?;
+        Command::Keygen { out, count, first } => {
+            let ids = seeds::generate(&out, count, first)?;
             println!(
                 "{}",
                 serde_json::json!({"file": out, "wallets": ids, "app": seeds::FUZZ_APP})
@@ -330,7 +420,7 @@ async fn main() -> Result<()> {
         eprintln!("pin drift: {drift}");
     }
     match command {
-        Command::Fuzz { .. } | Command::Status | Command::Keygen { .. } => {
+        Command::Fuzz(_) | Command::Lanes(_) | Command::Status | Command::Keygen { .. } => {
             unreachable!("handled above")
         }
         Command::Inventory { throwaway } => {
@@ -443,6 +533,59 @@ async fn main() -> Result<()> {
                 "waited_ms": started.elapsed().as_millis() as u64,
                 "coins": coins,
                 "coins_total": book.total(),
+            });
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        Command::Fill { blocks } => {
+            let mut client = session.client();
+            let tip = u32::try_from(net::tip(&mut client).await?.1.height)?;
+            let first = tip.saturating_sub(blocks);
+            let read = net::blocks(&mut client, first, tip).await?;
+            let mut rows = vec![];
+            let (mut bytes_all, mut count_all) = (0u64, 0u64);
+            for pair in read.windows(2) {
+                let (before, block) = (&pair[0], &pair[1]);
+                // The wallet server gives a block's transactions without their
+                // sizes, so each is fetched. Eight at a time keeps this short.
+                let mut bytes = 0u64;
+                for chunk in block.vtx.chunks(8) {
+                    let mut lookups = tokio::task::JoinSet::new();
+                    for tx in chunk {
+                        let id = <[u8; 32]>::try_from(tx.txid.as_slice())
+                            .ok()
+                            .context("A transaction ID that is not 32 bytes")?;
+                        let mut client = session.client();
+                        lookups.spawn(async move { net::lookup(&mut client, id).await });
+                    }
+                    while let Some(found) = lookups.join_next().await {
+                        if let net::Seen::Mined(_, raw) = found?? {
+                            bytes += raw.len() as u64;
+                        }
+                    }
+                }
+                bytes_all += bytes;
+                count_all += block.vtx.len() as u64;
+                rows.push(serde_json::json!({
+                    "height": block.height,
+                    "seconds_after_previous": i64::from(block.time) - i64::from(before.time),
+                    "transactions": block.vtx.len(),
+                    "bytes": bytes,
+                    "percent_full": bytes * 100 / BLOCK_BYTES,
+                }));
+            }
+            let seconds = match (read.first(), read.last()) {
+                (Some(first), Some(last)) => u64::from(last.time.saturating_sub(first.time)),
+                _ => 0,
+            };
+            let counted = rows.len().max(1) as u64;
+            let report = serde_json::json!({
+                "generation": session.generation,
+                "blocks": rows.len(),
+                "mean_percent_full": bytes_all * 100 / (BLOCK_BYTES * counted),
+                "mean_seconds_per_block": seconds as f64 / counted as f64,
+                "transactions_per_second": count_all as f64 / seconds.max(1) as f64,
+                "megabytes_per_hour": bytes_all as f64 * 3600.0 / seconds.max(1) as f64 / 1e6,
+                "newest_first": rows.into_iter().rev().collect::<Vec<_>>(),
             });
             println!("{}", serde_json::to_string_pretty(&report)?);
         }

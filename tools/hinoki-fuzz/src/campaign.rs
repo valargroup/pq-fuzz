@@ -11,7 +11,7 @@
 //! this build does not match, and wallets with nothing left to spend.
 use crate::{
     coins::CoinBook,
-    flows::Flow,
+    flows::{Coin, Flow},
     forge::{self, Forged, Wrong},
     journal::{self, Journal},
     net::{self, Status as Feed},
@@ -27,7 +27,7 @@ use crate::{
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
     sync::{
         Arc,
@@ -64,6 +64,8 @@ pub struct Config {
     pub seed: u64,
     /// Largest amount an unshield pays.
     pub max_pay: u64,
+    /// Valid transactions one wallet may have waiting for a block at once.
+    pub burst: usize,
     /// Out of 100 valid transactions, how many are preceded by a broken copy
     /// of themselves, and how many are sent a second time once buried. Both
     /// must be refused. The same share is preceded by a payment that is proven
@@ -260,7 +262,7 @@ impl Report {
 }
 
 /// Replace `path` whole, so a reader never sees half a file.
-fn write_whole(path: &Path, bytes: &[u8]) -> Result<()> {
+pub fn write_whole(path: &Path, bytes: &[u8]) -> Result<()> {
     let mut staged = path.as_os_str().to_owned();
     staged.push(".tmp");
     std::fs::write(&staged, bytes)
@@ -375,6 +377,22 @@ fn save_flights(path: &Path, flights: &[InFlight], staged: &[&Sent]) -> Result<(
 
 /// Record a deliberately wrong transaction that could not be made or sent.
 /// Nothing was tested, so this says nothing about the node.
+/// The coins of `wallet` that no transaction still on its way spends. The
+/// coin book learns of a spend only once it is mined.
+fn free_coins(coins: &[Coin], flights: &[InFlight], wallet: &str) -> Vec<Coin> {
+    let busy: BTreeSet<(&str, u32)> = flights
+        .iter()
+        .filter(|flight| flight.sent.wallet == wallet && !flight.is_probe() && !flight.is_mined())
+        .flat_map(|flight| &flight.sent.coins_spent)
+        .map(|coin| (coin.txid.as_str(), coin.index))
+        .collect();
+    coins
+        .iter()
+        .filter(|coin| !busy.contains(&(coin.txid.as_str(), coin.index)))
+        .cloned()
+        .collect()
+}
+
 fn probe_failed(
     journal: &Journal,
     report: &mut Report,
@@ -462,7 +480,7 @@ fn state_bytes(dir: &Path) -> u64 {
 
 /// A flag set by Ctrl-C or SIGTERM. The loop checks it between steps, so the
 /// step in progress finishes and state is saved.
-fn stop_flag() -> Arc<AtomicBool> {
+pub fn stop_flag() -> Arc<AtomicBool> {
     let flag = Arc::new(AtomicBool::new(false));
     let set = flag.clone();
     tokio::spawn(async move {
@@ -511,6 +529,7 @@ struct Round<'a> {
     rng: &'a mut Rng,
     report: &'a mut Report,
     time_left: Duration,
+    stop: &'a AtomicBool,
 }
 
 impl Round<'_> {
@@ -644,240 +663,256 @@ impl Round<'_> {
 
         let mut idle = true;
         for actor in self.actors.iter_mut() {
-            let waiting = self.flights.iter().any(|flight| {
-                flight.sent.wallet == actor.wallet.id && !flight.is_probe() && !flight.is_mined()
-            });
-            if waiting {
+            let waiting = self
+                .flights
+                .iter()
+                .filter(|flight| {
+                    flight.sent.wallet == actor.wallet.id
+                        && !flight.is_probe()
+                        && !flight.is_mined()
+                })
+                .count();
+            if waiting >= self.config.burst {
                 idle = false;
                 continue;
             }
             actor.wallet.sync(&mut client).await?;
-            let inventory = actor.wallet.inventory()?;
-            let plan = planner::choose(
-                &inventory,
-                actor.book.coins(),
-                |flow| actor.allows(&inventory, flow, self.time_left),
-                self.config.max_pay,
-                self.rng,
-            );
-            // Notes held back by the ration, or by a back-off, are still funds.
-            if !planner::possible(&inventory, actor.book.coins()).is_empty() {
-                idle = false;
-            }
-            actor.inventory = Some(inventory);
-            let Some(plan) = plan else {
-                continue;
-            };
-            // Now and then, before a valid transaction, the private service is
-            // compared with the wallet server. Neither this nor the next step
-            // may stop the valid transaction.
-            if self.rng.draw() % 100 < self.config.probe_percent {
-                let channel = self.session.channel.clone();
-                let check = pir::cross_check(&mut actor.wallet, channel, &self.config.pir)
-                    .await
-                    .unwrap_or_else(|error| Check::Unavailable {
-                        why: format!("{error:#}"),
-                    });
-                if self.report.pir.record(&check) {
-                    self.journal.note(
-                        "pir_contradiction",
-                        &actor.wallet.id,
-                        "ironwood",
-                        &serde_json::to_string(&check)?,
-                    )?;
-                    self.report.findings += 1;
+            // One wallet sends as many as it has room for, each from notes and
+            // coins that no transaction still on its way spends.
+            for _ in waiting..self.config.burst {
+                if self.stop.load(Ordering::SeqCst) {
+                    break;
                 }
-            }
-            // And now and then a payment goes first that is proven and signed
-            // but breaks one rule. It spends nothing the wallet has locked.
-            if self.rng.draw() % 100 < self.config.probe_percent {
-                let wrong = Wrong::ALL[(self.rng.draw() % Wrong::ALL.len() as u64) as usize];
-                let channel = self.session.channel.clone();
-                let sent = match forge::forge(&mut actor.wallet, channel, wrong).await {
-                    Ok(Forged::Built(bytes)) => InFlight::submit_probe(
-                        &mut client,
-                        self.journal,
-                        &actor.wallet.id,
-                        forge::FLOW,
-                        "",
-                        wrong.name(),
-                        &bytes,
-                    )
-                    .await
-                    .map(Some),
-                    // The wallet has no notes for this one.
-                    Ok(Forged::NotBuildable(_)) => Ok(None),
-                    Err(error) => Err(error),
+                let inventory = actor.wallet.inventory()?;
+                let coins = free_coins(actor.book.coins(), self.flights, &actor.wallet.id);
+                let plan = planner::choose(
+                    &inventory,
+                    &coins,
+                    |flow| actor.allows(&inventory, flow, self.time_left),
+                    self.config.max_pay,
+                    self.rng,
+                );
+                // Notes held back by the ration, or by a back-off, are still funds.
+                if !planner::possible(&inventory, &coins).is_empty() {
+                    idle = false;
+                }
+                actor.inventory = Some(inventory);
+                let Some(plan) = plan else {
+                    break;
                 };
-                match sent {
-                    Ok(Some(flight)) => {
-                        self.report.probe(wrong.name()).sent += 1;
-                        self.flights.push(flight);
-                        save_flights(&flights_path, self.flights, &[])?;
+                // Now and then, before a valid transaction, the private service is
+                // compared with the wallet server. Neither this nor the next step
+                // may stop the valid transaction.
+                if self.rng.draw() % 100 < self.config.probe_percent {
+                    let channel = self.session.channel.clone();
+                    let check = pir::cross_check(&mut actor.wallet, channel, &self.config.pir)
+                        .await
+                        .unwrap_or_else(|error| Check::Unavailable {
+                            why: format!("{error:#}"),
+                        });
+                    if self.report.pir.record(&check) {
+                        self.journal.note(
+                            "pir_contradiction",
+                            &actor.wallet.id,
+                            "ironwood",
+                            &serde_json::to_string(&check)?,
+                        )?;
+                        self.report.findings += 1;
                     }
-                    Ok(None) => {}
-                    Err(error) => probe_failed(
-                        self.journal,
-                        self.report,
-                        &actor.wallet.id,
-                        wrong.name(),
-                        &error,
-                    )?,
                 }
-            }
-            // Now and then the wallet is copied first, so the copy can build a
-            // second valid transaction that spends the same thing.
-            let twin = (self.rng.draw() % 100 < self.config.probe_percent).then(|| {
-                let path = self
-                    .session
-                    .dir
-                    .join(format!("wallet-{}.twin.sqlite", actor.wallet.id));
-                actor.wallet.twin(&path)
-            });
-            let built = run::build(self.session, &mut actor.wallet, &mut actor.book, &plan).await;
-            let rival = match (&built, twin) {
-                (Ok(first), Some(Ok(mut twin))) => {
-                    run::rival(self.session, &mut twin.0, &mut actor.book, &plan, first).await
-                }
-                (Ok(_), Some(Err(error))) => Err(error),
-                _ => Ok(None),
-            };
-            let rival = match rival {
-                Ok(rival) => rival,
-                Err(error) => {
-                    probe_failed(
-                        self.journal,
-                        self.report,
-                        &actor.wallet.id,
-                        run::RACE,
-                        &error,
-                    )?;
-                    None
-                }
-            };
-            // Now and then a broken copy goes first. It must be refused, and
-            // must not stop the valid transaction that follows it.
-            if let Ok(built) = &built
-                && self.rng.draw() % 100 < self.config.probe_percent
-            {
-                let probe = Probe::ALL[(self.rng.draw() % Probe::ALL.len() as u64) as usize];
-                // A broken copy that cannot be made or sent must not cost the
-                // valid transaction, which is already built.
-                let sent = match probe.apply(&built.bytes, self.rng) {
-                    Ok(Some(broken)) => InFlight::submit_probe(
-                        &mut client,
-                        self.journal,
-                        &actor.wallet.id,
-                        built.flow,
-                        &built.txid.to_string(),
-                        probe.name(),
-                        &broken,
-                    )
-                    .await
-                    .map(Some),
-                    Ok(None) => Ok(None),
-                    Err(error) => Err(error),
-                };
-                match sent {
-                    Ok(Some(flight)) => {
-                        self.report.probe(probe.name()).sent += 1;
-                        self.flights.push(flight);
-                        save_flights(&flights_path, self.flights, &[])?;
-                    }
-                    Ok(None) => {}
-                    Err(error) => probe_failed(
-                        self.journal,
-                        self.report,
-                        &actor.wallet.id,
-                        probe.name(),
-                        &error,
-                    )?,
-                }
-            }
-            let was_built = built.is_ok();
-            let staged = match built {
-                Ok(built) => {
-                    InFlight::stage(&mut client, self.journal, &actor.wallet.id, &built).await
-                }
-                Err(error) => Err(error),
-            };
-            match staged {
-                Ok(mut sent) => {
-                    // The second transaction either goes out at the same moment
-                    // as the first, or is held until the first is buried.
-                    let mut racer = None;
-                    if let Some(rival) = rival {
-                        if self.rng.draw().is_multiple_of(2) {
-                            // One that has already expired is left out.
-                            racer = InFlight::stage(
-                                &mut client,
-                                self.journal,
-                                &actor.wallet.id,
-                                &rival,
-                            )
-                            .await
-                            .ok()
-                            .map(|mut second| {
-                                sent.pair_with(&mut second);
-                                second
-                            });
-                        } else {
-                            sent.held_rival = Some(hex::encode(&rival.bytes));
-                        }
-                    }
-                    // Saved before it is sent, so a crash in between cannot
-                    // lose it: the next run finds the record and sends it.
-                    let staged: Vec<&Sent> = std::iter::once(&sent).chain(&racer).collect();
-                    save_flights(&flights_path, self.flights, &staged)?;
-                    // Counted against the ration first: a crash may cost a
-                    // send, never grant one from a pool that cannot be refilled.
-                    if plan.flow.spends_closed_pool() {
-                        actor.sent_closed(plan.flow)?;
-                    }
-                    match racer {
-                        Some(second) => {
-                            let mut other = self.session.client();
-                            let (first, second) = InFlight::race(
-                                (&mut client, &mut other),
-                                self.journal,
-                                sent,
-                                second,
-                            )
-                            .await?;
-                            self.report.probe(run::RACE).sent += 1;
-                            // The one followed as valid goes first: after a
-                            // restart it is also the first to be sent again.
-                            let (valid, loser) = if first.is_probe() {
-                                (second, first)
-                            } else {
-                                (first, second)
-                            };
-                            self.flights.extend([valid, loser]);
-                        }
-                        None => {
-                            let flight = InFlight::send(&mut client, self.journal, sent).await?;
-                            self.flights.push(flight);
-                        }
-                    }
-                    save_flights(&flights_path, self.flights, &[])?;
-                    self.report.flow(plan.flow).sent += 1;
-                }
-                // Not built, or built too late to be sent.
-                Err(error) => {
-                    let text = format!("{error:#}");
-                    let kind = if was_built {
-                        "send_failed"
-                    } else {
-                        "build_failed"
+                // And now and then a payment goes first that is proven and signed
+                // but breaks one rule. It spends nothing the wallet has locked.
+                if self.rng.draw() % 100 < self.config.probe_percent {
+                    let wrong = Wrong::ALL[(self.rng.draw() % Wrong::ALL.len() as u64) as usize];
+                    let channel = self.session.channel.clone();
+                    let sent = match forge::forge(&mut actor.wallet, channel, wrong).await {
+                        Ok(Forged::Built(bytes)) => InFlight::submit_probe(
+                            &mut client,
+                            self.journal,
+                            &actor.wallet.id,
+                            forge::FLOW,
+                            "",
+                            wrong.name(),
+                            &bytes,
+                        )
+                        .await
+                        .map(Some),
+                        // The wallet has no notes for this one.
+                        Ok(Forged::NotBuildable(_)) => Ok(None),
+                        Err(error) => Err(error),
                     };
-                    self.journal
-                        .note(kind, &actor.wallet.id, plan.flow.name(), &text)?;
-                    self.report.flow(plan.flow).build_failed += 1;
-                    self.report.findings += 1;
-                    self.report.last_error = Some(text);
-                    actor
-                        .blocked
-                        .insert(plan.flow, Instant::now() + BUILD_BACKOFF);
+                    match sent {
+                        Ok(Some(flight)) => {
+                            self.report.probe(wrong.name()).sent += 1;
+                            self.flights.push(flight);
+                            save_flights(&flights_path, self.flights, &[])?;
+                        }
+                        Ok(None) => {}
+                        Err(error) => probe_failed(
+                            self.journal,
+                            self.report,
+                            &actor.wallet.id,
+                            wrong.name(),
+                            &error,
+                        )?,
+                    }
+                }
+                // Now and then the wallet is copied first, so the copy can build a
+                // second valid transaction that spends the same thing.
+                let twin = (self.rng.draw() % 100 < self.config.probe_percent).then(|| {
+                    let path = self
+                        .session
+                        .dir
+                        .join(format!("wallet-{}.twin.sqlite", actor.wallet.id));
+                    actor.wallet.twin(&path)
+                });
+                let built =
+                    run::build(self.session, &mut actor.wallet, &mut actor.book, &plan).await;
+                let rival = match (&built, twin) {
+                    (Ok(first), Some(Ok(mut twin))) => {
+                        run::rival(self.session, &mut twin.0, &mut actor.book, &plan, first).await
+                    }
+                    (Ok(_), Some(Err(error))) => Err(error),
+                    _ => Ok(None),
+                };
+                let rival = match rival {
+                    Ok(rival) => rival,
+                    Err(error) => {
+                        probe_failed(
+                            self.journal,
+                            self.report,
+                            &actor.wallet.id,
+                            run::RACE,
+                            &error,
+                        )?;
+                        None
+                    }
+                };
+                // Now and then a broken copy goes first. It must be refused, and
+                // must not stop the valid transaction that follows it.
+                if let Ok(built) = &built
+                    && self.rng.draw() % 100 < self.config.probe_percent
+                {
+                    let probe = Probe::ALL[(self.rng.draw() % Probe::ALL.len() as u64) as usize];
+                    // A broken copy that cannot be made or sent must not cost the
+                    // valid transaction, which is already built.
+                    let sent = match probe.apply(&built.bytes, self.rng) {
+                        Ok(Some(broken)) => InFlight::submit_probe(
+                            &mut client,
+                            self.journal,
+                            &actor.wallet.id,
+                            built.flow,
+                            &built.txid.to_string(),
+                            probe.name(),
+                            &broken,
+                        )
+                        .await
+                        .map(Some),
+                        Ok(None) => Ok(None),
+                        Err(error) => Err(error),
+                    };
+                    match sent {
+                        Ok(Some(flight)) => {
+                            self.report.probe(probe.name()).sent += 1;
+                            self.flights.push(flight);
+                            save_flights(&flights_path, self.flights, &[])?;
+                        }
+                        Ok(None) => {}
+                        Err(error) => probe_failed(
+                            self.journal,
+                            self.report,
+                            &actor.wallet.id,
+                            probe.name(),
+                            &error,
+                        )?,
+                    }
+                }
+                let was_built = built.is_ok();
+                let staged = match built {
+                    Ok(built) => {
+                        InFlight::stage(&mut client, self.journal, &actor.wallet.id, &built).await
+                    }
+                    Err(error) => Err(error),
+                };
+                match staged {
+                    Ok(mut sent) => {
+                        // The second transaction either goes out at the same moment
+                        // as the first, or is held until the first is buried.
+                        let mut racer = None;
+                        if let Some(rival) = rival {
+                            if self.rng.draw().is_multiple_of(2) {
+                                // One that has already expired is left out.
+                                racer = InFlight::stage(
+                                    &mut client,
+                                    self.journal,
+                                    &actor.wallet.id,
+                                    &rival,
+                                )
+                                .await
+                                .ok()
+                                .map(|mut second| {
+                                    sent.pair_with(&mut second);
+                                    second
+                                });
+                            } else {
+                                sent.held_rival = Some(hex::encode(&rival.bytes));
+                            }
+                        }
+                        // Saved before it is sent, so a crash in between cannot
+                        // lose it: the next run finds the record and sends it.
+                        let staged: Vec<&Sent> = std::iter::once(&sent).chain(&racer).collect();
+                        save_flights(&flights_path, self.flights, &staged)?;
+                        // Counted against the ration first: a crash may cost a
+                        // send, never grant one from a pool that cannot be refilled.
+                        if plan.flow.spends_closed_pool() {
+                            actor.sent_closed(plan.flow)?;
+                        }
+                        match racer {
+                            Some(second) => {
+                                let mut other = self.session.client();
+                                let (first, second) = InFlight::race(
+                                    (&mut client, &mut other),
+                                    self.journal,
+                                    sent,
+                                    second,
+                                )
+                                .await?;
+                                self.report.probe(run::RACE).sent += 1;
+                                // The one followed as valid goes first: after a
+                                // restart it is also the first to be sent again.
+                                let (valid, loser) = if first.is_probe() {
+                                    (second, first)
+                                } else {
+                                    (first, second)
+                                };
+                                self.flights.extend([valid, loser]);
+                            }
+                            None => {
+                                let flight =
+                                    InFlight::send(&mut client, self.journal, sent).await?;
+                                self.flights.push(flight);
+                            }
+                        }
+                        save_flights(&flights_path, self.flights, &[])?;
+                        self.report.flow(plan.flow).sent += 1;
+                    }
+                    // Not built, or built too late to be sent.
+                    Err(error) => {
+                        let text = format!("{error:#}");
+                        let kind = if was_built {
+                            "send_failed"
+                        } else {
+                            "build_failed"
+                        };
+                        self.journal
+                            .note(kind, &actor.wallet.id, plan.flow.name(), &text)?;
+                        self.report.flow(plan.flow).build_failed += 1;
+                        self.report.findings += 1;
+                        self.report.last_error = Some(text);
+                        actor
+                            .blocked
+                            .insert(plan.flow, Instant::now() + BUILD_BACKOFF);
+                    }
                 }
             }
         }
@@ -1000,6 +1035,7 @@ pub async fn fuzz(config: &Config) -> Result<()> {
                 rng: &mut rng,
                 report: &mut report,
                 time_left,
+                stop: &stop,
             }
             .run()
             .await;
@@ -1222,6 +1258,35 @@ mod tests {
             raced_with: None,
         })
         .unwrap()
+    }
+
+    #[test]
+    fn a_coin_that_a_transaction_on_its_way_spends_is_not_offered_again() {
+        let coin = |index| Coin {
+            txid: "11".repeat(32),
+            index,
+            zatoshis: 500_000,
+            key_index: index,
+        };
+        let spending = |wallet: &str, probe: Option<&str>| {
+            let mut sent = flight(1).sent;
+            sent.wallet = wallet.into();
+            sent.probe = probe.map(str::to_owned);
+            sent.coins_spent = vec![coin(0)];
+            InFlight::resume(sent).unwrap()
+        };
+        let all = [coin(0), coin(1)];
+        let free = |flights: &[InFlight]| -> Vec<u32> {
+            free_coins(&all, flights, "w")
+                .iter()
+                .map(|coin| coin.index)
+                .collect()
+        };
+        assert_eq!(free(&[]), [0, 1]);
+        assert_eq!(free(&[spending("w", None)]), [1]);
+        // Another wallet's transaction, and one the node must refuse, hold nothing.
+        assert_eq!(free(&[spending("other", None)]), [0, 1]);
+        assert_eq!(free(&[spending("w", Some(run::RACE))]), [0, 1]);
     }
 
     fn traces(dir: &Path) -> Vec<serde_json::Value> {

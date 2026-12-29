@@ -96,7 +96,26 @@ cargo run --release -- --wallets /path/to/fuzz-wallets.json faucet --taz 10
 - **Bursts of blocks.** When blocks arrive faster than the wallet server prepares its recovery data for them, a build waits up to 40 seconds for that data before it gives up and is recorded as failed.
 - **Disk.** The run ends (`state_full`) when the state directory passes `--max-state-bytes` (5 GB by default).
 - **Broken transactions.** For 20 in 100 valid transactions (`--probe-percent`), a broken copy is sent first, and a buried one is sent a second time. The same share gets a payment that is signed but wrong, a second transaction spending the same thing, and a check of the private recovery-path service. See below.
+- **More than one at a time.** With `--burst N` a wallet keeps up to N valid transactions waiting for a block, each spending notes or coins of its own, in place of one. A wallet that starts with a single coin needs a few rounds of shielding and unshielding before it has that many to spend; a larger `--max-pay` spreads its funds faster.
 - **Repeatable choices.** `--seed` fixes the choices the run makes; the status file records the seed used.
+
+### Filling blocks
+
+One wallet builds and sends one transaction after another, so one process puts only a few into each block. `lanes` runs the long run once per selected wallet, each in a process and a state directory (`<state>/lanes/<wallet>`) of its own, with the same options as `fuzz`. It starts a lane again when it ends with an error, prints the lanes' counts added up every 30 seconds (also in `<state>/lanes-status.json`), and on Ctrl-C or SIGTERM stops every lane the way `fuzz` stops. `fill` shows what came of it: for each of the newest blocks, its transactions, their bytes against the two-megabyte limit, and the seconds since the block before.
+
+```sh
+# Six more wallets, named fuzz-2 to fuzz-7, in a new file; then 10 TAZ for one of them.
+cargo run --release -- keygen --out more-wallets.json --count 6 --first 2
+cargo run --release -- --wallets more-wallets.json --wallet-id fuzz-2 --state ./state/lanes/fuzz-2 faucet --taz 10
+
+# One process per wallet, each keeping up to 8 transactions waiting for a block.
+cargo run --release -- --wallets more-wallets.json lanes --duration 24h --burst 8 --cooldown-secs 1
+
+# How full the newest 20 blocks are.
+cargo run --release -- fill --blocks 20
+```
+
+Every lane spends fees (64,000 to 80,000 zatoshis a payment), and full blocks grow the chain by two megabytes each: `fill` prints the megabytes per hour.
 
 Endpoints default to the shared devnet and can be changed with `--ztreamer`, `--status-url` and `--state` (or `HINOKI_ZTREAMER`, `HINOKI_STATUS_URL`, `HINOKI_STATE`).
 

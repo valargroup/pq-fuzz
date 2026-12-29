@@ -88,10 +88,12 @@ pub fn load(path: &Path, ids: &[String]) -> Result<Vec<Seed>> {
 /// this tool, and return their IDs. The file is readable by its owner only,
 /// and an existing file is never replaced: it may hold the only copy of
 /// phrases that control funds.
-pub fn generate(path: &Path, count: usize) -> Result<Vec<String>> {
+pub fn generate(path: &Path, count: usize, first: usize) -> Result<Vec<String>> {
     use std::io::Write;
     ensure!(count > 0, "Ask for at least one wallet");
-    let ids: Vec<String> = (1..=count).map(|n| format!("fuzz-{n}")).collect();
+    let ids: Vec<String> = (first..first + count)
+        .map(|n| format!("fuzz-{n}"))
+        .collect();
     let entries: Vec<serde_json::Value> = ids
         .iter()
         .map(|id| {
@@ -162,7 +164,7 @@ mod tests {
         use secrecy::ExposeSecret;
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("wallets.json");
-        assert_eq!(generate(&path, 2).unwrap(), ["fuzz-1", "fuzz-2"]);
+        assert_eq!(generate(&path, 2, 1).unwrap(), ["fuzz-1", "fuzz-2"]);
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -173,9 +175,14 @@ mod tests {
         assert_eq!(seeds.len(), 2);
         assert_ne!(seeds[0].seed.expose_secret(), seeds[1].seed.expose_secret());
         // A second call must not replace phrases that may control funds.
-        assert!(generate(&path, 1).is_err());
+        assert!(generate(&path, 1, 1).is_err());
         assert_eq!(load(&path, &[]).unwrap().len(), 2);
-        assert!(generate(&dir.path().join("none.json"), 0).is_err());
+        assert!(generate(&dir.path().join("none.json"), 0, 1).is_err());
+        // More wallets later carry on from a number, so no name is used twice.
+        assert_eq!(
+            generate(&dir.path().join("more.json"), 2, 3).unwrap(),
+            ["fuzz-3", "fuzz-4"]
+        );
     }
 
     #[test]
