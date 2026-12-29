@@ -326,6 +326,8 @@ pub async fn fetch_closed_pool(flow: Flow, wallet: &mut Wallet, channel: Channel
     let pool = match flow {
         Flow::SaplingToPqTransparent => Pool::Sapling,
         Flow::OrchardToPqIronwood => Pool::Orchard,
+        // A key switch for old Ironwood notes takes Orchard notes along.
+        Flow::IronwoodToPqIronwood if wallet.inventory()?.orchard.count > 0 => Pool::Orchard,
         _ => return Ok(()),
     };
     let params = wallet.params;
@@ -358,8 +360,11 @@ pub async fn leave_closed_pool(
                 Some(key),
             )
         }
-        Flow::OrchardToPqIronwood => (Pool::Orchard, Request::OrchardKeySwitch, None),
-        Flow::IronwoodToPqIronwood => (Pool::Ironwood, Request::IronwoodKeySwitch, None),
+        // One request moves the notes at both old addresses, Ironwood's
+        // first, as many as fit. Which of the two the transaction spends is
+        // the wallet's choice, read from the proposal below.
+        Flow::OrchardToPqIronwood => (Pool::Orchard, Request::KeySwitch, None),
+        Flow::IronwoodToPqIronwood => (Pool::Ironwood, Request::KeySwitch, None),
         _ => bail!("{} does not leave a closed pool", flow.name()),
     };
     let params = wallet.params;
@@ -379,15 +384,21 @@ pub async fn leave_closed_pool(
             .context("The Ironwood pool is empty")?,
         )
     };
-    let frozen = if pool == Pool::Ironwood {
-        None
-    } else {
-        refreshed!(
+    // The closed pool whose notes the proposal spends, if any: Sapling for a
+    // withdrawal, Orchard for a key switch that takes Orchard notes.
+    let closed = match proposal.terms().released() {
+        Some((closed, _)) => Some(closed),
+        None if pool == Pool::Sapling => Some(Pool::Sapling),
+        None => None,
+    };
+    let frozen = match closed {
+        None => None,
+        Some(closed) => refreshed!(
             service
-                .update_compact_frozen(&params, &mut wallet.db, pool, params.last_open_height())
+                .update_compact_frozen(&params, &mut wallet.db, closed, params.last_open_height())
                 .await
         )
-        .map_err(|e| anyhow!("Cannot refresh the closed pool's recovery tree: {e:?}"))?
+        .map_err(|e| anyhow!("Cannot refresh the closed pool's recovery tree: {e:?}"))?,
     };
     let keys = wallet.keys()?;
     let txid = pq_shielded::create(
