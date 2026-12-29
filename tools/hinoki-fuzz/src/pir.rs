@@ -55,10 +55,10 @@ impl Http {
         limit: usize,
     ) -> Result<Vec<u8>, PirError> {
         let reply = reply.map_err(|error| PirError::Transport(error.to_string()))?;
-        // The table was replaced since the head was read: an outage for
-        // this check, not a statement about the service's data.
+        // The table is gone. That is expected once the service has moved to
+        // another block, which the caller checks.
         if reply.status() == reqwest::StatusCode::GONE {
-            return Err(PirError::Transport("HTTP 410: the table changed".into()));
+            return Err(PirError::Revision);
         }
         if !reply.status().is_success() {
             return Err(PirError::Transport(format!("HTTP {}", reply.status())));

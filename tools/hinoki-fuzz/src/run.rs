@@ -165,9 +165,10 @@ impl Sent {
 }
 
 /// Where the node turns out to have taken the transaction that was followed
-/// as the loser of a race, and never the one followed as valid, the two change
-/// roles. This happens when the node's answer to a submission was lost, so the
-/// roles had to be guessed. With both taken nothing changes: that is a finding.
+/// as the loser of a race, and does not hold the one followed as valid, the two
+/// change roles. This happens when the node's answer to a submission was lost,
+/// so the roles had to be guessed, or when the node dropped the first and then
+/// took the second. With both held nothing changes: that is a finding.
 pub fn swap_lost_races(flights: &mut [InFlight]) -> Result<()> {
     for loser in 0..flights.len() {
         let flight = &flights[loser];
@@ -181,7 +182,7 @@ pub fn swap_lost_races(flights: &mut [InFlight]) -> Result<()> {
         }) else {
             continue;
         };
-        if flights[valid].taken() {
+        if flights[valid].held() {
             continue;
         }
         let mut winner = flights[loser].sent.clone();
@@ -192,6 +193,8 @@ pub fn swap_lost_races(flights: &mut [InFlight]) -> Result<()> {
         flights[valid].remember();
         let mut refused = flights[valid].sent.clone();
         refused.probe = Some(RACE.to_owned());
+        // Dropped without a refusal: it is offered again and must be refused.
+        refused.acknowledged = false;
         flights[loser] = InFlight::resume(winner)?;
         flights[valid] = InFlight::resume(refused)?;
     }
@@ -392,18 +395,15 @@ impl InFlight {
         Self::send(client, journal, sent).await
     }
 
-    /// Whether the node is known to have taken this transaction: it said
-    /// yes, or the transaction was seen in the mempool or a block.
-    fn taken(&self) -> bool {
-        let held = |state: State| {
-            matches!(
-                state,
-                State::MempoolAccepted | State::Committed | State::DeeplyConfirmed
-            )
-        };
-        held(self.tracked.state)
-            || self.tracked.events.iter().any(|event| held(event.to))
-            || (self.tracked.acknowledged() && self.tracked.rejection.is_none())
+    /// Whether the node holds this transaction as far as is known: it is in
+    /// the mempool or a block, or the node said yes and it has not been
+    /// looked for since. One that was dropped or refused is not held.
+    fn held(&self) -> bool {
+        match self.tracked.state {
+            State::MempoolAccepted | State::Committed | State::DeeplyConfirmed => true,
+            State::Submitted => self.tracked.acknowledged() && self.tracked.rejection.is_none(),
+            _ => false,
+        }
     }
 
     /// Send the held second transaction, now that this one is buried. `None`
@@ -912,6 +912,29 @@ mod tests {
         // Settled: a second look changes nothing.
         swap_lost_races(&mut flights).unwrap();
         assert!(flights[0].is_probe() && !flights[1].is_probe());
+
+        // The node took the first, dropped it, and then took the second.
+        let (first, second) = pair();
+        let mut flights = [
+            InFlight::new(first).unwrap(),
+            InFlight::new(second).unwrap(),
+        ];
+        flights[0].tracked.submitted(Some(Ok(())), 100, 1);
+        flights[0].tracked.observe(&seen, 100, Depth(3), 2);
+        flights[0]
+            .tracked
+            .observe(&net::Seen::Absent, 101, Depth(3), 3);
+        flights[0]
+            .tracked
+            .observe(&net::Seen::Absent, 101, Depth(3), 4);
+        assert_eq!(flights[0].tracked.state, State::Evicted);
+        flights[1].tracked.submitted(None, 100, 1);
+        flights[1].tracked.observe(&seen, 101, Depth(3), 5);
+        swap_lost_races(&mut flights).unwrap();
+        assert!(flights[0].is_probe() && !flights[1].is_probe());
+        // The dropped one is offered again, and a refusal settles it.
+        assert!(flights[0].tracked.needs_resend(101));
+        assert!(!flights[0].trace(101, Depth(3), None).is_finding());
 
         // The node took both: the roles stay, and the second is a finding.
         let (first, second) = pair();
