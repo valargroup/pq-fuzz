@@ -9,10 +9,10 @@ use zcash_protocol::consensus::{
 };
 
 /// The Common commit in `Cargo.toml`. Move the two together.
-pub const COMMON_PIN: &str = "4671176c8498733bbd50e77a23ca71ac9c20bdd5";
+pub const COMMON_PIN: &str = "58530c030c9015c6c52200d1ded110993e3af246";
 /// The wallet-libraries commit in `Cargo.toml`, which is the one the devnet's own wallet
 /// build starts from. The status feed is checked against it. It pins the same Common.
-pub const WALLET_PIN: &str = "8b9a18ec85c698be7377fe8f30fa85e4076ff6ba";
+pub const WALLET_PIN: &str = "19400dc20be91dd82c834e8696084740f43d027d";
 
 /// Testnet rules with the devnet's upgrade heights.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
