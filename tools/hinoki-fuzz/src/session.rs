@@ -24,15 +24,21 @@ pub struct Session {
 
 impl Session {
     /// Read the status feed, connect, and prepare this generation's directory
-    /// under `state`.
+    /// under `state`. A command that sends asks for a devnet whose nodes
+    /// agree on the tip (`must_be_synced`); one that only reads does not, so
+    /// it also works while one node is a block behind.
     pub async fn start(
         status_url: &str,
         ztreamer: &str,
         state: &Path,
         birthday: u32,
+        must_be_synced: bool,
     ) -> Result<Self> {
         let status = Status::fetch(status_url).await?;
-        ensure!(status.network.synced, "The devnet reports it is not synced");
+        ensure!(
+            status.network.synced || !must_be_synced,
+            "The devnet reports it is not synced"
+        );
         let params = Devnet::new(status.height_of("NU8")?, status.height_of("NU9")?)
             .context("The status feed lists NU9 before NU8")?;
         ensure!(

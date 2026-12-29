@@ -165,7 +165,7 @@ enum Command {
     /// against the two-megabyte limit, and the time since the block before. Needs no wallet.
     Fill {
         /// How many of the newest blocks to read.
-        #[arg(long, default_value_t = 20)]
+        #[arg(long, default_value_t = 12)]
         blocks: u32,
     },
     /// Take a transaction that is already mined and send it a second time, then once in each
@@ -414,6 +414,8 @@ async fn main() -> Result<()> {
         &target.ztreamer,
         &target.state,
         target.birthday,
+        // Reading blocks needs no agreement between the devnet's nodes.
+        !matches!(command, Command::Fill { .. } | Command::Census),
     )
     .await?;
     for drift in &session.drift {
@@ -541,34 +543,43 @@ async fn main() -> Result<()> {
             let tip = u32::try_from(net::tip(&mut client).await?.1.height)?;
             let first = tip.saturating_sub(blocks);
             let read = net::blocks(&mut client, first, tip).await?;
+            // The status feed gives the size of its newest blocks. For an
+            // older one each transaction is fetched, one at a time: the
+            // wallet server answers many at once with errors.
+            let sized: std::collections::BTreeMap<u32, (u64, u64)> =
+                net::Status::fetch(&target.status_url)
+                    .await
+                    .map(|feed| feed.network.blocks)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|block| (block.height, (block.transactions, block.bytes)))
+                    .collect();
             let mut rows = vec![];
             let (mut bytes_all, mut count_all) = (0u64, 0u64);
             for pair in read.windows(2) {
                 let (before, block) = (&pair[0], &pair[1]);
-                // The wallet server gives a block's transactions without their
-                // sizes, so each is fetched. Eight at a time keeps this short.
-                let mut bytes = 0u64;
-                for chunk in block.vtx.chunks(8) {
-                    let mut lookups = tokio::task::JoinSet::new();
-                    for tx in chunk {
-                        let id = <[u8; 32]>::try_from(tx.txid.as_slice())
-                            .ok()
-                            .context("A transaction ID that is not 32 bytes")?;
-                        let mut client = session.client();
-                        lookups.spawn(async move { net::lookup(&mut client, id).await });
-                    }
-                    while let Some(found) = lookups.join_next().await {
-                        if let net::Seen::Mined(_, raw) = found?? {
-                            bytes += raw.len() as u64;
+                let height = u32::try_from(block.height)?;
+                let (count, bytes) = match sized.get(&height) {
+                    Some(sized) => *sized,
+                    None => {
+                        let mut bytes = 0u64;
+                        for tx in &block.vtx {
+                            let id = <[u8; 32]>::try_from(tx.txid.as_slice())
+                                .ok()
+                                .context("A transaction ID that is not 32 bytes")?;
+                            if let net::Seen::Mined(_, raw) = net::lookup(&mut client, id).await? {
+                                bytes += raw.len() as u64;
+                            }
                         }
+                        (block.vtx.len() as u64, bytes)
                     }
-                }
+                };
                 bytes_all += bytes;
-                count_all += block.vtx.len() as u64;
+                count_all += count;
                 rows.push(serde_json::json!({
-                    "height": block.height,
+                    "height": height,
                     "seconds_after_previous": i64::from(block.time) - i64::from(before.time),
-                    "transactions": block.vtx.len(),
+                    "transactions": count,
                     "bytes": bytes,
                     "percent_full": bytes * 100 / BLOCK_BYTES,
                 }));

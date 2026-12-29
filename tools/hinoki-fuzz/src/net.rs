@@ -159,6 +159,19 @@ pub struct Network {
     pub synced: bool,
     /// Upgrade name to activation height.
     pub schedule: BTreeMap<String, u32>,
+    /// The newest blocks, with their sizes.
+    #[serde(default)]
+    pub blocks: Vec<FeedBlock>,
+}
+
+/// What the feed says about one block.
+#[derive(Clone, Debug, Deserialize)]
+pub struct FeedBlock {
+    pub height: u32,
+    /// All of them, the miner's own included.
+    pub transactions: u64,
+    /// The whole block.
+    pub bytes: u64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

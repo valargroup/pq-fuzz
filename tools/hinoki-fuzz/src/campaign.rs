@@ -951,6 +951,7 @@ async fn setup(
         &config.ztreamer,
         &config.state,
         config.birthday,
+        true,
     )
     .await?;
     local(void_old_generations(
