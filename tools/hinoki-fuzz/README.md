@@ -63,6 +63,11 @@ cargo run --release -- keygen --out /path/to/fuzz-wallets.json --count 2
 # Where each selected wallet can be funded: a Sapling address and an Orchard-receiver
 # address for notes made before NU9, and the post-quantum Ironwood address.
 cargo run --release -- --wallets /path/to/fuzz-wallets.json addresses
+
+# Claim TAZ from the devnet's faucet as one post-quantum transparent coin of the first
+# selected wallet. Enough to shield and unshield; the faucet cannot make notes in the
+# pools that closed at NU9, so the other three kinds still need a wallet funded before it.
+cargo run --release -- --wallets /path/to/fuzz-wallets.json faucet --taz 10
 ```
 
 ### The long run

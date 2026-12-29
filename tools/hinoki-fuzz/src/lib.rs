@@ -5,6 +5,7 @@
 pub mod campaign;
 pub mod chain;
 pub mod coins;
+pub mod faucet;
 pub mod flows;
 pub mod journal;
 pub mod net;

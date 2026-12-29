@@ -3,6 +3,7 @@ use clap::{Args, Parser, Subcommand};
 use hinoki_fuzz::{
     campaign::{self, Config},
     coins::CoinBook,
+    faucet,
     flows::{self, Flow},
     journal::Journal,
     net,
@@ -128,6 +129,23 @@ enum Command {
     },
     /// Print where each selected wallet can be funded. Addresses only, never a phrase.
     Addresses,
+    /// Claim TAZ from the devnet's faucet as one post-quantum transparent coin of the
+    /// first selected wallet, wait for it to be mined and record it as spendable.
+    Faucet {
+        /// Whole TAZ to ask for. The status page lists the amounts on offer.
+        #[arg(long, default_value_t = 10)]
+        taz: u64,
+        /// Give up waiting for the payment to be mined after this long.
+        #[arg(long, default_value_t = 600)]
+        max_wait_secs: u64,
+        /// Record a payment the faucet already made instead of asking again: its
+        /// transaction, as an explorer shows it. Needs --key-index.
+        #[arg(long, requires = "key_index")]
+        txid: Vec<String>,
+        /// The coin key number an earlier claim printed.
+        #[arg(long, requires = "txid")]
+        key_index: Option<u32>,
+    },
     /// Print the status file of the last or current run.
     Status,
     /// Make new wallets reserved for this tool and write them to a new wallets file.
@@ -241,6 +259,81 @@ async fn main() -> Result<()> {
                 "nu9": session.params.nu9(),
                 "pin_drift": session.drift.iter().map(ToString::to_string).collect::<Vec<_>>(),
                 "wallets": rows,
+            });
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        Command::Faucet {
+            taz,
+            max_wait_secs,
+            txid,
+            key_index,
+        } => {
+            let path = target
+                .wallets
+                .context("Give the wallets file with --wallets or NU9_TEST_WALLETS")?;
+            let wallet = session
+                .wallets(seeds::load(&path, &target.wallet_ids)?)
+                .await?
+                .into_iter()
+                .next()
+                .context("No wallet selected")?;
+            let mut book = CoinBook::open(&session.dir.join(format!("coins-{}.json", wallet.id)))?;
+            let (key_index, txids, sent) = match key_index {
+                Some(key_index) => (key_index, txid, None),
+                None => {
+                    let key_index = book.reserve_key()?;
+                    let key = flows::coin_key(&wallet, key_index)?;
+                    let id = format!("{:032x}", rand::rng().random::<u128>());
+                    // Printed before the claim, so a payment that is made but never
+                    // recorded here can still be recorded with --txid and --key-index.
+                    eprintln!(
+                        "claiming {taz} TAZ at {} (coin key {key_index}, claim {id})",
+                        key.address
+                    );
+                    let receipt = faucet::claim(
+                        &target.status_url,
+                        &session.generation,
+                        &key.address,
+                        taz,
+                        &id,
+                    )
+                    .await?;
+                    eprintln!("paid by {}", receipt.txids.join(", "));
+                    (key_index, receipt.txids, Some(receipt.sent))
+                }
+            };
+            let key = flows::coin_key(&wallet, key_index)?;
+            let mut client = session.client();
+            let started = std::time::Instant::now();
+            let mut coins = vec![];
+            let mut heights = vec![];
+            for txid in &txids {
+                let wire = flows::txid_bytes(txid)?;
+                let (height, bytes) = loop {
+                    if let net::Seen::Mined(height, bytes) = net::lookup(&mut client, wire).await? {
+                        break (height, bytes);
+                    }
+                    anyhow::ensure!(
+                        started.elapsed() < Duration::from_secs(max_wait_secs),
+                        "{txid} is not mined yet; record it later with --txid {txid} --key-index {key_index}"
+                    );
+                    tokio::time::sleep(Duration::from_secs(10)).await;
+                };
+                let made = faucet::paid(&flows::decode(&bytes)?, &key, key_index)?;
+                anyhow::ensure!(!made.is_empty(), "{txid} does not pay coin key {key_index}");
+                heights.push(height);
+                coins.extend(made);
+            }
+            book.settle(&[], &coins)?;
+            let report = serde_json::json!({
+                "wallet": wallet.id,
+                "address": key.address,
+                "key_index": key_index,
+                "sent": sent,
+                "mined_at": heights,
+                "waited_ms": started.elapsed().as_millis() as u64,
+                "coins": coins,
+                "coins_total": book.total(),
             });
             println!("{}", serde_json::to_string_pretty(&report)?);
         }
