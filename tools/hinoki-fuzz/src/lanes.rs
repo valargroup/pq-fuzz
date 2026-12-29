@@ -19,6 +19,11 @@ pub const LANES_DIR: &str = "lanes";
 pub const LANES_STATUS_FILE: &str = "lanes-status.json";
 /// How long a lane that ended with an error waits before it starts again.
 const RESTART_AFTER: Duration = Duration::from_secs(30);
+/// How long after one lane the next first starts. Lanes that all start at
+/// once prove their first transactions at the same time, each several times
+/// slower for it, while a transaction stays valid for twenty blocks and an
+/// idle devnet mines one every few seconds.
+const START_GAP: Duration = Duration::from_secs(15);
 const REPORT_EVERY: Duration = Duration::from_secs(30);
 /// A lane that ran this long before it ended with an error is not counted as
 /// failing again and again.
@@ -84,8 +89,11 @@ struct Lane {
     /// The clock when its process was started. A status file written by a
     /// run that began before then is another process's, not this lane's.
     started_ms: u64,
-    /// Set when the lane ended with an error and waits to start again.
+    /// Set while the lane waits to start: for its turn at first, and after
+    /// it ended with an error.
     retry_at: Option<Instant>,
+    /// Whether it has been started at all.
+    begun: bool,
     /// Times in a row it ended with an error soon after it started.
     failures: u32,
     /// How often it has been started again.
@@ -100,6 +108,11 @@ struct Lane {
 /// row waits: 30 seconds, then twice as long each time, up to 16 minutes.
 fn restart_delay(failures: u32) -> Duration {
     RESTART_AFTER * 2u32.pow(failures.saturating_sub(1).min(5))
+}
+
+/// How long after the supervisor the lane at `index` first starts.
+fn first_start(index: usize) -> Duration {
+    START_GAP * u32::try_from(index).unwrap_or(u32::MAX)
 }
 
 /// Ask every lane to stop, as the long run stops: each finishes its step.
@@ -226,14 +239,15 @@ async fn supervise(
             .spawn()
             .with_context(|| format!("Cannot start the lane of {wallet}"))
     };
+    // None is running yet: the loop below starts each when its turn comes.
     for (index, wallet) in wallets.iter().enumerate() {
-        let started_ms = crate::journal::now_ms();
         lanes.push(Lane {
             wallet: wallet.clone(),
-            child: Some(start(wallet, index, 0)?),
+            child: None,
             started: Instant::now(),
-            started_ms,
-            retry_at: None,
+            started_ms: crate::journal::now_ms(),
+            retry_at: Some(Instant::now() + first_start(index)),
+            begun: false,
             failures: 0,
             restarts: 0,
             carried: Totals::default(),
@@ -278,7 +292,10 @@ async fn supervise(
                 if left().is_some_and(|left| left.is_zero()) {
                     lane.done = true;
                 } else {
-                    lane.restarts += 1;
+                    if lane.begun {
+                        lane.restarts += 1;
+                    }
+                    lane.begun = true;
                     lane.started_ms = crate::journal::now_ms();
                     lane.child = Some(start(&lane.wallet, index, lane.restarts)?);
                     lane.started = Instant::now();
@@ -364,6 +381,12 @@ mod tests {
         // run before this one: counting it would repeat its findings.
         assert!(own_status(status(999), 1000).is_none());
         assert!(own_status(serde_json::json!({"findings": 3}), 1000).is_none());
+    }
+
+    #[test]
+    fn lanes_first_start_one_after_another() {
+        let secs = |index| first_start(index).as_secs();
+        assert_eq!([secs(0), secs(1), secs(12)], [0, 15, 180]);
     }
 
     #[test]

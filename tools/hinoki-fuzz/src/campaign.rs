@@ -329,6 +329,19 @@ impl Actor {
         )
     }
 
+    /// Give back the turn of a closed-pool flow whose transaction ran out of
+    /// time unmined: its notes are unspent, so the next try need not wait a
+    /// whole ration. It waits as long as after a failed build instead.
+    fn unsent_closed(&mut self, flow: Flow) -> Result<()> {
+        self.last_closed.remove(flow.name());
+        write_whole(
+            &self.last_closed_path,
+            &serde_json::to_vec(&self.last_closed)?,
+        )?;
+        self.blocked.insert(flow, Instant::now() + BUILD_BACKOFF);
+        Ok(())
+    }
+
     /// Whether `flow` may be chosen now: not backing off after a failed
     /// build, and, for a closed pool, within its ration.
     fn allows(&self, inventory: &Inventory, flow: Flow, time_left: Duration) -> bool {
@@ -620,6 +633,16 @@ impl Round<'_> {
                 trace.verdict,
                 trace.is_finding(),
             );
+            if !flight.is_probe()
+                && flight.sent.flow.spends_closed_pool()
+                && flight.tracked.ran_out_of_time()
+                && let Some(actor) = self
+                    .actors
+                    .iter_mut()
+                    .find(|actor| actor.wallet.id == flight.sent.wallet)
+            {
+                actor.unsent_closed(flight.sent.flow)?;
+            }
             // Now and then a buried transaction is sent a second time. The
             // node must refuse it, and the first copy must stay where it is.
             let replay = !flight.is_probe()
