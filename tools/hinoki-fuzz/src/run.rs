@@ -533,7 +533,15 @@ impl InFlight {
         // The node's answer, where one was saved, counts as it did then: a
         // broken transaction the node took stays a finding across a restart.
         if let Some(rejection) = flight.sent.rejection.clone() {
-            flight.tracked.submitted(Some(Err(rejection)), tip, 0);
+            if flight.sent.acknowledged && !flight.is_probe() {
+                // A valid transaction is known to be held and also carries a
+                // refusal only when a second sending was refused. That
+                // refusal is kept for the record and decides nothing.
+                flight.tracked.submitted(None, tip, 0);
+                flight.tracked.resent(Err(rejection), tip, 0);
+            } else {
+                flight.tracked.submitted(Some(Err(rejection)), tip, 0);
+            }
         } else if flight.sent.acknowledged {
             flight.tracked.submitted(Some(Ok(())), tip, 0);
         } else if flight.sent.answer_only {
@@ -805,6 +813,23 @@ mod tests {
         assert!(!flight.tracked.needs_resend(100));
         flight.tracked.observe(&Seen::Absent, 121, Depth(3), 2);
         assert_eq!(flight.tracked.verdict(121, Depth(3)), Verdict::Fail);
+
+        // Sent again and told the node already holds it: after a restart it
+        // is still waiting to be mined, not refused.
+        let mut flight = InFlight::resume(sent()).unwrap();
+        let held = (-1, "already queued for download".to_owned());
+        flight.tracked.resent(Err(held.clone()), 100, 1);
+        assert!(flight.remember());
+        let again = serde_json::to_string(&flight.sent).unwrap();
+        let mut flight = InFlight::resume(serde_json::from_str(&again).unwrap()).unwrap();
+        assert_eq!(flight.tracked.state, State::Submitted);
+        assert_eq!(flight.tracked.rejection, Some(held));
+        assert!(!flight.tracked.needs_resend(100));
+        assert_eq!(flight.tracked.verdict(104, Depth(3)), Verdict::Pending);
+        flight
+            .tracked
+            .observe(&Seen::Mined(101, b"tx".to_vec()), 104, Depth(3), 2);
+        assert_eq!(flight.tracked.verdict(104, Depth(3)), Verdict::Pass);
 
         // A record written before these fields existed still loads.
         let mut old: serde_json::Value = serde_json::from_str(&saved).unwrap();
