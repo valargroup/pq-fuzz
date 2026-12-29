@@ -140,6 +140,9 @@ pub struct Sent {
     /// Whether the node is known to have received it.
     #[serde(default)]
     pub acknowledged: bool,
+    /// The node's refusal, when it gave one.
+    #[serde(default)]
+    pub rejection: Option<(i32, String)>,
 }
 
 /// The name of the probe that sends an already mined transaction again.
@@ -228,6 +231,7 @@ impl InFlight {
             probe: None,
             answer_only: false,
             acknowledged: false,
+            rejection: None,
         })
     }
 
@@ -270,6 +274,7 @@ impl InFlight {
             submitted_tip: u32::try_from(net::tip(client).await?.1.height)?,
             probe: Some(label.to_owned()),
             acknowledged: false,
+            rejection: None,
         };
         Self::send(client, journal, sent).await
     }
@@ -309,8 +314,10 @@ impl InFlight {
     /// Copy what must survive a restart into the saved record. Returns
     /// whether anything changed.
     pub fn remember(&mut self) -> bool {
-        let changed = self.sent.acknowledged != self.tracked.acknowledged();
+        let changed = self.sent.acknowledged != self.tracked.acknowledged()
+            || self.sent.rejection != self.tracked.rejection;
         self.sent.acknowledged = self.tracked.acknowledged();
+        self.sent.rejection = self.tracked.rejection.clone();
         changed
     }
 
@@ -320,13 +327,16 @@ impl InFlight {
     pub fn resume(sent: Sent) -> Result<Self> {
         let mut flight = Self::new(sent)?;
         let tip = flight.sent.submitted_tip;
-        if flight.sent.answer_only {
+        // The node's answer, where one was saved, counts as it did then: a
+        // broken transaction the node took stays a finding across a restart.
+        if let Some(rejection) = flight.sent.rejection.clone() {
+            flight.tracked.submitted(Some(Err(rejection)), tip, 0);
+        } else if flight.sent.acknowledged {
+            flight.tracked.submitted(Some(Ok(())), tip, 0);
+        } else if flight.sent.answer_only {
             flight.tracked.unanswered(tip, 0);
         } else {
             flight.tracked.submitted(None, tip, 0);
-            if flight.sent.acknowledged {
-                flight.tracked.acknowledge();
-            }
         }
         Ok(flight)
     }
@@ -558,6 +568,7 @@ mod tests {
             probe: None,
             answer_only: false,
             acknowledged: false,
+            rejection: None,
         }
     }
 
@@ -583,7 +594,7 @@ mod tests {
 
         // A record written before these fields existed still loads.
         let mut old: serde_json::Value = serde_json::from_str(&saved).unwrap();
-        for field in ["probe", "answer_only", "acknowledged"] {
+        for field in ["probe", "answer_only", "acknowledged", "rejection"] {
             old.as_object_mut().unwrap().remove(field);
         }
         let flight = InFlight::resume(serde_json::from_value(old).unwrap()).unwrap();
@@ -618,9 +629,19 @@ mod tests {
         flight.tracked.submitted(Some(Ok(())), 100, 1);
         assert!(flight.trace(100, Depth(3), None).is_finding());
 
-        // One that only the answer can judge, picked up after a restart, is
-        // left unjudged: the answer is gone.
+        // The node's answer survives a restart, whichever way it went.
         probe.answer_only = true;
+        let mut taken = probe.clone();
+        taken.acknowledged = true;
+        let flight = InFlight::resume(taken).unwrap();
+        assert!(flight.trace(100, Depth(3), None).is_finding());
+        let mut refused = probe.clone();
+        refused.rejection = Some((-26, "bad".into()));
+        let flight = InFlight::resume(refused).unwrap();
+        assert_eq!(flight.trace(100, Depth(3), None).verdict, Verdict::Pass);
+
+        // With no answer saved, one that only the answer can judge is left
+        // unjudged.
         let flight = InFlight::resume(probe).unwrap();
         let trace = flight.trace(100, Depth(3), None);
         assert_eq!(

@@ -220,7 +220,8 @@ mod tests {
             None,
         );
         bad.submitted(Some(Err((-26, "no".into()))), 10, 1);
-        journal.finish(&trace(&bad, 10), b"tx").unwrap();
+        // Refused, and still nowhere a block later.
+        journal.finish(&trace(&bad, 11), b"tx").unwrap();
         journal.note("build_failed", "w", "flow", "boom").unwrap();
 
         let traces = lines(dir.path(), TRACES);

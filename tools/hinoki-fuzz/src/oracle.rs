@@ -316,7 +316,9 @@ impl Tracked {
             (_, State::ChainReset | State::Unanswered) => Verdict::Void,
             (_, State::BytesTampered | State::UnexpectedAccept) => Verdict::Fail,
             (AcceptAndConfirm, State::DeeplyConfirmed) => Verdict::Pass,
-            (AcceptAndConfirm, State::Rejected) => Verdict::Fail,
+            // A node also refuses what it already holds, so a refusal fails a
+            // valid transaction only once it has stayed away for a few blocks.
+            (AcceptAndConfirm, State::Rejected) if self.quiet(tip, depth) => Verdict::Fail,
             (AcceptAndConfirm, State::Expired) if self.acknowledged => Verdict::Fail,
             // The node never answered and the transaction never appeared: it
             // most likely never arrived, which says nothing about the node.
@@ -325,8 +327,8 @@ impl Tracked {
                 Verdict::Pass
             }
             // A broken transaction the node never answered about, and that never
-            // appeared before its expiry, was not accepted.
-            (Reject, State::Expired) => Verdict::Pass,
+            // appeared before its expiry, may never have reached the node.
+            (Reject, State::Expired) => Verdict::Void,
             _ => Verdict::Pending,
         }
     }
@@ -414,9 +416,24 @@ mod tests {
         tx.submitted(Some(Err((-26, "bad proof".into()))), 100, 5);
         assert_eq!(
             (tx.state, tx.verdict(100, DEPTH)),
-            (State::Rejected, Verdict::Fail)
+            (State::Rejected, Verdict::Pending)
         );
+        assert!(!tx.observe(&Seen::Absent, 103, DEPTH, 6));
+        assert_eq!(tx.verdict(103, DEPTH), Verdict::Fail);
         assert_eq!(tx.rejection, Some((-26, "bad proof".into())));
+
+        // Refused because the node already held it: the chain shows it, and
+        // it passes like any other.
+        let mut tx = valid(b"tx");
+        tx.submitted(Some(Err((-25, "already in state".into()))), 100, 5);
+        assert!(tx.observe(&Seen::Mined(100, b"tx".to_vec()), 101, DEPTH, 6));
+        tx.observe(&Seen::Mined(100, b"tx".to_vec()), 102, DEPTH, 7);
+        assert_eq!(tx.verdict(102, DEPTH), Verdict::Pass);
+        // Refused because the node took a broken copy under the same ID.
+        let mut tx = valid(b"tx");
+        tx.submitted(Some(Err((-25, "already in mempool".into()))), 100, 5);
+        tx.observe(&Seen::Mempool(b"broken".to_vec()), 100, DEPTH, 6);
+        assert_eq!(tx.verdict(100, DEPTH), Verdict::Fail);
 
         let mut tx = valid(b"tx");
         tx.submitted(Some(Ok(())), 100, 5);
@@ -605,7 +622,7 @@ mod tests {
         tx.observe(&Seen::Absent, 121, DEPTH, 10);
         assert_eq!(
             (tx.state, tx.verdict(121, DEPTH)),
-            (State::Expired, Verdict::Pass)
+            (State::Expired, Verdict::Void)
         );
     }
 

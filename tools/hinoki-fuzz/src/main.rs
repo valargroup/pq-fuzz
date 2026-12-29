@@ -310,7 +310,9 @@ async fn main() -> Result<()> {
             )?;
             let txid = zcash_protocol::TxId::from_bytes(id).to_string();
             let mut journal = Journal::open(&session.dir);
-            let mut rng = Rng::new(hinoki_fuzz::journal::now_ms());
+            let seed = hinoki_fuzz::journal::now_ms();
+            eprintln!("seed {seed}");
+            let mut rng = Rng::new(seed);
             let mut sends = vec![(run::REPLAY, bytes.clone())];
             for probe in Probe::ALL {
                 if let Some(broken) = probe.apply(&bytes, &mut rng)? {
@@ -356,6 +358,12 @@ async fn main() -> Result<()> {
             let accepted = results.iter().any(|trace| trace.is_finding());
             println!("{}", serde_json::to_string_pretty(&results)?);
             anyhow::ensure!(!accepted, "The node took a transaction it must refuse");
+            anyhow::ensure!(
+                flights
+                    .iter()
+                    .all(|flight| flight.tracked.is_final(tip, depth)),
+                "Some results were still open when the wait ended"
+            );
         }
         Command::RunOnce {
             flow,

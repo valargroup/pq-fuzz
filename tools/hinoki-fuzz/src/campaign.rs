@@ -579,8 +579,10 @@ impl Round<'_> {
                 && self.rng.draw() % 100 < self.config.probe_percent
             {
                 let probe = Probe::ALL[(self.rng.draw() % Probe::ALL.len() as u64) as usize];
-                if let Some(broken) = probe.apply(&built.bytes, self.rng)? {
-                    let flight = InFlight::submit_probe(
+                // A broken copy that cannot be made or sent must not cost the
+                // valid transaction, which is already built.
+                let sent = match probe.apply(&built.bytes, self.rng) {
+                    Ok(Some(broken)) => InFlight::submit_probe(
                         &mut client,
                         self.journal,
                         &actor.wallet.id,
@@ -589,12 +591,27 @@ impl Round<'_> {
                         probe.name(),
                         &broken,
                     )
-                    .await?;
-                    self.report.probe(probe.name()).sent += 1;
-                    self.flights.push(flight);
-                    save_flights(&flights_path, self.flights, None)?;
+                    .await
+                    .map(Some),
+                    Ok(None) => Ok(None),
+                    Err(error) => Err(error),
+                };
+                match sent {
+                    Ok(Some(flight)) => {
+                        self.report.probe(probe.name()).sent += 1;
+                        self.flights.push(flight);
+                        save_flights(&flights_path, self.flights, None)?;
+                    }
+                    Ok(None) => {}
+                    Err(error) => self.journal.note(
+                        "probe_failed",
+                        &actor.wallet.id,
+                        probe.name(),
+                        &format!("{error:#}"),
+                    )?,
                 }
             }
+            let was_built = built.is_ok();
             let staged = match built {
                 Ok(built) => {
                     InFlight::stage(&mut client, self.journal, &actor.wallet.id, &built).await
@@ -606,19 +623,26 @@ impl Round<'_> {
                     // Saved before it is sent, so a crash in between cannot
                     // lose it: the next run finds the record and sends it.
                     save_flights(&flights_path, self.flights, Some(&sent))?;
+                    // Counted against the ration first: a crash may cost a
+                    // send, never grant one from a pool that cannot be refilled.
+                    if plan.flow.spends_closed_pool() {
+                        actor.sent_closed(plan.flow)?;
+                    }
                     let flight = InFlight::send(&mut client, self.journal, sent).await?;
                     self.flights.push(flight);
                     save_flights(&flights_path, self.flights, None)?;
                     self.report.flow(plan.flow).sent += 1;
-                    if plan.flow.spends_closed_pool() {
-                        actor.sent_closed(plan.flow)?;
-                    }
                 }
                 // Not built, or built too late to be sent.
                 Err(error) => {
                     let text = format!("{error:#}");
+                    let kind = if was_built {
+                        "send_failed"
+                    } else {
+                        "build_failed"
+                    };
                     self.journal
-                        .note("build_failed", &actor.wallet.id, plan.flow.name(), &text)?;
+                        .note(kind, &actor.wallet.id, plan.flow.name(), &text)?;
                     self.report.flow(plan.flow).build_failed += 1;
                     self.report.findings += 1;
                     self.report.last_error = Some(text);
@@ -636,6 +660,23 @@ impl Round<'_> {
     }
 }
 
+/// A file under the state directory that cannot be used. Unlike a devnet
+/// outage, waiting does not help.
+#[derive(Debug)]
+struct LocalFault(String);
+
+impl std::fmt::Display for LocalFault {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Damaged state: {}", self.0)
+    }
+}
+
+impl std::error::Error for LocalFault {}
+
+fn local<T>(result: Result<T>) -> Result<T> {
+    result.map_err(|error| LocalFault(format!("{error:#}")).into())
+}
+
 /// Everything one generation of the devnet needs before its first wave.
 async fn setup(
     config: &Config,
@@ -648,21 +689,21 @@ async fn setup(
         config.birthday,
     )
     .await?;
-    void_old_generations(
+    local(void_old_generations(
         &config.state,
         &session.generation,
         config.options.depth,
         report,
-    )?;
+    ))?;
     let journal = Journal::open(&session.dir);
     let mut actors = vec![];
     for wallet in session
         .wallets(seeds::load(&config.wallets, &config.wallet_ids)?)
         .await?
     {
-        actors.push(Actor::open(&session, wallet)?);
+        actors.push(local(Actor::open(&session, wallet))?);
     }
-    let flights = load_flights(&session.dir.join(IN_FLIGHT_FILE))?;
+    let flights = local(load_flights(&session.dir.join(IN_FLIGHT_FILE)))?;
     Ok((session, journal, actors, flights))
 }
 
@@ -695,6 +736,14 @@ pub async fn fuzz(config: &Config) -> Result<()> {
         let (session, mut journal, mut actors, mut flights) = match setup(config, &mut report).await
         {
             Ok(parts) => parts,
+            // A damaged file under the state directory will not mend itself.
+            Err(error) if error.is::<LocalFault>() => {
+                report.status = "state_damaged".into();
+                report.last_error = Some(format!("{error:#}"));
+                report.write(&config.state)?;
+                report.heartbeat();
+                return Err(error);
+            }
             Err(error) => {
                 report.status = "waiting_for_devnet".into();
                 report.last_error = Some(format!("{error:#}"));
@@ -871,6 +920,7 @@ mod tests {
             probe: None,
             answer_only: false,
             acknowledged: false,
+            rejection: None,
         };
         let flights = vec![InFlight::resume(sent).unwrap()];
         save_flights(&path, &flights, None).unwrap();
@@ -904,6 +954,7 @@ mod tests {
             probe: None,
             answer_only: false,
             acknowledged: false,
+            rejection: None,
         })
         .unwrap()
     }
