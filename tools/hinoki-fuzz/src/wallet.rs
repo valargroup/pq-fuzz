@@ -61,6 +61,9 @@ impl BlockSource for Blocks<'_> {
 pub struct Notes {
     pub count: usize,
     pub zatoshis: u64,
+    /// Value of the two largest notes, or of the only one. The wallet spends
+    /// at most two notes in one transaction.
+    pub largest_pair: u64,
 }
 
 /// What a wallet can still spend, by source.
@@ -225,12 +228,16 @@ impl Wallet {
                 .map(|note| (note.mined_height(), note.note().value().inner()))
                 .collect(),
         };
-        let mined = found
+        let mut values: Vec<u64> = found
             .iter()
-            .filter(|(height, _)| height.is_some_and(|h| u32::from(h) <= tip));
+            .filter(|(height, _)| height.is_some_and(|h| u32::from(h) <= tip))
+            .map(|(_, value)| *value)
+            .collect();
+        values.sort_unstable_by(|a, b| b.cmp(a));
         Ok(Notes {
-            count: mined.clone().count(),
-            zatoshis: mined.map(|(_, value)| value).sum(),
+            count: values.len(),
+            zatoshis: values.iter().sum(),
+            largest_pair: values.iter().take(2).sum(),
         })
     }
 

@@ -8,6 +8,7 @@ pub mod flows;
 pub mod journal;
 pub mod net;
 pub mod oracle;
+pub mod planner;
 pub mod run;
 pub mod seeds;
 pub mod session;
