@@ -131,7 +131,19 @@ pub struct Sent {
     pub notes_made: Vec<u64>,
     pub build_ms: u64,
     pub submitted_tip: u32,
+    /// For a deliberately broken transaction: the name of what was broken.
+    #[serde(default)]
+    pub probe: Option<String>,
+    /// Whether only the node's answer to the submission judges it.
+    #[serde(default)]
+    pub answer_only: bool,
+    /// Whether the node is known to have received it.
+    #[serde(default)]
+    pub acknowledged: bool,
 }
+
+/// The name of the probe that sends an already mined transaction again.
+pub const REPLAY: &str = "replay_mined";
 
 /// A transaction that has been sent and is being followed.
 pub struct InFlight {
@@ -145,14 +157,21 @@ pub struct InFlight {
 
 impl InFlight {
     fn new(sent: Sent) -> Result<Self> {
-        let tracked = Tracked::new(
+        let (label, expectation) = match &sent.probe {
+            Some(probe) => (probe.as_str(), Expectation::Reject),
+            None => (sent.flow.name(), Expectation::AcceptAndConfirm),
+        };
+        let mut tracked = Tracked::new(
             sent.trace_id,
-            sent.flow.name(),
-            Expectation::AcceptAndConfirm,
+            label,
+            expectation,
             sent.txid.clone(),
             &hex::decode(&sent.raw_hex).context("Invalid stored transaction bytes")?,
             sent.expiry_height,
         );
+        if sent.answer_only {
+            tracked = tracked.answer_only();
+        }
         Ok(Self {
             latencies: Latencies {
                 sign_and_prove_ms: sent.build_ms,
@@ -172,6 +191,19 @@ impl InFlight {
         wallet: &str,
         built: &Built,
     ) -> Result<Self> {
+        let sent = Self::stage(client, journal, wallet, built).await?;
+        Self::send(client, journal, sent).await
+    }
+
+    /// The record of a built transaction that is about to be sent. Saving it
+    /// before [`InFlight::send`] means a crash in between cannot lose the
+    /// transaction: the next run finds the record and sends it.
+    pub async fn stage(
+        client: &mut Client,
+        journal: &mut Journal,
+        wallet: &str,
+        built: &Built,
+    ) -> Result<Sent> {
         let expiry = u32::from(flows::decode(&built.bytes)?.expiry_height());
         let tip = u32::try_from(net::tip(client).await?.1.height)?;
         anyhow::ensure!(
@@ -179,7 +211,7 @@ impl InFlight {
             "Building took {} ms and the transaction expired at block {expiry} before it could be sent (tip {tip})",
             built.build_ms
         );
-        let mut flight = Self::new(Sent {
+        Ok(Sent {
             trace_id: journal.next_id(),
             wallet: wallet.to_owned(),
             flow: built.flow,
@@ -193,25 +225,115 @@ impl InFlight {
             notes_made: built.notes_made.clone(),
             build_ms: built.build_ms,
             submitted_tip: tip,
-        })?;
+            probe: None,
+            answer_only: false,
+            acknowledged: false,
+        })
+    }
+
+    /// Send a deliberately broken transaction, which the node must refuse.
+    /// `origin_txid` is the ID of the valid transaction it was made from, and
+    /// `label` names what was broken.
+    ///
+    /// A broken transaction with an ID of its own is looked up afterwards like
+    /// any other, and must stay away. One that shares the valid transaction's
+    /// ID, or has no readable ID, is judged by the node's answer alone.
+    pub async fn submit_probe(
+        client: &mut Client,
+        journal: &mut Journal,
+        wallet: &str,
+        flow: Flow,
+        origin_txid: &str,
+        label: &str,
+        bytes: &[u8],
+    ) -> Result<Self> {
+        let decoded = flows::decode(bytes).ok();
+        let own_txid = decoded
+            .as_ref()
+            .map(|tx| tx.txid().to_string())
+            .filter(|txid| txid != origin_txid);
+        let expiry = decoded.map_or(0, |tx| u32::from(tx.expiry_height()));
+        let sent = Sent {
+            trace_id: journal.next_id(),
+            wallet: wallet.to_owned(),
+            flow,
+            answer_only: own_txid.is_none(),
+            txid: own_txid.unwrap_or_else(|| origin_txid.to_owned()),
+            raw_hex: hex::encode(bytes),
+            expiry_height: (expiry != 0).then_some(expiry),
+            fee: 0,
+            notes_spent: 0,
+            coins_spent: vec![],
+            coins_made: vec![],
+            notes_made: vec![],
+            build_ms: 0,
+            submitted_tip: u32::try_from(net::tip(client).await?.1.height)?,
+            probe: Some(label.to_owned()),
+            acknowledged: false,
+        };
+        Self::send(client, journal, sent).await
+    }
+
+    /// Send a staged transaction and record the node's answer.
+    pub async fn send(client: &mut Client, journal: &mut Journal, sent: Sent) -> Result<Self> {
+        let mut flight = Self::new(sent)?;
+        let bytes = hex::decode(&flight.sent.raw_hex)?;
         let asked = Instant::now();
-        // An error here means the node never answered; the chain will tell.
-        let answer = net::submit(client, built.bytes.clone()).await.ok();
+        // An error here means the node never answered. A transaction that can
+        // be looked up is settled by the chain; one that cannot is asked about
+        // twice more.
+        let mut answer = net::submit(client, bytes.clone()).await.ok();
+        for _ in 0..2 {
+            if answer.is_some() || !flight.sent.answer_only {
+                break;
+            }
+            answer = net::submit(client, bytes.clone()).await.ok();
+        }
         flight.latencies.submit_rpc_ms = Some(asked.elapsed().as_millis() as u64);
         let at_ms = flight.started.elapsed().as_millis() as u64;
-        flight
-            .tracked
-            .submitted(answer, flight.sent.submitted_tip, at_ms);
-        journal.lifecycle(&flight.tracked, 0)?;
+        let tip = flight.sent.submitted_tip;
+        if answer.is_none() && flight.sent.answer_only {
+            flight.tracked.unanswered(tip, at_ms);
+        } else {
+            flight.tracked.submitted(answer, tip, at_ms);
+        }
+        flight.remember();
+        // The transaction is on its way: a record that cannot be written must
+        // not make the caller lose track of it.
+        if let Err(error) = journal.lifecycle(&flight.tracked, 0) {
+            eprintln!("cannot record a state change: {error:#}");
+        }
         Ok(flight)
     }
 
+    /// Copy what must survive a restart into the saved record. Returns
+    /// whether anything changed.
+    pub fn remember(&mut self) -> bool {
+        let changed = self.sent.acknowledged != self.tracked.acknowledged();
+        self.sent.acknowledged = self.tracked.acknowledged();
+        changed
+    }
+
     /// Pick up a transaction sent before a restart. Its submission answer is
-    /// unknown, so the chain alone decides.
+    /// unknown, so the chain alone decides; a broken transaction that only the
+    /// answer could judge is left unjudged.
     pub fn resume(sent: Sent) -> Result<Self> {
         let mut flight = Self::new(sent)?;
-        flight.tracked.submitted(None, flight.sent.submitted_tip, 0);
+        let tip = flight.sent.submitted_tip;
+        if flight.sent.answer_only {
+            flight.tracked.unanswered(tip, 0);
+        } else {
+            flight.tracked.submitted(None, tip, 0);
+            if flight.sent.acknowledged {
+                flight.tracked.acknowledge();
+            }
+        }
         Ok(flight)
+    }
+
+    /// Whether this is a deliberately broken transaction.
+    pub fn is_probe(&self) -> bool {
+        self.sent.probe.is_some()
     }
 
     /// Time since it was sent, or since this run picked it up.
@@ -233,7 +355,7 @@ impl InFlight {
         journal: &Journal,
         depth: Depth,
     ) -> Result<()> {
-        if self.tracked.is_final(tip, depth) {
+        if self.tracked.is_final(tip, depth) || self.sent.answer_only {
             return Ok(());
         }
         let Ok(seen) = net::lookup(client, flows::txid_bytes(&self.sent.txid)?).await else {
@@ -244,13 +366,14 @@ impl InFlight {
         let mut changed = self.tracked.observe(&seen, tip, depth, at_ms);
         // The node never answered and the transaction is nowhere: it may never
         // have arrived, so send it again.
-        if seen == net::Seen::Absent && self.tracked.needs_resend() {
+        if seen == net::Seen::Absent && self.tracked.needs_resend(tip) {
             let bytes = hex::decode(&self.sent.raw_hex)?;
             if let Ok(answer) = net::submit(client, bytes).await {
-                self.tracked.submitted(Some(answer), tip, at_ms);
+                self.tracked.resent(answer, tip, at_ms);
                 changed = true;
             }
         }
+        self.remember();
         if changed {
             journal.lifecycle(&self.tracked, before)?;
             for event in &self.tracked.events[before..] {
@@ -309,7 +432,7 @@ impl InFlight {
         Trace {
             trace_id: self.sent.trace_id,
             label: self.tracked.label.clone(),
-            category: "valid",
+            category: if self.is_probe() { "probe" } else { "valid" },
             wallet: self.sent.wallet.clone(),
             expectation: self.tracked.expectation,
             verdict: self.tracked.verdict(tip, depth),
@@ -318,12 +441,23 @@ impl InFlight {
             raw_bytes_sha256: self.tracked.raw_bytes_sha256.clone(),
             size: self.tracked.size,
             pools_touched: pools(self.sent.flow),
-            feature_tags: vec![
-                format!("notes_spent_{}", self.sent.notes_spent),
-                format!("coins_spent_{}", self.sent.coins_spent.len()),
-                format!("coins_made_{}", self.sent.coins_made.len()),
-            ],
-            fee: Some(self.sent.fee),
+            feature_tags: if self.is_probe() {
+                vec![
+                    format!("made_from_{}", self.sent.flow.name()),
+                    if self.sent.answer_only {
+                        "judged_by_answer".to_owned()
+                    } else {
+                        "looked_up".to_owned()
+                    },
+                ]
+            } else {
+                vec![
+                    format!("notes_spent_{}", self.sent.notes_spent),
+                    format!("coins_spent_{}", self.sent.coins_spent.len()),
+                    format!("coins_made_{}", self.sent.coins_made.len()),
+                ]
+            },
+            fee: (!self.is_probe()).then_some(self.sent.fee),
             mined_height: self.tracked.mined_height,
             rejection: self.tracked.rejection.clone(),
             effect_error,
@@ -421,7 +555,79 @@ mod tests {
             notes_made: vec![1, 2],
             build_ms: 3,
             submitted_tip: 100,
+            probe: None,
+            answer_only: false,
+            acknowledged: false,
         }
+    }
+
+    #[test]
+    fn what_the_node_is_known_to_hold_survives_a_restart() {
+        // Never answered, never seen: sent again, and void if it expires.
+        let flight = InFlight::resume(sent()).unwrap();
+        assert!(flight.tracked.needs_resend(100));
+
+        // Seen in the mempool before the restart: not sent again, and its
+        // expiry is a finding, not a transaction that never arrived.
+        let mut flight = InFlight::resume(sent()).unwrap();
+        flight
+            .tracked
+            .observe(&Seen::Mempool(b"tx".to_vec()), 100, Depth(3), 1);
+        assert!(flight.remember());
+        assert!(!flight.remember());
+        let saved = serde_json::to_string(&flight.sent).unwrap();
+        let mut flight = InFlight::resume(serde_json::from_str(&saved).unwrap()).unwrap();
+        assert!(!flight.tracked.needs_resend(100));
+        flight.tracked.observe(&Seen::Absent, 121, Depth(3), 2);
+        assert_eq!(flight.tracked.verdict(121, Depth(3)), Verdict::Fail);
+
+        // A record written before these fields existed still loads.
+        let mut old: serde_json::Value = serde_json::from_str(&saved).unwrap();
+        for field in ["probe", "answer_only", "acknowledged"] {
+            old.as_object_mut().unwrap().remove(field);
+        }
+        let flight = InFlight::resume(serde_json::from_value(old).unwrap()).unwrap();
+        assert!(!flight.is_probe() && flight.tracked.needs_resend(100));
+    }
+
+    #[test]
+    fn a_broken_transaction_is_traced_as_a_probe_and_must_be_refused() {
+        let mut probe = sent();
+        probe.probe = Some("expiry_moved".into());
+        probe.coins_made = vec![];
+        // Looked up like any other: refused, then quiet for three blocks.
+        let mut flight = InFlight::new(probe.clone()).unwrap();
+        flight
+            .tracked
+            .submitted(Some(Err((-26, "bad".into()))), 100, 1);
+        assert_eq!(flight.tracked.verdict(101, Depth(3)), Verdict::Pending);
+        let trace = flight.trace(103, Depth(3), None);
+        assert_eq!(
+            (trace.category, trace.verdict, trace.fee),
+            ("probe", Verdict::Pass, None)
+        );
+        assert_eq!(trace.label, "expiry_moved");
+        assert_eq!(
+            trace.feature_tags,
+            ["made_from_pq_ironwood_to_pq_transparent", "looked_up"]
+        );
+        assert!(!trace.is_finding());
+
+        // Taken by the node: a finding.
+        let mut flight = InFlight::new(probe.clone()).unwrap();
+        flight.tracked.submitted(Some(Ok(())), 100, 1);
+        assert!(flight.trace(100, Depth(3), None).is_finding());
+
+        // One that only the answer can judge, picked up after a restart, is
+        // left unjudged: the answer is gone.
+        probe.answer_only = true;
+        let flight = InFlight::resume(probe).unwrap();
+        let trace = flight.trace(100, Depth(3), None);
+        assert_eq!(
+            (trace.final_state, trace.verdict),
+            (State::Unanswered, Verdict::Void)
+        );
+        assert!(!trace.is_finding());
     }
 
     #[test]

@@ -54,6 +54,9 @@ cargo run --release -- --wallet-id <id> --wallet-id <id> fuzz --duration 24h
 # What the current or last run has done so far.
 cargo run --release -- status
 
+# No wallet needed: resend a mined transaction, and each broken form of it. All must be refused.
+cargo run --release -- probe-mined
+
 # New wallets reserved for this tool, written to a new file readable by its owner only.
 cargo run --release -- keygen --out /path/to/fuzz-wallets.json --count 2
 ```
@@ -67,6 +70,7 @@ cargo run --release -- keygen --out /path/to/fuzz-wallets.json --count 2
 - **Other commits.** When the devnet runs commits this build was not made from, nothing is sent (the status file says `pin_drift`) until the build matches again.
 - **No funds.** With nothing to spend the run waits (`waiting_for_funds`), or ends with `--stop-when-empty`.
 - **Disk.** The run ends (`state_full`) when the state directory passes `--max-state-bytes` (5 GB by default).
+- **Broken transactions.** For 20 in 100 valid transactions (`--probe-percent`), a broken copy is sent first, and a buried one is sent a second time. See below.
 - **Repeatable choices.** `--seed` fixes the choices the run makes; the status file records the seed used.
 
 Endpoints default to the shared devnet and can be changed with `--ztreamer`, `--status-url` and `--state` (or `HINOKI_ZTREAMER`, `HINOKI_STATUS_URL`, `HINOKI_STATE`).
@@ -80,11 +84,35 @@ Endpoints default to the shared devnet and can be changed with `--ztreamer`, `--
 | `fuzz-traces.jsonl` | One record per finished transaction: expectation, verdict, final state, hash, fee, latencies, state changes |
 | `fuzz-lifecycle.jsonl` | One record per state change |
 | `fuzz-findings.jsonl` | Results that broke an expectation, with raw bytes; also failed builds |
-| `in-flight.json` | Transactions sent and not yet settled, so a restarted run keeps following them |
+| `in-flight.json` | Transactions sent and not yet settled, so a restarted run keeps following them. A transaction is recorded here before it is sent |
+| `last-closed-<id>.json` | When the wallet last spent from each pool that cannot be refilled, so a restart does not spend faster |
 
 `<state>/campaign-status.json` is rewritten after every wave: the run's status, generation, seed, tip, counts per flow (sent, passed, failed, void, unresolved, build_failed), findings, the last error and each wallet's inventory.
 
 A valid transaction passes when it is mined, buried under `--depth` blocks, and the receiving account finds the notes it promised. It is a finding when the node refuses it, it expires unmined, different bytes appear under its ID, or it passes only after being evicted or reorged out. A failed lookup is never read as "not there". A transaction the node never answered about, and that is nowhere to be found, is sent again; if it still never appears before it expires it is void, not a finding.
+
+## Broken transactions
+
+Each one is a valid, signed transaction with a single thing changed. The node must refuse every one; one it takes is a finding, and its bytes are kept.
+
+| Name | What is changed |
+|---|---|
+| `trailing_byte` | One more byte after the end |
+| `expiry_moved` | The last block that may include it, moved by one after signing |
+| `wrong_branch` | Marked for a network upgrade that does not exist |
+| `authorization_dropped` | Proofs and signatures removed |
+| `authorization_bit_flipped` | One bit of a proof or signature flipped |
+| `authorization_truncated` | The last byte of a proof or signature payload removed |
+| `effect_bit_flipped` | One bit of what the transaction does, flipped after signing |
+| `ordinary_bundle_label` | Post-quantum payloads relabelled as the ordinary bundles of the same pools, which closed at NU9 |
+| `value_change_moved` | One pool's value change off by one zatoshi |
+| `replay_mined` | A buried transaction sent a second time, unchanged |
+
+A broken copy that gets an ID of its own is looked up like any other transaction and must stay away for `--depth` blocks. One that keeps the valid transaction's ID, or has no readable ID, cannot be looked up on its own, so it is judged by the node's answer; the valid transaction's own check that the chain holds its exact bytes covers the rest.
+
+In the long run the broken copy is made from a transaction that has not been sent yet and goes first, so the node meets it fresh. `probe-mined` uses a transaction that is already mined, which needs no funds but is a weaker test: the node may refuse a copy for being old before it looks at what was changed.
+
+Not built yet: two valid transactions spending the same notes at once (exactly one may be mined), and transactions that are wrong on the inside but properly signed (a fee under the minimum, a wrong frozen root, value sent into a closed pool).
 
 ## Moving the pins
 

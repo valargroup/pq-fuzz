@@ -131,6 +131,24 @@ pub fn decode(bytes: &[u8]) -> Result<Transaction> {
         .map_err(|_| anyhow!("Not a valid NU9 transaction"))
 }
 
+/// Which of the five kinds a decoded transaction is, if any.
+pub fn classify(tx: &Transaction) -> Option<Flow> {
+    Some(match tx.pq_shielded()? {
+        Operation::SaplingWithdrawal { .. } => Flow::SaplingToPqTransparent,
+        Operation::KeySwitch {
+            orchard: Some(_), ..
+        } => Flow::OrchardToPqIronwood,
+        Operation::KeySwitch { orchard: None, .. } => Flow::IronwoodToPqIronwood,
+        Operation::Payment { pq: Some(pq), .. } if !pq.inputs().is_empty() => {
+            Flow::PqTransparentToPqIronwood
+        }
+        Operation::Payment { pq: Some(pq), .. } if !pq.outputs().is_empty() => {
+            Flow::PqIronwoodToPqTransparent
+        }
+        Operation::Payment { .. } => return None,
+    })
+}
+
 fn txid_hex(txid: &TxId) -> String {
     txid.to_string()
 }

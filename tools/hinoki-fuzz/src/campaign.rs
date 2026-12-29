@@ -14,8 +14,9 @@ use crate::{
     flows::Flow,
     journal::{self, Journal},
     net::{self, Status as Feed},
-    oracle::Verdict,
+    oracle::{Depth, Verdict},
     planner::{self, Rng},
+    probes::Probe,
     run::{self, InFlight, Options, Sent},
     seeds,
     session::Session,
@@ -39,6 +40,8 @@ const IN_FLIGHT_FILE: &str = "in-flight.json";
 const BUILD_BACKOFF: Duration = Duration::from_secs(600);
 /// Pause before retrying when the devnet cannot be reached or is on other commits.
 const RETRY: Duration = Duration::from_secs(30);
+/// Blocks past its expiry height after which an unsettled transaction is given up on.
+const GIVE_UP_AFTER_EXPIRY: u32 = 20;
 
 pub struct Config {
     pub status_url: String,
@@ -59,6 +62,10 @@ pub struct Config {
     pub seed: u64,
     /// Largest amount an unshield pays.
     pub max_pay: u64,
+    /// Out of 100 valid transactions, how many are preceded by a broken copy
+    /// of themselves, and how many are sent a second time once buried. Both
+    /// must be refused.
+    pub probe_percent: u64,
 }
 
 /// Parse a run length: `45s`, `90m`, `24h`, `7d`, or `forever`.
@@ -66,7 +73,8 @@ pub fn parse_duration(text: &str) -> Result<Option<Duration>> {
     if text == "forever" {
         return Ok(None);
     }
-    let (number, unit) = text.split_at(text.len().saturating_sub(1));
+    let last = text.char_indices().last().map_or(0, |(index, _)| index);
+    let (number, unit) = text.split_at(last);
     let scale = match unit {
         "s" => 1,
         "m" => 60,
@@ -117,6 +125,10 @@ pub struct Report {
     pub tip_height: u32,
     pub in_flight: usize,
     pub flows: BTreeMap<String, Counts>,
+    /// Deliberately broken transactions, by what was broken. `passed` counts
+    /// the ones refused as they must be; `failed` the ones the node took.
+    #[serde(default)]
+    pub probes: BTreeMap<String, Counts>,
     /// Records written to the findings file.
     pub findings: u64,
     pub recovered_wave_errors: u64,
@@ -130,9 +142,17 @@ impl Report {
         self.flows.entry(flow.name().to_owned()).or_default()
     }
 
-    /// Count one finished transaction.
-    pub fn record(&mut self, flow: Flow, verdict: Verdict, finding: bool) {
-        let counts = self.flow(flow);
+    fn probe(&mut self, label: &str) -> &mut Counts {
+        self.probes.entry(label.to_owned()).or_default()
+    }
+
+    /// Count one finished transaction: a valid one under its flow, a broken
+    /// one under what was broken.
+    pub fn record(&mut self, flow: Flow, probe: Option<&str>, verdict: Verdict, finding: bool) {
+        let counts = match probe {
+            Some(label) => self.probe(label),
+            None => self.flow(flow),
+        };
         match verdict {
             Verdict::Pass if !finding => counts.passed += 1,
             // A pass with a missing note or a detour is still a finding.
@@ -156,8 +176,9 @@ impl Report {
 
     fn heartbeat(&self) {
         let total = |pick: fn(&Counts) -> u64| self.flows.values().map(pick).sum::<u64>();
+        let probes = |pick: fn(&Counts) -> u64| self.probes.values().map(pick).sum::<u64>();
         eprintln!(
-            "[wave {}] {} tip={} in_flight={} sent={} passed={} failed={} build_failed={} findings={}",
+            "[wave {}] {} tip={} in_flight={} sent={} passed={} failed={} build_failed={} probes={} refused={} accepted={} findings={}",
             self.waves_completed,
             self.status,
             self.tip_height,
@@ -166,23 +187,59 @@ impl Report {
             total(|c| c.passed),
             total(|c| c.failed),
             total(|c| c.build_failed),
+            probes(|c| c.sent),
+            probes(|c| c.passed),
+            probes(|c| c.failed),
             self.findings,
         );
     }
+}
+
+/// Replace `path` whole, so a reader never sees half a file.
+fn write_whole(path: &Path, bytes: &[u8]) -> Result<()> {
+    let mut staged = path.as_os_str().to_owned();
+    staged.push(".tmp");
+    std::fs::write(&staged, bytes)
+        .and_then(|()| std::fs::rename(&staged, path))
+        .with_context(|| format!("Cannot save {}", path.display()))
 }
 
 /// One wallet and what the campaign remembers about it between waves.
 struct Actor {
     wallet: Wallet,
     book: CoinBook,
-    /// When each closed-pool flow last sent, for rationing.
-    last_closed: BTreeMap<Flow, Instant>,
+    /// When each closed-pool flow last sent, in Unix milliseconds by flow
+    /// name. Saved, so a restart does not hand out an extra send.
+    last_closed: BTreeMap<String, u64>,
+    last_closed_path: PathBuf,
     /// Flows left alone until a time, after a failed build.
     blocked: BTreeMap<Flow, Instant>,
     inventory: Option<Inventory>,
 }
 
 impl Actor {
+    fn open(session: &Session, wallet: Wallet) -> Result<Self> {
+        let book = CoinBook::open(&session.dir.join(format!("coins-{}.json", wallet.id)))?;
+        let last_closed_path = session.dir.join(format!("last-closed-{}.json", wallet.id));
+        let last_closed = match std::fs::read(&last_closed_path) {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .with_context(|| format!("Unreadable {}", last_closed_path.display()))?,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
+            Err(error) => {
+                return Err(error)
+                    .with_context(|| format!("Cannot read {}", last_closed_path.display()));
+            }
+        };
+        Ok(Self {
+            wallet,
+            book,
+            last_closed,
+            last_closed_path,
+            blocked: BTreeMap::new(),
+            inventory: None,
+        })
+    }
+
     fn notes_for(inventory: &Inventory, flow: Flow) -> usize {
         match flow {
             Flow::SaplingToPqTransparent => inventory.sapling.count,
@@ -192,17 +249,31 @@ impl Actor {
         }
     }
 
+    /// Remember that a closed-pool flow sent just now.
+    fn sent_closed(&mut self, flow: Flow) -> Result<()> {
+        self.last_closed
+            .insert(flow.name().to_owned(), journal::now_ms());
+        write_whole(
+            &self.last_closed_path,
+            &serde_json::to_vec(&self.last_closed)?,
+        )
+    }
+
     /// Whether `flow` may be chosen now: not backing off after a failed
     /// build, and, for a closed pool, within its ration.
-    fn allows(&self, inventory: &Inventory, flow: Flow, now: Instant, time_left: Duration) -> bool {
-        if self.blocked.get(&flow).is_some_and(|until| now < *until) {
+    fn allows(&self, inventory: &Inventory, flow: Flow, time_left: Duration) -> bool {
+        if self
+            .blocked
+            .get(&flow)
+            .is_some_and(|until| Instant::now() < *until)
+        {
             return false;
         }
         !flow.spends_closed_pool()
             || planner::closed_pool_due(
                 self.last_closed
-                    .get(&flow)
-                    .map(|at| now.duration_since(*at)),
+                    .get(flow.name())
+                    .map(|at| Duration::from_millis(journal::now_ms().saturating_sub(*at))),
                 time_left,
                 planner::sends_left(Self::notes_for(inventory, flow)),
             )
@@ -228,12 +299,64 @@ fn load_flights(path: &Path) -> Result<Vec<InFlight>> {
     sent.into_iter().map(InFlight::resume).collect()
 }
 
-fn save_flights(path: &Path, flights: &[InFlight]) -> Result<()> {
-    let sent: Vec<&Sent> = flights.iter().map(|flight| &flight.sent).collect();
-    let staged = path.with_extension("json.tmp");
-    std::fs::write(&staged, serde_json::to_vec(&sent)?)
-        .and_then(|()| std::fs::rename(&staged, path))
-        .with_context(|| format!("Cannot save {}", path.display()))
+/// Save the transactions being followed, and `staged`, one about to be sent.
+fn save_flights(path: &Path, flights: &[InFlight], staged: Option<&Sent>) -> Result<()> {
+    let sent: Vec<&Sent> = flights
+        .iter()
+        .map(|flight| &flight.sent)
+        .chain(staged)
+        .collect();
+    write_whole(path, &serde_json::to_vec(&sent)?)
+}
+
+/// Close every transaction being followed as cut short by a reset. Each one
+/// leaves the list only after its record is written.
+fn void_flights(
+    flights: &mut Vec<InFlight>,
+    journal: &Journal,
+    report: &mut Report,
+    tip: u32,
+    depth: Depth,
+    path: &Path,
+) -> Result<()> {
+    while let Some(flight) = flights.first_mut() {
+        let tip = tip.max(flight.sent.submitted_tip);
+        flight.tracked.reset(tip, depth, 0);
+        let trace = flight.finish(journal, tip, depth, None)?;
+        report.record(
+            flight.sent.flow,
+            flight.sent.probe.as_deref(),
+            trace.verdict,
+            trace.is_finding(),
+        );
+        flights.remove(0);
+    }
+    save_flights(path, flights, None)
+}
+
+/// A reset while the tool was stopped leaves transactions recorded under the
+/// old generation. Close them there, so none is left without a record.
+fn void_old_generations(
+    state: &Path,
+    current: &str,
+    depth: Depth,
+    report: &mut Report,
+) -> Result<()> {
+    let Ok(entries) = std::fs::read_dir(state) else {
+        return Ok(());
+    };
+    for entry in entries.flatten() {
+        let dir = entry.path();
+        if !dir.is_dir() || entry.file_name() == std::ffi::OsStr::new(current) {
+            continue;
+        }
+        let path = dir.join(IN_FLIGHT_FILE);
+        let mut flights = load_flights(&path)?;
+        if !flights.is_empty() {
+            void_flights(&mut flights, &Journal::open(&dir), report, 0, depth, &path)?;
+        }
+    }
+    Ok(())
 }
 
 /// Bytes used by the files under `dir`, two levels deep.
@@ -297,7 +420,8 @@ enum Wave {
     Reset,
     /// The devnet runs commits this build does not match; nothing was sent.
     Drift,
-    /// `idle` when no wallet could send and nothing is in flight.
+    /// `idle` when no wallet holds anything it could send and nothing is in
+    /// flight.
     Ran { idle: bool },
 }
 
@@ -322,13 +446,14 @@ impl Round<'_> {
         if let Ok(feed) = Feed::fetch(&self.config.status_url).await {
             if feed.network.generation != self.session.generation {
                 let tip = self.report.tip_height;
-                for mut flight in self.flights.drain(..) {
-                    flight.tracked.reset(tip, depth, 0);
-                    let trace = flight.finish(self.journal, tip, depth, None)?;
-                    self.report
-                        .record(flight.sent.flow, trace.verdict, trace.is_finding());
-                }
-                save_flights(&flights_path, self.flights)?;
+                void_flights(
+                    self.flights,
+                    self.journal,
+                    self.report,
+                    tip,
+                    depth,
+                    &flights_path,
+                )?;
                 return Ok(Wave::Reset);
             }
             self.report.pin_drift = feed.pin_drift().iter().map(ToString::to_string).collect();
@@ -347,15 +472,21 @@ impl Round<'_> {
                 flight.settle_coins(&mut actor.book)?;
             }
         }
+        // What was learned about each transaction must survive a restart.
+        save_flights(&flights_path, self.flights, None)?;
 
         let mut index = 0;
         while index < self.flights.len() {
             let flight = &self.flights[index];
             let verdict = flight.tracked.verdict(tip, depth);
-            // A transaction with an expiry height settles by itself. Only one
-            // without is given up on, since it could wait forever.
-            let overdue =
-                flight.sent.expiry_height.is_none() && flight.age() > self.config.options.max_wait;
+            // A transaction settles by itself once its expiry height passes.
+            // One that has not, well after that or with no expiry at all, is
+            // given up on so its wallet can send again.
+            let overdue = flight.age() > self.config.options.max_wait
+                && flight
+                    .sent
+                    .expiry_height
+                    .is_none_or(|expiry| tip > expiry.saturating_add(GIVE_UP_AFTER_EXPIRY));
             if verdict == Verdict::Pending && !overdue {
                 index += 1;
                 continue;
@@ -365,7 +496,7 @@ impl Round<'_> {
                 .iter_mut()
                 .find(|actor| actor.wallet.id == flight.sent.wallet);
             let effect = match (verdict, actor) {
-                (Verdict::Pass, Some(actor)) => {
+                (Verdict::Pass, Some(actor)) if !flight.is_probe() => {
                     match flight.check_effects(self.session, &mut actor.wallet).await {
                         Ok(effect) => effect,
                         // The wallet could not be rescanned: keep the
@@ -379,11 +510,36 @@ impl Round<'_> {
                 }
                 _ => None,
             };
-            let flight = self.flights.remove(index);
+            // It leaves the list only after its record is written.
             let trace = flight.finish(self.journal, tip, depth, effect)?;
-            self.report
-                .record(flight.sent.flow, trace.verdict, trace.is_finding());
-            save_flights(&flights_path, self.flights)?;
+            let flight = self.flights.remove(index);
+            self.report.record(
+                flight.sent.flow,
+                flight.sent.probe.as_deref(),
+                trace.verdict,
+                trace.is_finding(),
+            );
+            // Now and then a buried transaction is sent a second time. The
+            // node must refuse it, and the first copy must stay where it is.
+            let replay = !flight.is_probe()
+                && trace.verdict == Verdict::Pass
+                && !trace.is_finding()
+                && self.rng.draw() % 100 < self.config.probe_percent;
+            if replay {
+                let again = InFlight::submit_probe(
+                    &mut client,
+                    self.journal,
+                    &flight.sent.wallet,
+                    flight.sent.flow,
+                    &flight.sent.txid,
+                    run::REPLAY,
+                    &hex::decode(&flight.sent.raw_hex)?,
+                )
+                .await?;
+                self.report.probe(run::REPLAY).sent += 1;
+                self.flights.push(again);
+            }
+            save_flights(&flights_path, self.flights, None)?;
         }
 
         if !self.report.pin_drift.is_empty() {
@@ -392,41 +548,73 @@ impl Round<'_> {
 
         let mut idle = true;
         for actor in self.actors.iter_mut() {
-            let waiting = self
-                .flights
-                .iter()
-                .any(|flight| flight.sent.wallet == actor.wallet.id && !flight.is_mined());
+            let waiting = self.flights.iter().any(|flight| {
+                flight.sent.wallet == actor.wallet.id && !flight.is_probe() && !flight.is_mined()
+            });
             if waiting {
                 idle = false;
                 continue;
             }
             actor.wallet.sync(&mut client).await?;
             let inventory = actor.wallet.inventory()?;
-            let now = Instant::now();
             let plan = planner::choose(
                 &inventory,
                 actor.book.coins(),
-                |flow| actor.allows(&inventory, flow, now, self.time_left),
+                |flow| actor.allows(&inventory, flow, self.time_left),
                 self.config.max_pay,
                 self.rng,
             );
+            // Notes held back by the ration, or by a back-off, are still funds.
+            if !planner::possible(&inventory, actor.book.coins()).is_empty() {
+                idle = false;
+            }
             actor.inventory = Some(inventory);
             let Some(plan) = plan else {
                 continue;
             };
-            idle = false;
-            match run::build(self.session, &mut actor.wallet, &mut actor.book, &plan).await {
-                Ok(built) => {
-                    let flight =
-                        InFlight::submit(&mut client, self.journal, &actor.wallet.id, &built)
-                            .await?;
-                    if plan.flow.spends_closed_pool() {
-                        actor.last_closed.insert(plan.flow, Instant::now());
-                    }
-                    self.report.flow(plan.flow).sent += 1;
+            let built = run::build(self.session, &mut actor.wallet, &mut actor.book, &plan).await;
+            // Now and then a broken copy goes first. It must be refused, and
+            // must not stop the valid transaction that follows it.
+            if let Ok(built) = &built
+                && self.rng.draw() % 100 < self.config.probe_percent
+            {
+                let probe = Probe::ALL[(self.rng.draw() % Probe::ALL.len() as u64) as usize];
+                if let Some(broken) = probe.apply(&built.bytes, self.rng)? {
+                    let flight = InFlight::submit_probe(
+                        &mut client,
+                        self.journal,
+                        &actor.wallet.id,
+                        built.flow,
+                        &built.txid.to_string(),
+                        probe.name(),
+                        &broken,
+                    )
+                    .await?;
+                    self.report.probe(probe.name()).sent += 1;
                     self.flights.push(flight);
-                    save_flights(&flights_path, self.flights)?;
+                    save_flights(&flights_path, self.flights, None)?;
                 }
+            }
+            let staged = match built {
+                Ok(built) => {
+                    InFlight::stage(&mut client, self.journal, &actor.wallet.id, &built).await
+                }
+                Err(error) => Err(error),
+            };
+            match staged {
+                Ok(sent) => {
+                    // Saved before it is sent, so a crash in between cannot
+                    // lose it: the next run finds the record and sends it.
+                    save_flights(&flights_path, self.flights, Some(&sent))?;
+                    let flight = InFlight::send(&mut client, self.journal, sent).await?;
+                    self.flights.push(flight);
+                    save_flights(&flights_path, self.flights, None)?;
+                    self.report.flow(plan.flow).sent += 1;
+                    if plan.flow.spends_closed_pool() {
+                        actor.sent_closed(plan.flow)?;
+                    }
+                }
+                // Not built, or built too late to be sent.
                 Err(error) => {
                     let text = format!("{error:#}");
                     self.journal
@@ -448,11 +636,44 @@ impl Round<'_> {
     }
 }
 
+/// Everything one generation of the devnet needs before its first wave.
+async fn setup(
+    config: &Config,
+    report: &mut Report,
+) -> Result<(Session, Journal, Vec<Actor>, Vec<InFlight>)> {
+    let session = Session::start(
+        &config.status_url,
+        &config.ztreamer,
+        &config.state,
+        config.birthday,
+    )
+    .await?;
+    void_old_generations(
+        &config.state,
+        &session.generation,
+        config.options.depth,
+        report,
+    )?;
+    let journal = Journal::open(&session.dir);
+    let mut actors = vec![];
+    for wallet in session
+        .wallets(seeds::load(&config.wallets, &config.wallet_ids)?)
+        .await?
+    {
+        actors.push(Actor::open(&session, wallet)?);
+    }
+    let flights = load_flights(&session.dir.join(IN_FLIGHT_FILE))?;
+    Ok((session, journal, actors, flights))
+}
+
 /// Run the campaign until its duration ends, it is stopped, or it has nothing
 /// left to do and was told to stop when empty.
 pub async fn fuzz(config: &Config) -> Result<()> {
     std::fs::create_dir_all(&config.state)
         .with_context(|| format!("Cannot create {}", config.state.display()))?;
+    // A wallets file that cannot be used is a mistake to report at once, not
+    // an outage to wait out.
+    drop(seeds::load(&config.wallets, &config.wallet_ids)?);
     let stop = stop_flag();
     let started = Instant::now();
     let mut rng = Rng::new(config.seed);
@@ -469,15 +690,11 @@ pub async fn fuzz(config: &Config) -> Result<()> {
     };
 
     'generation: while !over(&stop) {
-        let session = match Session::start(
-            &config.status_url,
-            &config.ztreamer,
-            &config.state,
-            config.birthday,
-        )
-        .await
+        // Anything that fails here is retried: the devnet may be down, in the
+        // middle of a reset, or not yet at NU9.
+        let (session, mut journal, mut actors, mut flights) = match setup(config, &mut report).await
         {
-            Ok(session) => session,
+            Ok(parts) => parts,
             Err(error) => {
                 report.status = "waiting_for_devnet".into();
                 report.last_error = Some(format!("{error:#}"));
@@ -489,22 +706,6 @@ pub async fn fuzz(config: &Config) -> Result<()> {
         };
         report.generation = session.generation.clone();
         report.pin_drift = session.drift.iter().map(ToString::to_string).collect();
-        let mut journal = Journal::open(&session.dir);
-        let mut actors = vec![];
-        for wallet in session
-            .wallets(seeds::load(&config.wallets, &config.wallet_ids)?)
-            .await?
-        {
-            let book = CoinBook::open(&session.dir.join(format!("coins-{}.json", wallet.id)))?;
-            actors.push(Actor {
-                wallet,
-                book,
-                last_closed: BTreeMap::new(),
-                blocked: BTreeMap::new(),
-                inventory: None,
-            });
-        }
-        let mut flights = load_flights(&session.dir.join(IN_FLIGHT_FILE))?;
 
         while !over(&stop) {
             let time_left = config
@@ -601,7 +802,7 @@ mod tests {
             parse_duration("7d").unwrap(),
             Some(Duration::from_secs(604_800))
         );
-        for bad in ["", "24", "h", "1.5h", "-1h", "24hours"] {
+        for bad in ["", "24", "h", "1.5h", "-1h", "24hours", "24é"] {
             assert!(parse_duration(bad).is_err(), "{bad:?}");
         }
     }
@@ -610,17 +811,22 @@ mod tests {
     fn finished_transactions_are_counted_once_under_their_flow() {
         let mut report = Report::default();
         let flow = Flow::OrchardToPqIronwood;
-        report.record(flow, Verdict::Pass, false);
-        report.record(flow, Verdict::Pass, true);
-        report.record(flow, Verdict::Fail, true);
-        report.record(flow, Verdict::Void, false);
-        report.record(flow, Verdict::Pending, false);
+        report.record(flow, None, Verdict::Pass, false);
+        report.record(flow, None, Verdict::Pass, true);
+        report.record(flow, None, Verdict::Fail, true);
+        report.record(flow, None, Verdict::Void, false);
+        report.record(flow, None, Verdict::Pending, false);
+        // A broken transaction is counted under what was broken, not its flow.
+        report.record(flow, Some("expiry_moved"), Verdict::Pass, false);
+        report.record(flow, Some("expiry_moved"), Verdict::Fail, true);
+        let probe = &report.probes["expiry_moved"];
+        assert_eq!((probe.passed, probe.failed), (1, 1));
         let counts = &report.flows[flow.name()];
         assert_eq!(
             (counts.passed, counts.failed, counts.void, counts.unresolved),
             (1, 2, 1, 1)
         );
-        assert_eq!(report.findings, 2);
+        assert_eq!(report.findings, 3);
     }
 
     #[test]
@@ -662,9 +868,12 @@ mod tests {
             notes_made: vec![4, 5],
             build_ms: 6,
             submitted_tip: 7,
+            probe: None,
+            answer_only: false,
+            acknowledged: false,
         };
         let flights = vec![InFlight::resume(sent).unwrap()];
-        save_flights(&path, &flights).unwrap();
+        save_flights(&path, &flights, None).unwrap();
         let loaded = load_flights(&path).unwrap();
         assert_eq!(loaded.len(), 1);
         assert_eq!(loaded[0].sent.notes_made, [4, 5]);
@@ -675,5 +884,92 @@ mod tests {
         let top = std::fs::metadata(&path).unwrap().len();
         assert_eq!(state_bytes(dir.path()), top + 10);
         assert_eq!(state_bytes(&dir.path().join("missing")), 0);
+    }
+
+    fn flight(trace_id: u64) -> InFlight {
+        InFlight::resume(Sent {
+            trace_id,
+            wallet: "w".into(),
+            flow: Flow::IronwoodToPqIronwood,
+            txid: "00".repeat(32),
+            raw_hex: "abcd".into(),
+            expiry_height: Some(120),
+            fee: 1,
+            notes_spent: 2,
+            coins_spent: vec![],
+            coins_made: vec![],
+            notes_made: vec![],
+            build_ms: 0,
+            submitted_tip: 100,
+            probe: None,
+            answer_only: false,
+            acknowledged: false,
+        })
+        .unwrap()
+    }
+
+    fn traces(dir: &Path) -> Vec<serde_json::Value> {
+        std::fs::read_to_string(dir.join(journal::TRACES))
+            .unwrap_or_default()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn a_transaction_staged_before_a_crash_is_found_and_sent_by_the_next_run() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(IN_FLIGHT_FILE);
+        let followed = vec![flight(1)];
+        let staged = flight(2).sent;
+        save_flights(&path, &followed, Some(&staged)).unwrap();
+        let loaded = load_flights(&path).unwrap();
+        let ids: Vec<u64> = loaded.iter().map(|flight| flight.sent.trace_id).collect();
+        assert_eq!(ids, [1, 2]);
+        // Its answer is unknown, so it is sent again if it is nowhere.
+        assert!(loaded[1].tracked.needs_resend(100));
+    }
+
+    #[test]
+    fn a_reset_closes_every_followed_transaction_with_a_record_here_and_in_old_generations() {
+        let state = tempfile::tempdir().unwrap();
+        let old = state.path().join("old");
+        let current = state.path().join("current");
+        for dir in [&old, &current] {
+            std::fs::create_dir(dir).unwrap();
+            save_flights(&dir.join(IN_FLIGHT_FILE), &[flight(1), flight(2)], None).unwrap();
+        }
+        let mut report = Report::default();
+
+        // A reset noticed while stopped: only the old generation is closed.
+        void_old_generations(state.path(), "current", Depth(3), &mut report).unwrap();
+        assert!(load_flights(&old.join(IN_FLIGHT_FILE)).unwrap().is_empty());
+        assert_eq!(
+            load_flights(&current.join(IN_FLIGHT_FILE)).unwrap().len(),
+            2
+        );
+        let written = traces(&old);
+        assert_eq!(written.len(), 2);
+        assert_eq!(written[0]["verdict"], "void");
+        assert_eq!(written[0]["final_state"], "chain_reset");
+        assert!(traces(&current).is_empty());
+        assert_eq!(report.flows["ironwood_to_pq_ironwood"].void, 2);
+        assert_eq!(report.findings, 0);
+
+        // A reset noticed while running: the list empties as records are written.
+        let path = current.join(IN_FLIGHT_FILE);
+        let mut flights = load_flights(&path).unwrap();
+        void_flights(
+            &mut flights,
+            &Journal::open(&current),
+            &mut report,
+            130,
+            Depth(3),
+            &path,
+        )
+        .unwrap();
+        assert!(flights.is_empty() && load_flights(&path).unwrap().is_empty());
+        assert_eq!(traces(&current).len(), 2);
+        assert_eq!(report.flows["ironwood_to_pq_ironwood"].void, 4);
     }
 }

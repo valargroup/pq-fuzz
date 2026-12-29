@@ -42,6 +42,8 @@ pub enum State {
     UnexpectedAccept,
     /// The devnet was reset before the outcome was known.
     ChainReset,
+    /// The node never answered, and for this transaction only its answer counts.
+    Unanswered,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -91,6 +93,10 @@ pub struct Tracked {
     /// Whether the node is known to have received it: it said yes, or the
     /// transaction was seen in the mempool or a block.
     acknowledged: bool,
+    /// Whether only the node's answer to the submission judges it. True for a
+    /// broken transaction that cannot be looked up on its own: it shares its
+    /// ID with a valid one, or has no readable ID at all.
+    answer_only: bool,
 }
 
 /// Blocks a mined transaction must be buried under, and blocks a refused one
@@ -129,7 +135,19 @@ impl Tracked {
             submitted_tip: None,
             absences: 0,
             acknowledged: false,
+            answer_only: false,
         }
+    }
+
+    /// Judge by the node's answer to the submission alone.
+    pub fn answer_only(mut self) -> Self {
+        self.answer_only = true;
+        self
+    }
+
+    /// The node gave no answer, and nothing else can settle this transaction.
+    pub fn unanswered(&mut self, tip: u32, at_ms: u64) {
+        self.go(State::Unanswered, tip, at_ms);
     }
 
     fn go(&mut self, to: State, tip: u32, at_ms: u64) -> bool {
@@ -170,9 +188,36 @@ impl Tracked {
     }
 
     /// Whether the transaction should be sent again: the node never answered
-    /// and it has not been seen anywhere, so it may never have arrived.
-    pub fn needs_resend(&self) -> bool {
-        self.state == State::Submitted && !self.acknowledged
+    /// and it has not been seen anywhere, so it may never have arrived. Not
+    /// once it has expired, when a refusal would say nothing.
+    pub fn needs_resend(&self, tip: u32) -> bool {
+        self.state == State::Submitted
+            && !self.acknowledged
+            && self.expiry_height.is_none_or(|expiry| tip < expiry)
+    }
+
+    /// Record the node's answer to a second sending. The node has now seen
+    /// the transaction either way. For a valid one a refusal is kept for the
+    /// record but decides nothing, since a node refuses what it already
+    /// holds: the chain settles it.
+    pub fn resent(&mut self, answer: Result<(), (i32, String)>, tip: u32, at_ms: u64) {
+        if self.expectation == Expectation::Reject {
+            return self.submitted(Some(answer), tip, at_ms);
+        }
+        self.acknowledged = true;
+        if let Err(rejection) = answer {
+            self.rejection = Some(rejection);
+        }
+    }
+
+    /// Whether the node is known to have received the transaction.
+    pub fn acknowledged(&self) -> bool {
+        self.acknowledged
+    }
+
+    /// The node is known, from before a restart, to have received it.
+    pub fn acknowledge(&mut self) {
+        self.acknowledged = true;
     }
 
     /// Apply one answer from the wallet server. Returns whether the state changed.
@@ -225,6 +270,9 @@ impl Tracked {
                 if self.state == State::Committed {
                     self.mined_height = None;
                     self.go(State::ReorgedOut, tip, at_ms)
+                } else if self.expiry_height.is_some_and(|expiry| tip > expiry) {
+                    // Only on a fork, and too late to be mined on the best chain.
+                    self.go(State::Expired, tip, at_ms)
                 } else {
                     false
                 }
@@ -265,7 +313,7 @@ impl Tracked {
     pub fn verdict(&self, tip: u32, depth: Depth) -> Verdict {
         use Expectation::{AcceptAndConfirm, Reject};
         match (self.expectation, self.state) {
-            (_, State::ChainReset) => Verdict::Void,
+            (_, State::ChainReset | State::Unanswered) => Verdict::Void,
             (_, State::BytesTampered | State::UnexpectedAccept) => Verdict::Fail,
             (AcceptAndConfirm, State::DeeplyConfirmed) => Verdict::Pass,
             (AcceptAndConfirm, State::Rejected) => Verdict::Fail,
@@ -273,7 +321,9 @@ impl Tracked {
             // The node never answered and the transaction never appeared: it
             // most likely never arrived, which says nothing about the node.
             (AcceptAndConfirm, State::Expired) => Verdict::Void,
-            (Reject, State::Rejected) if self.quiet(tip, depth) => Verdict::Pass,
+            (Reject, State::Rejected) if self.answer_only || self.quiet(tip, depth) => {
+                Verdict::Pass
+            }
             // A broken transaction the node never answered about, and that never
             // appeared before its expiry, was not accepted.
             (Reject, State::Expired) => Verdict::Pass,
@@ -467,6 +517,25 @@ mod tests {
     }
 
     #[test]
+    fn a_broken_transaction_judged_by_the_answer_alone_needs_no_waiting() {
+        let answer_only = || broken(b"bad").answer_only();
+        let mut tx = answer_only();
+        tx.submitted(Some(Err((-25, "invalid".into()))), 100, 5);
+        assert_eq!(tx.verdict(100, DEPTH), Verdict::Pass);
+
+        let mut tx = answer_only();
+        tx.submitted(Some(Ok(())), 100, 5);
+        assert_eq!(tx.verdict(100, DEPTH), Verdict::Fail);
+
+        let mut tx = answer_only();
+        tx.unanswered(100, 5);
+        assert_eq!(
+            (tx.state, tx.verdict(100, DEPTH)),
+            (State::Unanswered, Verdict::Void)
+        );
+    }
+
+    #[test]
     fn an_unanswered_submission_is_settled_by_what_the_chain_shows() {
         let mut tx = valid(b"tx");
         tx.submitted(None, 100, 5);
@@ -478,7 +547,7 @@ mod tests {
         // and expiring then says nothing about the node.
         let mut tx = valid(b"tx");
         tx.submitted(None, 100, 5);
-        assert!(tx.needs_resend());
+        assert!(tx.needs_resend(119) && !tx.needs_resend(120));
         tx.observe(&Seen::Absent, 121, DEPTH, 10);
         assert_eq!(
             (tx.state, tx.verdict(121, DEPTH)),
@@ -488,9 +557,42 @@ mod tests {
         // A later answer, or a sighting, ends the resending.
         let mut tx = valid(b"tx");
         tx.submitted(None, 100, 5);
-        tx.submitted(Some(Ok(())), 101, 6);
-        assert!(!tx.needs_resend());
+        tx.resent(Ok(()), 101, 6);
+        assert!(!tx.needs_resend(101));
         assert_eq!(tx.events.len(), 1);
+
+        // A node refuses what it already holds, so a refusal of the second
+        // sending decides nothing: the transaction is mined and passes.
+        let mut tx = valid(b"tx");
+        tx.submitted(None, 100, 5);
+        tx.resent(Err((-27, "already in mempool".into())), 101, 6);
+        assert_eq!(tx.state, State::Submitted);
+        assert!(!tx.needs_resend(101));
+        tx.observe(&Seen::Mined(102, b"tx".to_vec()), 104, DEPTH, 10);
+        assert_eq!(tx.verdict(104, DEPTH), Verdict::Pass);
+        // If it never appears, the refusal is in the record of the failure.
+        let mut tx = valid(b"tx");
+        tx.submitted(None, 100, 5);
+        tx.resent(Err((-26, "bad proof".into())), 101, 6);
+        tx.observe(&Seen::Absent, 121, DEPTH, 10);
+        assert_eq!(tx.verdict(121, DEPTH), Verdict::Fail);
+        assert_eq!(tx.rejection, Some((-26, "bad proof".into())));
+
+        // Seen only on a fork until it can no longer be mined: it expired.
+        let mut tx = valid(b"tx");
+        tx.submitted(Some(Ok(())), 100, 5);
+        assert!(!tx.observe(&Seen::Orphaned(b"tx".to_vec()), 110, DEPTH, 6));
+        assert!(tx.observe(&Seen::Orphaned(b"tx".to_vec()), 121, DEPTH, 7));
+        assert_eq!(
+            (tx.state, tx.verdict(121, DEPTH)),
+            (State::Expired, Verdict::Fail)
+        );
+
+        // A broken transaction that is sent again is judged by that answer.
+        let mut tx = broken(b"bad");
+        tx.submitted(None, 100, 5);
+        tx.resent(Err((-25, "invalid".into())), 101, 6);
+        assert_eq!(tx.state, State::Rejected);
         let mut tx = valid(b"tx");
         tx.submitted(None, 100, 5);
         tx.observe(&Seen::Mempool(b"tx".to_vec()), 100, DEPTH, 6);

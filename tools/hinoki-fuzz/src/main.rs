@@ -3,9 +3,12 @@ use clap::{Args, Parser, Subcommand};
 use hinoki_fuzz::{
     campaign::{self, Config},
     coins::CoinBook,
-    flows::Flow,
+    flows::{self, Flow},
     journal::Journal,
+    net,
     oracle::Depth,
+    planner::Rng,
+    probes::Probe,
     run::{self, Options},
     seeds,
     session::Session,
@@ -107,6 +110,21 @@ enum Command {
         /// Largest amount an unshield pays, in zatoshis.
         #[arg(long, default_value_t = 1_000_000)]
         max_pay: u64,
+        /// Out of 100 valid transactions, how many are preceded by a broken copy the node
+        /// must refuse, and how many are sent a second time once buried. 0 sends none.
+        #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u64).range(0..=100))]
+        probe_percent: u64,
+    },
+    /// Take a transaction that is already mined and send it a second time, then once in each
+    /// broken form. The node must refuse every one. Needs no wallet and no funds.
+    ProbeMined {
+        /// The transaction to use, as shown by an explorer. Defaults to the newest one of
+        /// the five kinds found in recent blocks.
+        #[arg(long)]
+        txid: Option<String>,
+        /// How many blocks back from the tip to search when no transaction is named.
+        #[arg(long, default_value_t = 2_000)]
+        search_blocks: u32,
     },
     /// Print the status file of the last or current run.
     Status,
@@ -135,6 +153,7 @@ async fn main() -> Result<()> {
             stop_when_empty,
             seed,
             max_pay,
+            probe_percent,
         } => {
             let config = Config {
                 wallets: target
@@ -155,6 +174,7 @@ async fn main() -> Result<()> {
                 stop_when_empty,
                 seed: seed.unwrap_or_else(hinoki_fuzz::journal::now_ms),
                 max_pay,
+                probe_percent,
             };
             return campaign::fuzz(&config).await;
         }
@@ -221,6 +241,103 @@ async fn main() -> Result<()> {
                 "wallets": rows,
             });
             println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        Command::ProbeMined {
+            txid,
+            search_blocks,
+        } => {
+            let mut client = session.client();
+            let tip = u32::try_from(net::tip(&mut client).await?.1.height)?;
+            // (wire-order ID, bytes, kind) of a mined transaction of one of the five kinds.
+            let mut found = None;
+            if let Some(txid) = txid {
+                let id = flows::txid_bytes(&txid)?;
+                if let net::Seen::Mined(_, bytes) = net::lookup(&mut client, id).await? {
+                    let flow = flows::decode(&bytes)
+                        .ok()
+                        .and_then(|tx| flows::classify(&tx));
+                    found = flow.map(|flow| (id, bytes, flow));
+                }
+            } else {
+                let first = session.params.nu9().max(tip.saturating_sub(search_blocks));
+                let mut end = tip;
+                'search: while end >= first {
+                    let start = first.max(end.saturating_sub(199));
+                    for block in net::blocks(&mut client, start, end).await?.iter().rev() {
+                        for tx in block.vtx.iter().rev() {
+                            let Ok(id) = <[u8; 32]>::try_from(tx.txid.as_slice()) else {
+                                continue;
+                            };
+                            let net::Seen::Mined(_, bytes) = net::lookup(&mut client, id).await?
+                            else {
+                                continue;
+                            };
+                            let flow = flows::decode(&bytes)
+                                .ok()
+                                .and_then(|tx| flows::classify(&tx));
+                            if let Some(flow) = flow {
+                                found = Some((id, bytes, flow));
+                                break 'search;
+                            }
+                        }
+                    }
+                    if start == first {
+                        break;
+                    }
+                    end = start - 1;
+                }
+            }
+            let (id, bytes, flow) = found.context(
+                "No mined transaction of the five kinds was found; name one with --txid",
+            )?;
+            let txid = zcash_protocol::TxId::from_bytes(id).to_string();
+            let mut journal = Journal::open(&session.dir);
+            let mut rng = Rng::new(hinoki_fuzz::journal::now_ms());
+            let mut sends = vec![(run::REPLAY, bytes.clone())];
+            for probe in Probe::ALL {
+                if let Some(broken) = probe.apply(&bytes, &mut rng)? {
+                    sends.push((probe.name(), broken));
+                }
+            }
+            let mut flights = vec![];
+            for (label, bytes) in sends {
+                flights.push(
+                    run::InFlight::submit_probe(
+                        &mut client,
+                        &mut journal,
+                        "none",
+                        flow,
+                        &txid,
+                        label,
+                        &bytes,
+                    )
+                    .await?,
+                );
+            }
+            // A broken copy with an ID of its own must also stay away for a few blocks.
+            let depth = Depth(3);
+            let deadline = std::time::Instant::now() + Duration::from_secs(300);
+            let mut tip = tip;
+            while flights
+                .iter()
+                .any(|flight| !flight.tracked.is_final(tip, depth))
+                && std::time::Instant::now() < deadline
+            {
+                tokio::time::sleep(Duration::from_secs(10)).await;
+                if let Ok((_, block)) = net::tip(&mut client).await {
+                    tip = u32::try_from(block.height).unwrap_or(tip);
+                }
+                for flight in &mut flights {
+                    flight.poll(&mut client, tip, &journal, depth).await?;
+                }
+            }
+            let mut results = vec![];
+            for flight in &flights {
+                results.push(flight.finish(&journal, tip, depth, None)?);
+            }
+            let accepted = results.iter().any(|trace| trace.is_finding());
+            println!("{}", serde_json::to_string_pretty(&results)?);
+            anyhow::ensure!(!accepted, "The node took a transaction it must refuse");
         }
         Command::RunOnce {
             flow,
