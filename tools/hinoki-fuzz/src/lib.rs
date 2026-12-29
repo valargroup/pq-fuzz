@@ -2,6 +2,7 @@
 //!
 //! It builds, proves and signs transactions the way a wallet does, sends them
 //! through the wallet server, and follows each one until it is mined or refused.
+pub mod campaign;
 pub mod chain;
 pub mod coins;
 pub mod flows;

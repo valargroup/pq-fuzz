@@ -1,6 +1,7 @@
 use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand};
 use hinoki_fuzz::{
+    campaign::{self, Config},
     coins::CoinBook,
     flows::Flow,
     journal::Journal,
@@ -82,11 +83,98 @@ enum Command {
         #[arg(long, default_value_t = 100_000)]
         pay: u64,
     },
+    /// Keep every selected wallet sending valid transactions of all five kinds and
+    /// follow each one, until the duration ends or the run is stopped.
+    Fuzz {
+        /// How long to run: 45s, 90m, 24h, 7d or forever.
+        #[arg(long, default_value = "24h")]
+        duration: String,
+        /// Seconds between waves.
+        #[arg(long, default_value_t = 10)]
+        cooldown_secs: u64,
+        /// Blocks a transaction must be buried under to pass.
+        #[arg(long, default_value_t = 3)]
+        depth: u32,
+        /// Stop when the state directory grows past this many bytes.
+        #[arg(long, default_value_t = 5_000_000_000)]
+        max_state_bytes: u64,
+        /// Stop, instead of waiting for funds, when no wallet can send anything.
+        #[arg(long)]
+        stop_when_empty: bool,
+        /// Seed for the choices the run makes. Defaults to the clock; the status file records it.
+        #[arg(long)]
+        seed: Option<u64>,
+        /// Largest amount an unshield pays, in zatoshis.
+        #[arg(long, default_value_t = 1_000_000)]
+        max_pay: u64,
+    },
+    /// Print the status file of the last or current run.
+    Status,
+    /// Make new wallets reserved for this tool and write them to a new wallets file.
+    /// Only wallet IDs are printed; the file holds the recovery phrases.
+    Keygen {
+        /// The file to create. An existing file is never replaced.
+        #[arg(long)]
+        out: PathBuf,
+        /// How many wallets to make.
+        #[arg(long, default_value_t = 2)]
+        count: usize,
+    },
 }
 
 #[tokio::main]
 async fn main() -> Result<()> {
     let Cli { target, command } = Cli::parse();
+    // The long run and the status reader manage the devnet connection themselves.
+    let command = match command {
+        Command::Fuzz {
+            duration,
+            cooldown_secs,
+            depth,
+            max_state_bytes,
+            stop_when_empty,
+            seed,
+            max_pay,
+        } => {
+            let config = Config {
+                wallets: target
+                    .wallets
+                    .context("Give the wallets file with --wallets or NU9_TEST_WALLETS")?,
+                status_url: target.status_url,
+                ztreamer: target.ztreamer,
+                state: target.state,
+                birthday: target.birthday,
+                wallet_ids: target.wallet_ids,
+                options: Options {
+                    depth: Depth(depth),
+                    ..Default::default()
+                },
+                duration: campaign::parse_duration(&duration)?,
+                cooldown: Duration::from_secs(cooldown_secs),
+                max_state_bytes,
+                stop_when_empty,
+                seed: seed.unwrap_or_else(hinoki_fuzz::journal::now_ms),
+                max_pay,
+            };
+            return campaign::fuzz(&config).await;
+        }
+        Command::Status => {
+            let path = target.state.join(campaign::STATUS_FILE);
+            let text = std::fs::read_to_string(&path)
+                .with_context(|| format!("No run has written {}", path.display()))?;
+            print!("{text}");
+            return Ok(());
+        }
+        Command::Keygen { out, count } => {
+            let ids = seeds::generate(&out, count)?;
+            println!(
+                "{}",
+                serde_json::json!({"file": out, "wallets": ids, "app": seeds::FUZZ_APP})
+            );
+            return Ok(());
+        }
+        other => other,
+    };
     let session = Session::start(
         &target.status_url,
         &target.ztreamer,
@@ -98,6 +186,9 @@ async fn main() -> Result<()> {
         eprintln!("pin drift: {drift}");
     }
     match command {
+        Command::Fuzz { .. } | Command::Status | Command::Keygen { .. } => {
+            unreachable!("handled above")
+        }
         Command::Inventory { throwaway } => {
             let seeds = if throwaway {
                 let seed: [u8; 32] = rand::rng().random();

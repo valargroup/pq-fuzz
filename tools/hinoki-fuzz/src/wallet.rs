@@ -11,8 +11,8 @@ use crate::{
 use anyhow::{Context, Result, anyhow, ensure};
 use rand::{rand_core::UnwrapErr, rngs::SysRng};
 use secrecy::{ExposeSecret, SecretVec};
-use serde::Serialize;
-use std::path::Path;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
 use zcash_client_backend::{
     data_api::{
         Account, AccountBirthday, AccountPurpose, InputSource, WalletRead, WalletWrite,
@@ -56,8 +56,9 @@ impl BlockSource for Blocks<'_> {
     }
 }
 
-/// Unspent, mined, unlocked notes of one pool in one account.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+/// Unspent, mined, unlocked notes of one pool in one account. Notes of 5,000
+/// zatoshis or less are left out: the wallet library never selects them.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Notes {
     pub count: usize,
     pub zatoshis: u64,
@@ -67,7 +68,7 @@ pub struct Notes {
 }
 
 /// What a wallet can still spend, by source.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Inventory {
     pub height: u32,
     pub sapling: Notes,
@@ -86,6 +87,7 @@ pub struct Wallet {
     pub payment: AccountUuid,
     seed: SecretVec<u8>,
     birthday: u32,
+    path: PathBuf,
 }
 
 impl Wallet {
@@ -139,6 +141,7 @@ impl Wallet {
             payment,
             seed,
             birthday: first_block,
+            path: path.to_owned(),
         })
     }
 
@@ -241,22 +244,31 @@ impl Wallet {
         })
     }
 
-    /// Values of the unspent notes `txid` paid to the payment account.
+    /// Values of every Ironwood note the mined transaction `txid` paid to the
+    /// payment account, spent since or not and however small. Read straight
+    /// from the wallet's tables, because the library's note selection leaves
+    /// out notes too small to be worth spending.
     pub fn received(&self, txid: &zcash_protocol::TxId) -> Result<Vec<u64>> {
-        let tip = self.scanned()?.context("Scan the wallet first")?;
-        let notes = self.db.select_unspent_notes(
-            self.payment,
-            &[ShieldedPool::Ironwood],
-            BlockHeight::from(tip + 1).into(),
-            &[],
-            LockFilter::Policy(&LockedInputPolicy::Exclude),
+        let conn = rusqlite::Connection::open_with_flags(
+            &self.path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )
+        .with_context(|| format!("Cannot read {}", self.path.display()))?;
+        let mut query = conn.prepare(
+            "SELECT rn.value FROM ironwood_received_notes rn
+             JOIN transactions t ON t.id_tx = rn.transaction_id
+             JOIN accounts a ON a.id = rn.account_id
+             WHERE t.txid = ?1 AND a.uuid = ?2 AND t.mined_height IS NOT NULL
+             ORDER BY rn.value",
         )?;
-        Ok(notes
-            .ironwood()
-            .iter()
-            .filter(|note| note.txid() == txid)
-            .map(|note| note.note().value().inner())
-            .collect())
+        let account = self.payment.expose_uuid();
+        let values = query
+            .query_map(
+                rusqlite::params![txid.as_ref().as_slice(), account.as_bytes().as_slice()],
+                |row| row.get::<_, u64>(0),
+            )?
+            .collect::<Result<Vec<u64>, _>>()?;
+        Ok(values)
     }
 
     /// Count what each account can spend as of the last scanned block.
@@ -275,4 +287,46 @@ impl Wallet {
 fn keys(params: &Devnet, seed: &SecretVec<u8>) -> Result<SpendingKeys> {
     SpendingKeys::from_seed(params, seed.expose_secret(), zip32::AccountId::ZERO)
         .context("The seed cannot derive spending keys")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn open(dir: &Path, seed: u8) -> Result<Wallet> {
+        // The state of empty note trees, as the wallet server would report it.
+        let prior = TreeState {
+            network: "test".into(),
+            height: 4_793_852,
+            hash: "00".repeat(32),
+            time: 0,
+            sapling_tree: "000000".into(),
+            orchard_tree: "000000".into(),
+            ironwood_tree: "000000".into(),
+        };
+        Wallet::open(
+            &dir.join("wallet.sqlite"),
+            "w",
+            Devnet::new(4_726_000, 4_795_153).unwrap(),
+            SecretVec::new(vec![seed; 32]),
+            &prior,
+        )
+    }
+
+    #[test]
+    fn a_wallet_file_serves_one_seed_and_answers_which_notes_a_transaction_paid() {
+        let dir = tempfile::tempdir().unwrap();
+        let wallet = open(dir.path(), 7).unwrap();
+        let accounts = (wallet.legacy, wallet.payment);
+        assert_ne!(accounts.0, accounts.1);
+        // The query runs against the wallet's real tables; nothing was received yet.
+        let unknown = zcash_protocol::TxId::from_bytes([1; 32]);
+        assert!(wallet.received(&unknown).unwrap().is_empty());
+        drop(wallet);
+
+        let again = open(dir.path(), 7).unwrap();
+        assert_eq!((again.legacy, again.payment), accounts);
+        drop(again);
+        assert!(open(dir.path(), 8).is_err());
+    }
 }

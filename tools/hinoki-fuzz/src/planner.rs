@@ -94,17 +94,18 @@ pub fn possible(inventory: &Inventory, coins: &[Coin]) -> Vec<Flow> {
 }
 
 /// Pick one transaction to build, or `None` when nothing can be sent now.
-/// `due` says whether a closed-pool flow's ration allows a send.
+/// `allowed` says whether a flow may be chosen now: the caller applies the
+/// closed pools' ration and any back-off.
 pub fn choose(
     inventory: &Inventory,
     coins: &[Coin],
-    due: impl Fn(Flow) -> bool,
+    allowed: impl Fn(Flow) -> bool,
     max_pay: u64,
     rng: &mut Rng,
 ) -> Option<Plan> {
     let candidates: Vec<Flow> = possible(inventory, coins)
         .into_iter()
-        .filter(|flow| !flow.spends_closed_pool() || due(*flow))
+        .filter(|flow| allowed(*flow))
         .collect();
     if candidates.is_empty() {
         return None;
@@ -224,7 +225,14 @@ mod tests {
         let mut rng = Rng::new(1);
         let mut seen = std::collections::BTreeSet::new();
         for _ in 0..200 {
-            let plan = choose(&inventory, &coins, |_| false, 250_000, &mut rng).unwrap();
+            let plan = choose(
+                &inventory,
+                &coins,
+                |flow| !flow.spends_closed_pool(),
+                250_000,
+                &mut rng,
+            )
+            .unwrap();
             seen.insert(plan.flow);
             match plan.flow {
                 Flow::PqTransparentToPqIronwood => {

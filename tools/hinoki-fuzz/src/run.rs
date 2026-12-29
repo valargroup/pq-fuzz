@@ -173,6 +173,12 @@ impl InFlight {
         built: &Built,
     ) -> Result<Self> {
         let expiry = u32::from(flows::decode(&built.bytes)?.expiry_height());
+        let tip = u32::try_from(net::tip(client).await?.1.height)?;
+        anyhow::ensure!(
+            expiry == 0 || tip < expiry,
+            "Building took {} ms and the transaction expired at block {expiry} before it could be sent (tip {tip})",
+            built.build_ms
+        );
         let mut flight = Self::new(Sent {
             trace_id: journal.next_id(),
             wallet: wallet.to_owned(),
@@ -186,7 +192,7 @@ impl InFlight {
             coins_made: built.coins_made.clone(),
             notes_made: built.notes_made.clone(),
             build_ms: built.build_ms,
-            submitted_tip: u32::try_from(net::tip(client).await?.1.height)?,
+            submitted_tip: tip,
         })?;
         let asked = Instant::now();
         // An error here means the node never answered; the chain will tell.
@@ -208,12 +214,18 @@ impl InFlight {
         Ok(flight)
     }
 
+    /// Time since it was sent, or since this run picked it up.
+    pub fn age(&self) -> Duration {
+        self.started.elapsed()
+    }
+
     pub fn txid(&self) -> Result<TxId> {
         Ok(TxId::from_bytes(flows::txid_bytes(&self.sent.txid)?))
     }
 
     /// Ask the wallet server where the transaction is and apply the answer.
-    /// A failed lookup changes nothing.
+    /// A failed lookup changes nothing. A transaction the node never answered
+    /// about, and that is nowhere to be found, is sent again.
     pub async fn poll(
         &mut self,
         client: &mut Client,
@@ -229,7 +241,17 @@ impl InFlight {
         };
         let before = self.tracked.events.len();
         let at_ms = self.started.elapsed().as_millis() as u64;
-        if self.tracked.observe(&seen, tip, depth, at_ms) {
+        let mut changed = self.tracked.observe(&seen, tip, depth, at_ms);
+        // The node never answered and the transaction is nowhere: it may never
+        // have arrived, so send it again.
+        if seen == net::Seen::Absent && self.tracked.needs_resend() {
+            let bytes = hex::decode(&self.sent.raw_hex)?;
+            if let Ok(answer) = net::submit(client, bytes).await {
+                self.tracked.submitted(Some(answer), tip, at_ms);
+                changed = true;
+            }
+        }
+        if changed {
             journal.lifecycle(&self.tracked, before)?;
             for event in &self.tracked.events[before..] {
                 if matches!(event.to, State::MempoolAccepted | State::Committed) {
@@ -362,8 +384,12 @@ pub async fn run_once(
             .await?;
         flight.settle_coins(book)?;
     }
+    // A check that cannot run is reported with the trace, never instead of it.
     let effect_error = if flight.tracked.verdict(tip, options.depth) == Verdict::Pass {
-        flight.check_effects(session, wallet).await?
+        flight
+            .check_effects(session, wallet)
+            .await
+            .unwrap_or_else(|error| Some(format!("could not check the wallet: {error:#}")))
     } else {
         None
     };

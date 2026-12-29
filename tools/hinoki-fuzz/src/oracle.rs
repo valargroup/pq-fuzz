@@ -52,7 +52,8 @@ pub enum Verdict {
     Pass,
     /// The expectation failed: a finding.
     Fail,
-    /// The outcome cannot be judged (devnet reset).
+    /// The outcome cannot be judged: the devnet was reset, or the transaction
+    /// never reached the node.
     Void,
 }
 
@@ -87,6 +88,9 @@ pub struct Tracked {
     submitted_tip: Option<u32>,
     /// Consecutive answers of "not there" while it was expected in the mempool.
     absences: u32,
+    /// Whether the node is known to have received it: it said yes, or the
+    /// transaction was seen in the mempool or a block.
+    acknowledged: bool,
 }
 
 /// Blocks a mined transaction must be buried under, and blocks a refused one
@@ -124,6 +128,7 @@ impl Tracked {
             events: vec![],
             submitted_tip: None,
             absences: 0,
+            acknowledged: false,
         }
     }
 
@@ -151,12 +156,23 @@ impl Tracked {
                 self.go(State::Rejected, tip, at_ms);
             }
             Some(Ok(())) if self.expectation == Expectation::Reject => {
+                self.acknowledged = true;
                 self.go(State::UnexpectedAccept, tip, at_ms);
             }
-            Some(Ok(())) | None => {
+            Some(Ok(())) => {
+                self.acknowledged = true;
+                self.go(State::Submitted, tip, at_ms);
+            }
+            None => {
                 self.go(State::Submitted, tip, at_ms);
             }
         }
+    }
+
+    /// Whether the transaction should be sent again: the node never answered
+    /// and it has not been seen anywhere, so it may never have arrived.
+    pub fn needs_resend(&self) -> bool {
+        self.state == State::Submitted && !self.acknowledged
     }
 
     /// Apply one answer from the wallet server. Returns whether the state changed.
@@ -164,14 +180,21 @@ impl Tracked {
         if self.is_final(tip, depth) {
             return false;
         }
-        let same = |bytes: &[u8]| sha256_hex(bytes) == self.raw_bytes_sha256;
-        match seen {
-            Seen::Mined(_, bytes) | Seen::Mempool(bytes) | Seen::Orphaned(bytes)
-                if !same(bytes) =>
-            {
-                self.go(State::BytesTampered, tip, at_ms)
+        let differs = match seen {
+            Seen::Mined(_, bytes) | Seen::Mempool(bytes) | Seen::Orphaned(bytes) => {
+                sha256_hex(bytes) != self.raw_bytes_sha256
             }
-            Seen::Mined(..) | Seen::Mempool(_) if self.expectation == Expectation::Reject => {
+            Seen::Absent => false,
+        };
+        if !matches!(seen, Seen::Absent) {
+            self.acknowledged = true;
+        }
+        match seen {
+            _ if differs => self.go(State::BytesTampered, tip, at_ms),
+            // A block on a fork counts: some node took the transaction.
+            Seen::Mined(..) | Seen::Mempool(_) | Seen::Orphaned(_)
+                if self.expectation == Expectation::Reject =>
+            {
                 self.go(State::UnexpectedAccept, tip, at_ms)
             }
             Seen::Mined(height, _) => {
@@ -245,7 +268,11 @@ impl Tracked {
             (_, State::ChainReset) => Verdict::Void,
             (_, State::BytesTampered | State::UnexpectedAccept) => Verdict::Fail,
             (AcceptAndConfirm, State::DeeplyConfirmed) => Verdict::Pass,
-            (AcceptAndConfirm, State::Rejected | State::Expired) => Verdict::Fail,
+            (AcceptAndConfirm, State::Rejected) => Verdict::Fail,
+            (AcceptAndConfirm, State::Expired) if self.acknowledged => Verdict::Fail,
+            // The node never answered and the transaction never appeared: it
+            // most likely never arrived, which says nothing about the node.
+            (AcceptAndConfirm, State::Expired) => Verdict::Void,
             (Reject, State::Rejected) if self.quiet(tip, depth) => Verdict::Pass,
             // A broken transaction the node never answered about, and that never
             // appeared before its expiry, was not accepted.
@@ -428,6 +455,15 @@ mod tests {
         tx.submitted(Some(Err((-25, "invalid".into()))), 100, 5);
         assert!(tx.observe(&Seen::Mined(101, b"bad".to_vec()), 101, DEPTH, 10));
         assert_eq!(tx.verdict(101, DEPTH), Verdict::Fail);
+
+        // Or in a block on a fork.
+        let mut tx = broken(b"bad");
+        tx.submitted(Some(Err((-25, "invalid".into()))), 100, 5);
+        assert!(tx.observe(&Seen::Orphaned(b"bad".to_vec()), 101, DEPTH, 10));
+        assert_eq!(
+            (tx.state, tx.verdict(101, DEPTH)),
+            (State::UnexpectedAccept, Verdict::Fail)
+        );
     }
 
     #[test]
@@ -437,6 +473,29 @@ mod tests {
         assert_eq!(tx.state, State::Submitted);
         tx.observe(&Seen::Mined(101, b"tx".to_vec()), 103, DEPTH, 10);
         assert_eq!(tx.verdict(103, DEPTH), Verdict::Pass);
+
+        // Never answered and never seen: it is sent again until it expires,
+        // and expiring then says nothing about the node.
+        let mut tx = valid(b"tx");
+        tx.submitted(None, 100, 5);
+        assert!(tx.needs_resend());
+        tx.observe(&Seen::Absent, 121, DEPTH, 10);
+        assert_eq!(
+            (tx.state, tx.verdict(121, DEPTH)),
+            (State::Expired, Verdict::Void)
+        );
+
+        // A later answer, or a sighting, ends the resending.
+        let mut tx = valid(b"tx");
+        tx.submitted(None, 100, 5);
+        tx.submitted(Some(Ok(())), 101, 6);
+        assert!(!tx.needs_resend());
+        assert_eq!(tx.events.len(), 1);
+        let mut tx = valid(b"tx");
+        tx.submitted(None, 100, 5);
+        tx.observe(&Seen::Mempool(b"tx".to_vec()), 100, DEPTH, 6);
+        tx.observe(&Seen::Absent, 121, DEPTH, 10);
+        assert_eq!(tx.verdict(121, DEPTH), Verdict::Fail);
 
         let mut tx = broken(b"bad");
         tx.submitted(None, 100, 5);

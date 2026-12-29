@@ -47,7 +47,27 @@ cargo run --release -- --wallet-id <id> inventory
 
 # One transaction of one kind, followed until it is buried under 3 blocks.
 cargo run --release -- --wallet-id <id> run-once --flow sapling_to_pq_transparent
+
+# The long run: every selected wallet keeps sending all five kinds for 24 hours.
+cargo run --release -- --wallet-id <id> --wallet-id <id> fuzz --duration 24h
+
+# What the current or last run has done so far.
+cargo run --release -- status
+
+# New wallets reserved for this tool, written to a new file readable by its owner only.
+cargo run --release -- keygen --out /path/to/fuzz-wallets.json --count 2
 ```
+
+### The long run
+
+`fuzz` works in waves. Each wave reads the devnet's status, asks where every sent transaction is, writes up the ones whose fate is settled, and lets each wallet whose last transaction has been mined build and send the next one. Ctrl-C or SIGTERM finishes the step in progress and saves state; transactions still on their way are kept in `in-flight.json` and followed by the next run.
+
+- **Finite pools.** Notes in Sapling, Orchard and at a wallet's pre-NU9 Ironwood address cannot be refilled after NU9, so what is left is spread evenly over the rest of the run. Shielding and unshielding run in between, for as long as fees can be paid.
+- **Reset.** When the devnet's generation changes, transactions on their way are closed as void and the run starts over in a new `<state>/<generation>/` directory.
+- **Other commits.** When the devnet runs commits this build was not made from, nothing is sent (the status file says `pin_drift`) until the build matches again.
+- **No funds.** With nothing to spend the run waits (`waiting_for_funds`), or ends with `--stop-when-empty`.
+- **Disk.** The run ends (`state_full`) when the state directory passes `--max-state-bytes` (5 GB by default).
+- **Repeatable choices.** `--seed` fixes the choices the run makes; the status file records the seed used.
 
 Endpoints default to the shared devnet and can be changed with `--ztreamer`, `--status-url` and `--state` (or `HINOKI_ZTREAMER`, `HINOKI_STATUS_URL`, `HINOKI_STATE`).
 
@@ -60,8 +80,11 @@ Endpoints default to the shared devnet and can be changed with `--ztreamer`, `--
 | `fuzz-traces.jsonl` | One record per finished transaction: expectation, verdict, final state, hash, fee, latencies, state changes |
 | `fuzz-lifecycle.jsonl` | One record per state change |
 | `fuzz-findings.jsonl` | Results that broke an expectation, with raw bytes; also failed builds |
+| `in-flight.json` | Transactions sent and not yet settled, so a restarted run keeps following them |
 
-A valid transaction passes when it is mined, buried under `--depth` blocks, and the receiving account finds the notes it promised. It is a finding when the node refuses it, it expires unmined, different bytes appear under its ID, or it passes only after being evicted or reorged out. A failed lookup is never read as "not there".
+`<state>/campaign-status.json` is rewritten after every wave: the run's status, generation, seed, tip, counts per flow (sent, passed, failed, void, unresolved, build_failed), findings, the last error and each wallet's inventory.
+
+A valid transaction passes when it is mined, buried under `--depth` blocks, and the receiving account finds the notes it promised. It is a finding when the node refuses it, it expires unmined, different bytes appear under its ID, or it passes only after being evicted or reorged out. A failed lookup is never read as "not there". A transaction the node never answered about, and that is nowhere to be found, is sent again; if it still never appears before it expires it is void, not a finding.
 
 ## Moving the pins
 

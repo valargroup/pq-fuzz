@@ -3,7 +3,7 @@
 //! The file holds recovery phrases. They are read at run time, kept in memory
 //! only, and never written to state, traces or logs. Wallet IDs are not secret.
 use anyhow::{Context, Result, bail, ensure};
-use bip0039::{English, Mnemonic};
+use bip0039::{Count, English, Mnemonic};
 use secrecy::SecretVec;
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::Path};
@@ -84,6 +84,36 @@ pub fn load(path: &Path, ids: &[String]) -> Result<Vec<Seed>> {
     select(&json, ids)
 }
 
+/// Write a new wallets file holding `count` freshly made wallets reserved for
+/// this tool, and return their IDs. The file is readable by its owner only,
+/// and an existing file is never replaced: it may hold the only copy of
+/// phrases that control funds.
+pub fn generate(path: &Path, count: usize) -> Result<Vec<String>> {
+    use std::io::Write;
+    ensure!(count > 0, "Ask for at least one wallet");
+    let ids: Vec<String> = (1..=count).map(|n| format!("fuzz-{n}")).collect();
+    let entries: Vec<serde_json::Value> = ids
+        .iter()
+        .map(|id| {
+            let mnemonic = Mnemonic::<English>::generate(Count::Words24);
+            serde_json::json!({"id": id, "app": FUZZ_APP, "mnemonic": mnemonic.phrase()})
+        })
+        .collect();
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(path).with_context(|| {
+        format!(
+            "Cannot create {} (an existing file is never replaced)",
+            path.display()
+        )
+    })?;
+    file.write_all(&serde_json::to_vec_pretty(&entries)?)
+        .with_context(|| format!("Cannot write {}", path.display()))?;
+    Ok(ids)
+}
+
 fn seed(entry: &Entry) -> Result<Seed> {
     let phrase = PHRASE_FIELDS
         .iter()
@@ -125,6 +155,27 @@ mod tests {
         assert_eq!(ids(select(&file(), &["a".into()])), ["a"]);
         let wrapped = format!(r#"{{"birthday":1,"wallets":{}}}"#, file());
         assert_eq!(ids(select(&wrapped, &["a".into(), "b".into()])), ["a", "b"]);
+    }
+
+    #[test]
+    fn generated_wallets_are_private_distinct_and_selected_by_default() {
+        use secrecy::ExposeSecret;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("wallets.json");
+        assert_eq!(generate(&path, 2).unwrap(), ["fuzz-1", "fuzz-2"]);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        let seeds = load(&path, &[]).unwrap();
+        assert_eq!(seeds.len(), 2);
+        assert_ne!(seeds[0].seed.expose_secret(), seeds[1].seed.expose_secret());
+        // A second call must not replace phrases that may control funds.
+        assert!(generate(&path, 1).is_err());
+        assert_eq!(load(&path, &[]).unwrap().len(), 2);
+        assert!(generate(&dir.path().join("none.json"), 0).is_err());
     }
 
     #[test]
