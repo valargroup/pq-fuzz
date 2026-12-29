@@ -95,6 +95,12 @@ pub async fn build(
     wallet.sync(&mut session.client()).await?;
     let to = flows::receiver(&wallet.keys()?, 0)?;
     let channel = session.channel.clone();
+    if plan.flow.spends_closed_pool() {
+        // Fetched before the wallet settles on the block the transaction is
+        // built on, so that the fetch cannot outlast the transaction.
+        flows::fetch_closed_pool(plan.flow, wallet, channel.clone()).await?;
+        wallet.sync(&mut session.client()).await?;
+    }
     match plan.flow {
         Flow::SaplingToPqTransparent => {
             let key = book.reserve_key()?;

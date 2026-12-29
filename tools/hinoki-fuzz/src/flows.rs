@@ -318,6 +318,27 @@ fn sorted(mut values: Vec<u64>) -> Vec<u64> {
     values
 }
 
+/// Fetch the tree that a Sapling withdrawal or an Orchard key switch is proven
+/// against, so that building one right after is quick. A wallet's first fetch
+/// takes minutes, longer than a transaction stays valid while blocks come every
+/// few seconds. Sync the wallet again afterwards.
+pub async fn fetch_closed_pool(flow: Flow, wallet: &mut Wallet, channel: Channel) -> Result<()> {
+    let pool = match flow {
+        Flow::SaplingToPqTransparent => Pool::Sapling,
+        Flow::OrchardToPqIronwood => Pool::Orchard,
+        _ => return Ok(()),
+    };
+    let params = wallet.params;
+    let service = recovery(channel);
+    refreshed!(
+        service
+            .update_compact_frozen(&params, &mut wallet.db, pool, params.last_open_height())
+            .await
+    )
+    .map_err(|e| anyhow!("Cannot fetch the closed pool's recovery tree: {e:?}"))?;
+    Ok(())
+}
+
 /// Move value out of a closed pool: a Sapling withdrawal to the wallet's coin
 /// key `coin_index`, or an Orchard or Ironwood key switch, which pays the
 /// wallet's own post-quantum address.
