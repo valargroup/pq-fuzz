@@ -341,7 +341,7 @@ async fn main() -> Result<()> {
                 .collect();
             anyhow::ensure!(!ids.is_empty(), "No wallet selected");
             let seed = run.seed.unwrap_or_else(hinoki_fuzz::journal::now_ms);
-            let lane_args = |wallet: &str, index: usize, left: Option<Duration>| {
+            let lane_args = |wallet: &str, index: usize, restarts: u64, left: Option<Duration>| {
                 let mut args: Vec<String> = [
                     ("--ztreamer", target.ztreamer.clone()),
                     ("--status-url", target.status_url.clone()),
@@ -370,8 +370,14 @@ async fn main() -> Result<()> {
                     ("--cooldown-secs", run.cooldown_secs.to_string()),
                     ("--depth", run.depth.to_string()),
                     ("--max-state-bytes", run.max_state_bytes.to_string()),
-                    // Each lane makes its own choices.
-                    ("--seed", seed.wrapping_add(index as u64).to_string()),
+                    // Each lane makes its own choices, and new ones when it
+                    // starts again.
+                    (
+                        "--seed",
+                        seed.wrapping_add(index as u64)
+                            .wrapping_add(restarts.wrapping_mul(1_000_003))
+                            .to_string(),
+                    ),
                     ("--max-pay", run.max_pay.to_string()),
                     ("--probe-percent", run.probe_percent.to_string()),
                     ("--burst", run.burst.to_string()),
@@ -567,9 +573,12 @@ async fn main() -> Result<()> {
                             let id = <[u8; 32]>::try_from(tx.txid.as_slice())
                                 .ok()
                                 .context("A transaction ID that is not 32 bytes")?;
-                            if let net::Seen::Mined(_, raw) = net::lookup(&mut client, id).await? {
-                                bytes += raw.len() as u64;
-                            }
+                            // One that cannot be read would make the block look emptier.
+                            let net::Seen::Mined(_, raw) = net::lookup(&mut client, id).await?
+                            else {
+                                anyhow::bail!("A transaction of block {height} cannot be read");
+                            };
+                            bytes += raw.len() as u64;
                         }
                         (block.vtx.len() as u64, bytes)
                     }
@@ -581,7 +590,7 @@ async fn main() -> Result<()> {
                     "seconds_after_previous": i64::from(block.time) - i64::from(before.time),
                     "transactions": count,
                     "bytes": bytes,
-                    "percent_full": bytes * 100 / BLOCK_BYTES,
+                    "percent_full": (bytes * 1000 / BLOCK_BYTES) as f64 / 10.0,
                 }));
             }
             let seconds = match (read.first(), read.last()) {
@@ -592,7 +601,7 @@ async fn main() -> Result<()> {
             let report = serde_json::json!({
                 "generation": session.generation,
                 "blocks": rows.len(),
-                "mean_percent_full": bytes_all * 100 / (BLOCK_BYTES * counted),
+                "mean_percent_full": (bytes_all * 1000 / (BLOCK_BYTES * counted)) as f64 / 10.0,
                 "mean_seconds_per_block": seconds as f64 / counted as f64,
                 "transactions_per_second": count_all as f64 / seconds.max(1) as f64,
                 "megabytes_per_hour": bytes_all as f64 * 3600.0 / seconds.max(1) as f64 / 1e6,

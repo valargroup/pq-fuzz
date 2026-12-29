@@ -151,6 +151,10 @@ pub struct Sent {
     /// which spends the same thing.
     #[serde(default)]
     pub raced_with: Option<String>,
+    /// Whether the coin book already reflects this transaction. Saved, so a
+    /// restart does not hand back a coin that a later transaction has spent.
+    #[serde(default)]
+    pub coins_settled: bool,
 }
 
 impl Sent {
@@ -257,7 +261,11 @@ pub async fn rival(
     let shared = flows::spends(&flows::decode(&second.bytes)?)
         .intersection(&spent)
         .count();
-    Ok((shared > 0 && second.txid != first.txid).then_some(second))
+    // Everything the second really spends, the first must spend too. The
+    // copy may have seen a newer block and chosen another note; were that one
+    // mined, the wallet would go on offering a note that is gone.
+    let real = second.notes_spent + second.coins_spent.len();
+    Ok((shared > 0 && shared >= real && second.txid != first.txid).then_some(second))
 }
 
 /// A transaction that has been sent and is being followed.
@@ -266,8 +274,6 @@ pub struct InFlight {
     pub tracked: Tracked,
     pub latencies: Latencies,
     started: Instant,
-    /// Whether the coin book already reflects this transaction.
-    pub coins_settled: bool,
 }
 
 impl InFlight {
@@ -295,7 +301,6 @@ impl InFlight {
             tracked,
             sent,
             started: Instant::now(),
-            coins_settled: false,
         })
     }
 
@@ -346,6 +351,7 @@ impl InFlight {
             rejection: None,
             held_rival: None,
             raced_with: None,
+            coins_settled: false,
         })
     }
 
@@ -391,6 +397,7 @@ impl InFlight {
             rejection: None,
             held_rival: None,
             raced_with: None,
+            coins_settled: false,
         };
         Self::send(client, journal, sent).await
     }
@@ -609,9 +616,9 @@ impl InFlight {
     /// Once mined, move its coins into the book so the next transaction can
     /// spend them.
     pub fn settle_coins(&mut self, book: &mut CoinBook) -> Result<()> {
-        if self.is_mined() && !self.coins_settled {
+        if self.is_mined() && !self.sent.coins_settled {
             book.settle(&self.sent.coins_spent, &self.sent.coins_made)?;
-            self.coins_settled = true;
+            self.sent.coins_settled = true;
         }
         Ok(())
     }
@@ -775,6 +782,7 @@ mod tests {
             rejection: None,
             held_rival: None,
             raced_with: None,
+            coins_settled: false,
         }
     }
 
@@ -1016,6 +1024,33 @@ mod tests {
         let mut broken = sent();
         broken.raw_hex = "zz".into();
         assert!(InFlight::resume(broken).is_err());
+    }
+
+    #[test]
+    fn a_restart_does_not_hand_back_a_coin_that_was_spent_since() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut book = CoinBook::open(&dir.path().join("coins.json")).unwrap();
+        let made = Coin {
+            txid: "22".repeat(32),
+            index: 0,
+            zatoshis: 7,
+            key_index: 1,
+        };
+        let mut sent = sent();
+        sent.coins_made = vec![made.clone()];
+        let mut flight = InFlight::new(sent).unwrap();
+        flight.tracked.submitted(Some(Ok(())), 100, 1);
+        let mined = net::Seen::Mined(101, hex::decode(&flight.sent.raw_hex).unwrap());
+        flight.tracked.observe(&mined, 101, Depth(3), 2);
+        flight.settle_coins(&mut book).unwrap();
+        assert_eq!(book.coins(), [made.clone()]);
+        // A later transaction spends the coin, and then the tool restarts
+        // while the first is still waiting to be buried.
+        book.settle(&[made], &[]).unwrap();
+        let mut resumed = InFlight::resume(flight.sent.clone()).unwrap();
+        resumed.tracked.observe(&mined, 102, Depth(3), 3);
+        resumed.settle_coins(&mut book).unwrap();
+        assert!(book.coins().is_empty());
     }
 
     #[test]

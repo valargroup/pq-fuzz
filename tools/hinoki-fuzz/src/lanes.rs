@@ -20,6 +20,12 @@ pub const LANES_STATUS_FILE: &str = "lanes-status.json";
 /// How long a lane that ended with an error waits before it starts again.
 const RESTART_AFTER: Duration = Duration::from_secs(30);
 const REPORT_EVERY: Duration = Duration::from_secs(30);
+/// A lane that ran this long before it ended with an error is not counted as
+/// failing again and again.
+const SETTLED_AFTER: Duration = Duration::from_secs(600);
+/// How long lanes get to finish their step when they are stopped.
+const STOP_WAIT: Duration = Duration::from_secs(90);
+const LOCK_FILE: &str = "lanes.lock";
 
 /// Where the lane of `wallet` keeps its files.
 pub fn state_of(state: &Path, wallet: &str) -> PathBuf {
@@ -58,30 +64,107 @@ impl Totals {
         self.findings += status["findings"].as_u64().unwrap_or(0);
         self.in_flight += status["in_flight"].as_u64().unwrap_or(0);
     }
+
+    /// Add what a lane's earlier processes counted. Their transactions on
+    /// the way are followed by the next process, which counts them itself.
+    fn merge(&mut self, earlier: &Totals) {
+        self.sent += earlier.sent;
+        self.passed += earlier.passed;
+        self.failed += earlier.failed;
+        self.build_failed += earlier.build_failed;
+        self.probes_sent += earlier.probes_sent;
+        self.findings += earlier.findings;
+    }
 }
 
 struct Lane {
     wallet: String,
     child: Option<Child>,
+    started: Instant,
     /// Set when the lane ended with an error and waits to start again.
     retry_at: Option<Instant>,
+    /// Times in a row it ended with an error soon after it started.
+    failures: u32,
+    /// How often it has been started again.
+    restarts: u64,
+    /// What its earlier processes had counted when they ended. A process
+    /// that starts again counts from zero.
+    carried: Totals,
     done: bool,
+}
+
+/// How long a lane that ended with an error for the `failures`th time in a
+/// row waits: 30 seconds, then twice as long each time, up to 16 minutes.
+fn restart_delay(failures: u32) -> Duration {
+    RESTART_AFTER * 2u32.pow(failures.saturating_sub(1).min(5))
+}
+
+/// Ask every lane to stop, as the long run stops: each finishes its step.
+/// One that has not ended after `STOP_WAIT` is killed.
+fn stop_all(lanes: &mut [Lane]) {
+    for lane in lanes.iter() {
+        if let Some(child) = &lane.child {
+            let _ = Command::new("kill")
+                .args(["-TERM", &child.id().to_string()])
+                .status();
+        }
+    }
+    let deadline = Instant::now() + STOP_WAIT;
+    for lane in lanes.iter_mut() {
+        let Some(mut child) = lane.child.take() else {
+            continue;
+        };
+        while matches!(child.try_wait(), Ok(None)) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        if matches!(child.try_wait(), Ok(None)) {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        lane.done = true;
+    }
+}
+
+fn read_status(state: &Path, wallet: &str) -> Option<serde_json::Value> {
+    let text = std::fs::read_to_string(state_of(state, wallet).join(STATUS_FILE)).ok()?;
+    serde_json::from_str(&text).ok()
 }
 
 /// Run one lane per wallet until each has ended by itself or this process is
 /// told to stop. `lane_args` gives the arguments of the lane for a wallet,
-/// given the time it has left; `None` means it runs until stopped.
+/// given how often it has been started again and the time it has left;
+/// `None` means it runs until stopped. However this ends, no lane is left
+/// running.
 pub async fn run(
     state: &Path,
     wallets: &[String],
     duration: Option<Duration>,
-    lane_args: impl Fn(&str, usize, Option<Duration>) -> Vec<String>,
+    lane_args: impl Fn(&str, usize, u64, Option<Duration>) -> Vec<String>,
+) -> Result<()> {
+    std::fs::create_dir_all(state.join(LANES_DIR))?;
+    // Two of these on one state directory would run every wallet twice.
+    let lock = std::fs::File::create(state.join(LANES_DIR).join(LOCK_FILE))?;
+    lock.try_lock()
+        .ok()
+        .with_context(|| format!("Lanes are already running on {}", state.display()))?;
+    let mut lanes = vec![];
+    let result = supervise(state, wallets, duration, &lane_args, &mut lanes).await;
+    stop_all(&mut lanes);
+    result
+}
+
+async fn supervise(
+    state: &Path,
+    wallets: &[String],
+    duration: Option<Duration>,
+    lane_args: &impl Fn(&str, usize, u64, Option<Duration>) -> Vec<String>,
+    lanes: &mut Vec<Lane>,
 ) -> Result<()> {
     let exe = std::env::current_exe().context("Cannot find this program's own file")?;
     let stop = campaign::stop_flag();
-    let started = Instant::now();
-    let left = || duration.map(|all| all.saturating_sub(started.elapsed()));
-    let start = |wallet: &str, index: usize| -> Result<Child> {
+    let began = Instant::now();
+    let left = || duration.map(|all| all.saturating_sub(began.elapsed()));
+    let start = |wallet: &str, index: usize, restarts: u64| -> Result<Child> {
         let dir = state_of(state, wallet);
         std::fs::create_dir_all(&dir)?;
         let log = std::fs::OpenOptions::new()
@@ -89,71 +172,84 @@ pub async fn run(
             .append(true)
             .open(dir.join("lane.log"))?;
         Command::new(&exe)
-            .args(lane_args(wallet, index, left()))
+            .args(lane_args(wallet, index, restarts, left()))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(log)
             .spawn()
             .with_context(|| format!("Cannot start the lane of {wallet}"))
     };
-    let mut lanes = vec![];
     for (index, wallet) in wallets.iter().enumerate() {
+        // A status file left by an earlier run is not this run's count.
+        let _ = std::fs::remove_file(state_of(state, wallet).join(STATUS_FILE));
         lanes.push(Lane {
             wallet: wallet.clone(),
-            child: Some(start(wallet, index)?),
+            child: Some(start(wallet, index, 0)?),
+            started: Instant::now(),
             retry_at: None,
+            failures: 0,
+            restarts: 0,
+            carried: Totals::default(),
             done: false,
         });
     }
-    let mut restarts = 0u64;
-    let mut reported = Instant::now() - REPORT_EVERY;
+    let mut reported: Option<Instant> = None;
     loop {
-        let stopping = stop.load(Ordering::SeqCst);
+        if stop.load(Ordering::SeqCst) {
+            return Ok(());
+        }
         for (index, lane) in lanes.iter_mut().enumerate() {
             if let Some(child) = &mut lane.child {
-                // A lane stops as the long run does: it finishes its step first.
-                if stopping {
-                    let _ = Command::new("kill")
-                        .args(["-TERM", &child.id().to_string()])
-                        .status();
-                    let _ = child.wait();
-                    lane.child = None;
-                    lane.done = true;
-                } else if let Some(exit) = child.try_wait()? {
-                    lane.child = None;
-                    if exit.success() {
-                        lane.done = true;
-                    } else {
-                        eprintln!("[lanes] {} ended with {exit}; it starts again", lane.wallet);
-                        lane.retry_at = Some(Instant::now() + RESTART_AFTER);
-                    }
+                let Some(exit) = child.try_wait()? else {
+                    continue;
+                };
+                lane.child = None;
+                // What it counted is kept: its next process starts at zero.
+                if let Some(status) = read_status(state, &lane.wallet) {
+                    lane.carried.add(&status);
                 }
-            } else if stopping {
-                lane.done = true;
+                let _ = std::fs::remove_file(state_of(state, &lane.wallet).join(STATUS_FILE));
+                if exit.success() {
+                    lane.done = true;
+                } else {
+                    lane.failures = if lane.started.elapsed() < SETTLED_AFTER {
+                        lane.failures + 1
+                    } else {
+                        1
+                    };
+                    let wait = restart_delay(lane.failures);
+                    eprintln!(
+                        "[lanes] {} ended with {exit}; it starts again in {} s",
+                        lane.wallet,
+                        wait.as_secs()
+                    );
+                    lane.retry_at = Some(Instant::now() + wait);
+                }
             } else if lane.retry_at.is_some_and(|at| Instant::now() >= at) {
                 lane.retry_at = None;
                 // Out of time while it waited: it has nothing left to do.
                 if left().is_some_and(|left| left.is_zero()) {
                     lane.done = true;
                 } else {
-                    lane.child = Some(start(&lane.wallet, index)?);
-                    restarts += 1;
+                    lane.restarts += 1;
+                    lane.child = Some(start(&lane.wallet, index, lane.restarts)?);
+                    lane.started = Instant::now();
                 }
             }
         }
         let over = lanes.iter().all(|lane| lane.done);
-        if over || reported.elapsed() >= REPORT_EVERY {
-            reported = Instant::now();
+        if over || reported.is_none_or(|at| at.elapsed() >= REPORT_EVERY) {
+            reported = Some(Instant::now());
             let mut totals = Totals {
                 lanes: lanes.len(),
                 running: lanes.iter().filter(|lane| lane.child.is_some()).count(),
-                restarts,
+                restarts: lanes.iter().map(|lane| lane.restarts).sum(),
                 ..Totals::default()
             };
-            for lane in &lanes {
-                let file = state_of(state, &lane.wallet).join(STATUS_FILE);
-                if let Ok(text) = std::fs::read_to_string(file)
-                    && let Ok(status) = serde_json::from_str(&text)
+            for lane in lanes.iter() {
+                totals.merge(&lane.carried);
+                if lane.child.is_some()
+                    && let Some(status) = read_status(state, &lane.wallet)
                 {
                     totals.add(&status);
                 }
@@ -220,9 +316,31 @@ mod tests {
     }
 
     #[test]
-    fn each_lane_keeps_its_files_apart() {
-        let state = Path::new("/s");
-        assert_eq!(state_of(state, "fuzz-1"), Path::new("/s/lanes/fuzz-1"));
-        assert_ne!(state_of(state, "fuzz-1"), state_of(state, "fuzz-2"));
+    fn what_a_lane_counted_before_it_started_again_is_not_lost() {
+        let run = |sent: u64, findings: u64| {
+            serde_json::json!({
+                "findings": findings,
+                "in_flight": 4,
+                "flows": {"a": {"sent": sent, "passed": sent, "failed": 0, "build_failed": 0}},
+            })
+        };
+        // The first process ended having sent 5 with 1 finding.
+        let mut carried = Totals::default();
+        carried.add(&run(5, 1));
+        // The second has sent 2 so far.
+        let mut totals = Totals::default();
+        totals.merge(&carried);
+        totals.add(&run(2, 0));
+        assert_eq!((totals.sent, totals.passed, totals.findings), (7, 7, 1));
+        // Transactions on the way are counted once, by the process that follows them.
+        assert_eq!(totals.in_flight, 4);
+    }
+
+    #[test]
+    fn a_lane_that_keeps_failing_waits_longer_each_time() {
+        let secs = |failures| restart_delay(failures).as_secs();
+        assert_eq!([secs(1), secs(2), secs(3)], [30, 60, 120]);
+        assert_eq!(secs(6), 960);
+        assert_eq!(secs(60), 960);
     }
 }

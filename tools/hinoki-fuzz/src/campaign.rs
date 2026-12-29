@@ -42,6 +42,9 @@ const IN_FLIGHT_FILE: &str = "in-flight.json";
 const BUILD_BACKOFF: Duration = Duration::from_secs(600);
 /// Pause before retrying when the devnet cannot be reached or is on other commits.
 const RETRY: Duration = Duration::from_secs(30);
+/// How long one wave may go on building before it looks for what was sent.
+const WAVE_BUDGET: Duration = Duration::from_secs(30);
+const LOCK_FILE: &str = "run.lock";
 /// Blocks past its expiry height after which an unsettled transaction is given up on.
 const GIVE_UP_AFTER_EXPIRY: u32 = 20;
 
@@ -537,6 +540,7 @@ impl Round<'_> {
         let depth = self.config.options.depth;
         let flights_path = self.session.dir.join(IN_FLIGHT_FILE);
         let mut client = self.session.client();
+        let wave_started = Instant::now();
 
         // A feed that cannot be read changes nothing: the wave goes on.
         if let Ok(feed) = Feed::fetch(&self.config.status_url).await {
@@ -680,7 +684,10 @@ impl Round<'_> {
             // One wallet sends as many as it has room for, each from notes and
             // coins that no transaction still on its way spends.
             for _ in waiting..self.config.burst {
-                if self.stop.load(Ordering::SeqCst) {
+                // A long burst must not keep the transactions already sent
+                // from being looked for.
+                if self.stop.load(Ordering::SeqCst) || wave_started.elapsed() > WAVE_BUDGET {
+                    idle = false;
                     break;
                 }
                 let inventory = actor.wallet.inventory()?;
@@ -912,6 +919,8 @@ impl Round<'_> {
                         actor
                             .blocked
                             .insert(plan.flow, Instant::now() + BUILD_BACKOFF);
+                        // An outage would fail every other kind the same way.
+                        break;
                     }
                 }
             }
@@ -980,6 +989,13 @@ pub async fn fuzz(config: &Config) -> Result<()> {
     // A wallets file that cannot be used is a mistake to report at once, not
     // an outage to wait out.
     drop(seeds::load(&config.wallets, &config.wallet_ids)?);
+    // Two runs on one state directory would spend each wallet's notes and
+    // coins twice and overwrite each other's files.
+    let lock = std::fs::File::create(config.state.join(LOCK_FILE))
+        .with_context(|| format!("Cannot write in {}", config.state.display()))?;
+    lock.try_lock()
+        .ok()
+        .with_context(|| format!("Another run is using {}", config.state.display()))?;
     let stop = stop_flag();
     let started = Instant::now();
     let mut rng = Rng::new(config.seed);
@@ -1221,6 +1237,7 @@ mod tests {
             rejection: None,
             held_rival: None,
             raced_with: None,
+            coins_settled: false,
         };
         let flights = vec![InFlight::resume(sent).unwrap()];
         save_flights(&path, &flights, &[]).unwrap();
@@ -1257,6 +1274,7 @@ mod tests {
             rejection: None,
             held_rival: None,
             raced_with: None,
+            coins_settled: false,
         })
         .unwrap()
     }
